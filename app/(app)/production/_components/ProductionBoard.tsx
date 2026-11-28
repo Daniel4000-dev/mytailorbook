@@ -34,7 +34,7 @@ interface ProductionBoardProps {
 
 const ACTIVE_STATUSES = ORDER_STATUSES.filter((s) => s !== 'Delivered');
 const STAGE_PAGE_SIZE = 15;
-type OpFilter = 'all' | 'rush' | 'due' | 'hold' | 'unpaid';
+type OpFilter = 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft';
 
 export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   const { user } = useAuth();
@@ -504,6 +504,8 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       result = result.filter(o => exceptions.some(e => e.orderId === o.id && !e.endDate));
     } else if (opFilter === 'unpaid') {
       result = result.filter(o => getBalanceOwed(o) > 0);
+    } else if (opFilter === 'craft') {
+      result = result.filter(o => Boolean(o.craftTask?.required || /\[Embellishment:/i.test(o.orderDetails || '')));
     }
 
     const query = deferredSearchQuery.trim().toLowerCase();
@@ -523,6 +525,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   const dueCount = useMemo(() => activeOrders.filter(o => isOverdue(o) || isDueSoon(o)).length, [activeOrders]);
   const holdCount = useMemo(() => activeOrders.filter(o => exceptions.some(e => e.orderId === o.id && !e.endDate)).length, [activeOrders, exceptions]);
   const unpaidCount = useMemo(() => activeOrders.filter(o => getBalanceOwed(o) > 0).length, [activeOrders]);
+  const craftCount = useMemo(() => activeOrders.filter(o => Boolean(o.craftTask?.required || /\[Embellishment:/i.test(o.orderDetails || ''))).length, [activeOrders]);
 
   const activeAttentionFiltersCount = useMemo(() => {
     let count = 0;
@@ -842,6 +845,13 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
             active={opFilter === 'unpaid'}
             onClick={() => setOpFilter(opFilter === 'unpaid' ? 'all' : 'unpaid')}
           />
+          <FilterPill
+            label="Craft Work"
+            icon={<Symbol name="palette" size={12} />}
+            count={craftCount > 0 ? craftCount : undefined}
+            active={opFilter === 'craft'}
+            onClick={() => setOpFilter(opFilter === 'craft' ? 'all' : 'craft')}
+          />
           {opFilter !== 'all' && (
             <button
               type="button"
@@ -961,6 +971,11 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         onClose={() => setCuttingSlipOrder(null)}
         order={cuttingSlipOrder}
         customer={cuttingSlipOrder ? customers.find((c) => c.id === cuttingSlipOrder.customerId) || null : null}
+        onUpdateBundleChecklist={(updatedBundle) => {
+          if (cuttingSlipOrder) {
+            updateOrder(cuttingSlipOrder.id, { bundleChecklist: updatedBundle });
+          }
+        }}
       />
 
       {handoverOrder && (
@@ -1019,6 +1034,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         dueCount={dueCount}
         holdCount={holdCount}
         unpaidCount={unpaidCount}
+        craftCount={craftCount}
         onReset={() => {
           setOpFilter('all');
           if (isOwnerLikeRole(userRole)) {

@@ -296,7 +296,7 @@ export default function OrderEmbellishmentTracker({
                 disabled={saving}
               >
                 <Symbol name="undo" size={14} />
-                <span>Send to Specialist</span>
+                <span>Send to Artisan</span>
               </button>
             )}
 
@@ -308,7 +308,7 @@ export default function OrderEmbellishmentTracker({
                 className={styles.actionBtnWhatsapp}
               >
                 <WhatsappIcon size={14} />
-                <span>WhatsApp {data.artisan ? data.artisan.split(' ')[0] : 'Specialist'}</span>
+                <span>WhatsApp {data.artisan ? data.artisan.split(' ')[0] : 'Artisan'}</span>
               </a>
             )}
 
@@ -321,8 +321,8 @@ export default function OrderEmbellishmentTracker({
               type="button"
               className={styles.actionBtnDanger}
               onClick={handleRemove}
-              title="Remove embellishment tracker"
-              aria-label="Remove embellishment tracker"
+              title="Remove craft tracker"
+              aria-label="Remove craft tracker"
             >
               <Symbol name="close" size={14} />
             </button>
@@ -354,10 +354,10 @@ export default function OrderEmbellishmentTracker({
 
             <div className={styles.detailTile}>
               <span className={styles.detailLabel}>
-                <Symbol name="person" size={12} /> Specialist / Vendor
+                <Symbol name="person" size={12} /> Artisan / Vendor
               </span>
               <span className={styles.detailValue}>
-                {data.artisan || 'In-House Specialist'}
+                {data.artisan || 'In-House Artisan'}
               </span>
             </div>
 
@@ -446,13 +446,13 @@ export default function OrderEmbellishmentTracker({
               required
             />
             <Input
-              label="Specialist / Vendor Name"
+              label="Artisan / Vendor Name"
               value={formArtisan}
               onChange={(e) => setFormArtisan(e.target.value)}
               placeholder="e.g. Mama Aisha Beads, Ibrahim Machine"
             />
             <Input
-              label="Specialist WhatsApp / Phone"
+              label="Artisan WhatsApp / Phone"
               value={formPhone}
               onChange={(e) => setFormPhone(e.target.value)}
               placeholder="e.g. 08012345678"
@@ -464,7 +464,7 @@ export default function OrderEmbellishmentTracker({
               onChange={(e) => setFormDue(e.target.value)}
             />
             <MoneyInput
-              label={`Agreed Specialist Fee (${currency || 'NGN'})`}
+              label={`Agreed Artisan Fee (${currency || 'NGN'})`}
               value={formCost}
               onChange={setFormCost}
               placeholder="0"
@@ -483,7 +483,7 @@ export default function OrderEmbellishmentTracker({
               Cancel
             </Button>
             <Button variant="primary" loading={saving} onClick={handleSave}>
-              Save Embellishment
+              Save Craft Details
             </Button>
           </div>
         </div>

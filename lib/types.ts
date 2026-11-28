@@ -221,6 +221,7 @@ export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
 
 export interface User {
   uid: string;
+  id?: string;
   name: string;
   email: string;
   role: Role;
@@ -443,6 +444,38 @@ export interface InventoryItem {
   updatedAt: string;
 }
 
+export type CraftTaskType = 'embroidery' | 'beading' | 'stoning' | 'monogram' | 'pleating' | 'other';
+export type CraftTaskTiming = 'before_assembly' | 'after_assembly';
+export type CraftTaskStatus = 'pending' | 'in_progress' | 'completed';
+
+export interface CraftTask {
+  required: boolean;
+  type?: CraftTaskType;
+  customType?: string;
+  timing?: CraftTaskTiming;
+  status?: CraftTaskStatus;
+  description?: string;
+  notes?: string;
+  threadOrColorCode?: string;
+  assignedType?: 'in_house' | 'external_vendor';
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  vendorName?: string;
+  vendorPhone?: string;
+  sentDate?: string;
+  expectedReturnDate?: string;
+  completedAt?: string;
+}
+
+export interface BundleChecklist {
+  clothCut?: boolean;
+  fabricCut?: boolean;
+  liningCut?: boolean;
+  interfacingCut?: boolean;
+  interfacingFused?: boolean;
+  trimmingsPrepared?: boolean;
+}
+
 export interface Order {
   id: string;
   shopId: string;
@@ -489,6 +522,10 @@ export interface Order {
   remnantsReturned?: boolean;
   /** Multi-artisan specialization handoff assignments for shared assembly */
   artisanAssignments?: { role: AtelierCraftRole; staffId: string; staffName: string }[];
+  /** Specialty craft task tracking (embroidery, beading, stoning, monogram) */
+  craftTask?: CraftTask;
+  /** Cutter bundle preparation checklist */
+  bundleChecklist?: BundleChecklist;
   /** Flag for emergency rescue triage from a botched outside tailor */
   isRescueJob?: boolean;
   /** Flag for orders requiring a muslin/calico toile mockup fitting prior to luxury fabric cut */

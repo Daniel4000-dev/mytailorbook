@@ -1,0 +1,399 @@
+.card {
+  background: var(--sf-bg-surface, #ffffff);
+  border: 1px solid var(--sf-border-light, #e2e8f0);
+  border-radius: var(--sf-radius-lg, 12px);
+  padding: var(--sf-space-lg, 16px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sf-space-md, 12px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: border-color 0.15s ease;
+}
+
+.headerRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.titleIcon {
+  color: var(--sf-brand-indigo, #4f46e5);
+}
+
+.cardTitle {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--sf-text-primary, #0f172a);
+  margin: 0;
+}
+
+.cardSubtitle {
+  font-size: 12px;
+  color: var(--sf-text-secondary, #64748b);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusPillPending {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(234, 88, 12, 0.1);
+  color: #ea580c;
+  border: 1px solid rgba(234, 88, 12, 0.2);
+}
+
+.statusPillActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(79, 70, 229, 0.1);
+  color: var(--sf-brand-indigo, #4f46e5);
+  border: 1px solid rgba(79, 70, 229, 0.2);
+}
+
+.statusPillCompleted {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(22, 163, 74, 0.1);
+  color: #16a34a;
+  border: 1px solid rgba(22, 163, 74, 0.2);
+}
+
+/* Empty State */
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--sf-bg-subtle, #f8fafc);
+  border-radius: var(--sf-radius-md, 8px);
+  border: 1px dashed var(--sf-border-light, #e2e8f0);
+}
+
+.emptyTextGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.emptyTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sf-text-primary, #0f172a);
+}
+
+.emptyDesc {
+  font-size: 12px;
+  color: var(--sf-text-secondary, #64748b);
+}
+
+.addBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--sf-radius-full, 9999px);
+  background: var(--sf-brand-indigo, #4f46e5);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s ease;
+}
+
+.addBtn:hover {
+  opacity: 0.92;
+}
+
+/* Quick Action Bar */
+.quickActionBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--sf-border-light, #e2e8f0);
+}
+
+.actionBtnPrimary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+}
+
+.actionBtnPrimary:hover {
+  background: #15803d;
+}
+
+.actionBtnRevert {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  background: rgba(234, 88, 12, 0.1);
+  color: #ea580c;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid rgba(234, 88, 12, 0.2);
+  cursor: pointer;
+}
+
+.actionBtnWhatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  background: rgba(37, 211, 102, 0.12);
+  color: #128c7e;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid rgba(37, 211, 102, 0.3);
+}
+
+.actionBtnSecondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  background: var(--sf-bg-subtle, #f8fafc);
+  color: var(--sf-text-primary, #0f172a);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--sf-border-light, #e2e8f0);
+  cursor: pointer;
+}
+
+.actionBtnDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--sf-radius-full, 9999px);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.2);
+  cursor: pointer;
+  margin-left: auto;
+}
+
+/* Details Grid */
+.detailsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.detailTile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--sf-bg-subtle, #f8fafc);
+  border-radius: var(--sf-radius-md, 8px);
+  border: 1px solid var(--sf-border-light, #e2e8f0);
+}
+
+.detailLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sf-text-secondary, #64748b);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.detailValue {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sf-text-primary, #0f172a);
+}
+
+.detailValueAccent {
+  color: var(--sf-brand-indigo, #4f46e5);
+}
+
+.notesBlock {
+  padding: 10px 12px;
+  background: var(--sf-bg-subtle, #f8fafc);
+  border-radius: var(--sf-radius-md, 8px);
+  border-left: 3px solid var(--sf-brand-indigo, #4f46e5);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.notesLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--sf-text-secondary, #64748b);
+  letter-spacing: 0.03em;
+}
+
+.notesText {
+  font-size: 13px;
+  color: var(--sf-text-primary, #0f172a);
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Form Container */
+.formContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.formSectionTitle {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--sf-text-secondary, #64748b);
+  letter-spacing: 0.03em;
+  margin-bottom: 6px;
+}
+
+.pillSelectorGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.presetPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--sf-bg-subtle, #f8fafc);
+  color: var(--sf-text-secondary, #64748b);
+  border: 1px solid var(--sf-border-light, #e2e8f0);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.presetPillSelected {
+  background: var(--sf-brand-indigo, #4f46e5);
+  color: #ffffff;
+  border-color: var(--sf-brand-indigo, #4f46e5);
+  font-weight: 600;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.sourceToggleRow {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.selectInput {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: var(--sf-radius-md, 8px);
+  border: 1px solid var(--sf-border-light, #e2e8f0);
+  background: var(--sf-bg-surface, #ffffff);
+  color: var(--sf-text-primary, #0f172a);
+  outline: none;
+}
+
+.selectInput:focus {
+  border-color: var(--sf-brand-indigo, #4f46e5);
+}
+
+.formActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+/* Dark mode */
+:global([data-theme='dark']) .card {
+  background: var(--sf-bg-surface, #1e1e2d);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:global([data-theme='dark']) .emptyState,
+:global([data-theme='dark']) .detailTile,
+:global([data-theme='dark']) .notesBlock,
+:global([data-theme='dark']) .actionBtnSecondary {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:global([data-theme='dark']) .selectInput {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+:global([data-theme='dark']) .presetPill {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--sf-text-secondary, #94a3b8);
+}
+
+:global([data-theme='dark']) .presetPillSelected {
+  background: var(--sf-brand-indigo, #4f46e5);
+  color: #ffffff;
+}
+
