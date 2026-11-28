@@ -74,6 +74,73 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
       });
     });
 
+    it('parses sleeve variation terms: short hand, three quarter, and round sleeve', () => {
+      const resShort = parseVoiceTapeSpeech('short hand 9');
+      expect(resShort).toEqual({
+        matchedKey: 'shortSleeve',
+        value: '9',
+        rawText: 'short hand 9',
+      });
+
+      const resThreeQuarter = parseVoiceTapeSpeech('three quarter hand 18');
+      expect(resThreeQuarter).toEqual({
+        matchedKey: 'threeQuarterSleeve',
+        value: '18',
+        rawText: 'three quarter hand 18',
+      });
+
+      const resRound = parseVoiceTapeSpeech('round hand 14');
+      expect(resRound).toEqual({
+        matchedKey: 'roundSleeve',
+        value: '14',
+        rawText: 'round hand 14',
+      });
+
+      const resElbow = parseVoiceTapeSpeech('round elbow 12.5');
+      expect(resElbow).toEqual({
+        matchedKey: 'roundElbow',
+        value: '12.5',
+        rawText: 'round elbow 12.5',
+      });
+    });
+
+    it('parses bottom variation and bespoke measurement points (nica, cap, knee, calf)', () => {
+      const resNica = parseVoiceTapeSpeech('nica 22');
+      expect(resNica).toEqual({
+        matchedKey: 'shortTrouserLength',
+        value: '22',
+        rawText: 'nica 22',
+      });
+
+      const resShortSkirt = parseVoiceTapeSpeech('short skirt 19');
+      expect(resShortSkirt).toEqual({
+        matchedKey: 'shortSkirtLength',
+        value: '19',
+        rawText: 'short skirt 19',
+      });
+
+      const resCap = parseVoiceTapeSpeech('cap size 23');
+      expect(resCap).toEqual({
+        matchedKey: 'headCircumference',
+        value: '23',
+        rawText: 'cap size 23',
+      });
+
+      const resKneeLen = parseVoiceTapeSpeech('knee length 24');
+      expect(resKneeLen).toEqual({
+        matchedKey: 'kneeLength',
+        value: '24',
+        rawText: 'knee length 24',
+      });
+
+      const resCalf = parseVoiceTapeSpeech('calf 15 and half');
+      expect(resCalf).toEqual({
+        matchedKey: 'calf',
+        value: '15.5',
+        rawText: 'calf 15 and half',
+      });
+    });
+
     it('parses stand-alone numbers when active on a field', () => {
       const res = parseVoiceTapeSpeech('38.5');
       expect(res).toEqual({
