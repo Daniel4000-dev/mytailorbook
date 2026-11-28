@@ -898,6 +898,90 @@
   cursor: pointer;
 }
 
+/* Smart Sleeve & Length Variant Selector */
+.variantBar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--sf-bg-surface-secondary, rgba(120, 120, 128, 0.06));
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+  border-radius: var(--sf-radius-md, 10px);
+}
+
+.variantGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.variantLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sf-text-secondary);
+  min-width: 55px;
+}
+
+.variantPills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.variantPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.12));
+  background: var(--sf-bg-surface, #ffffff);
+  color: var(--sf-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.variantPill:hover {
+  background: var(--sf-bg-subtle, #f8fafc);
+  color: var(--sf-text-primary);
+}
+
+.variantPillActive {
+  background: var(--sf-brand-indigo, #4f46e5);
+  color: #ffffff !important;
+  border-color: var(--sf-brand-indigo, #4f46e5);
+}
+
+/* Extra Measurement Point Selector */
+.addPointWrap {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+}
+
+.addPointSelect {
+  padding: 8px 14px;
+  border-radius: var(--sf-radius-md, 8px);
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px dashed var(--sf-brand-indigo, #4f46e5);
+  background: rgba(79, 70, 229, 0.04);
+  color: var(--sf-brand-indigo, #4f46e5);
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.addPointSelect:hover {
+  background: rgba(79, 70, 229, 0.08);
+}
+
 .measureGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

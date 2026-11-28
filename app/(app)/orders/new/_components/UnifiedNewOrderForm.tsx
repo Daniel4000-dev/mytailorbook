@@ -15,7 +15,14 @@ import { formatNumber, formatPhone, getCurrencySymbol, getOrderProgressMessage, 
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { validatePhoneNumber } from '@/lib/phoneValidation';
-import { GARMENT_STYLES, STYLE_MEASUREMENTS, resolveCanonicalStyleName, type StyleMeasurePoint } from '@/lib/constants';
+import {
+  GARMENT_STYLES,
+  STYLE_MEASUREMENTS,
+  resolveCanonicalStyleName,
+  FULL_BODY_MEASUREMENTS,
+  MEASUREMENT_LABELS,
+  type StyleMeasurePoint,
+} from '@/lib/constants';
 import { getWorkshopCrestDataUrl, loadShopLogoAsDataUrl, formatReceiptTimestamp } from '@/lib/receipt';
 import { confirmSubscriptionPayment, confirmFreeTrial } from '@/app/actions/payments';
 import UpgradeModal from '@/components/settings/UpgradeModal/UpgradeModal';
@@ -66,6 +73,9 @@ export interface GarmentDraft {
   uploadingStyleRef: boolean;
   materialSuppliedBy: 'customer' | 'shop';
   fabricNotes: string;
+  sleeveVariant?: 'long' | 'short' | 'three_quarter';
+  bottomVariant?: 'full' | 'short';
+  extraPointKeys?: string[];
 }
 
 export default function UnifiedNewOrderForm() {
@@ -336,22 +346,100 @@ export default function UnifiedNewOrderForm() {
     }));
   };
 
-  // Helper to get measurement points spec for a style
-  const getSpecPointsForStyle = (styleName: string): StyleMeasurePoint[] => {
-    if (!styleName) return DEFAULT_POINTS;
-    const spec = STYLE_MEASUREMENTS[styleName];
-    if (spec && spec.points.length > 0) return spec.points;
-    const customMatch = currentShop?.customStyles?.find((cs) => cs.name === styleName);
-    if (customMatch && customMatch.measurementFields && customMatch.measurementFields.length > 0) {
-      return customMatch.measurementFields.map((f) => ({
-        key: f.id,
-        label: f.label,
-        hint: '',
-        gx: 0,
-        gy: 0,
-      }));
+  // Helper to get measurement points spec for a style with smart sleeve/length adaptation and extra points
+  const getSpecPointsForStyle = (
+    styleName: string,
+    sleeveVariant: 'long' | 'short' | 'three_quarter' = 'long',
+    bottomVariant: 'full' | 'short' = 'full',
+    extraPointKeys: string[] = []
+  ): StyleMeasurePoint[] => {
+    let basePoints: StyleMeasurePoint[] = [];
+    if (!styleName) {
+      basePoints = [...DEFAULT_POINTS];
+    } else {
+      const spec = STYLE_MEASUREMENTS[styleName];
+      if (spec && spec.points.length > 0) {
+        basePoints = spec.points.map((p) => ({ ...p }));
+      } else {
+        const customMatch = currentShop?.customStyles?.find((cs) => cs.name === styleName);
+        if (customMatch && customMatch.measurementFields && customMatch.measurementFields.length > 0) {
+          basePoints = customMatch.measurementFields.map((f) => ({
+            key: f.id,
+            label: f.label,
+            hint: '',
+            gx: 0,
+            gy: 0,
+          }));
+        } else {
+          basePoints = [...DEFAULT_POINTS];
+        }
+      }
     }
-    return DEFAULT_POINTS;
+
+    // Sleeve variation adaptation
+    if (sleeveVariant === 'short') {
+      basePoints = basePoints.flatMap((pt) => {
+        if (pt.key === 'sleeveLength' || pt.key === 'threeQuarterSleeve') {
+          return [
+            { key: 'shortSleeve', label: 'Short Sleeve Length', hint: 'Shoulder seam to mid-bicep', gx: pt.gx, gy: pt.gy },
+            { key: 'roundSleeve', label: 'Arm Circumference', hint: 'Around bicep band', gx: pt.gx, gy: pt.gy + 10 },
+          ];
+        }
+        return [pt];
+      });
+    } else if (sleeveVariant === 'three_quarter') {
+      basePoints = basePoints.flatMap((pt) => {
+        if (pt.key === 'sleeveLength' || pt.key === 'shortSleeve') {
+          return [
+            { key: 'threeQuarterSleeve', label: '3/4 Sleeve Length', hint: 'Shoulder seam past elbow', gx: pt.gx, gy: pt.gy },
+            { key: 'roundElbow', label: 'Round Elbow', hint: 'Around elbow joint', gx: pt.gx, gy: pt.gy + 10 },
+          ];
+        }
+        return [pt];
+      });
+    }
+
+    // Bottoms variation adaptation
+    if (bottomVariant === 'short') {
+      basePoints = basePoints.flatMap((pt) => {
+        if (pt.key === 'trouserLength') {
+          return [
+            { key: 'shortTrouserLength', label: 'Short Trouser Length ("Nica")', hint: 'Waist to above knee', gx: pt.gx, gy: pt.gy },
+            { key: 'thigh', label: 'Thigh / Lap', hint: 'Around fullest part of thigh', gx: pt.gx, gy: pt.gy - 20 },
+          ];
+        }
+        if (pt.key === 'skirtLength') {
+          return [
+            { key: 'shortSkirtLength', label: 'Short Skirt Length', hint: 'Waist to desired skirt hem', gx: pt.gx, gy: pt.gy },
+          ];
+        }
+        return [pt];
+      });
+    }
+
+    // Deduplicate points by key
+    const seenKeys = new Set<string>();
+    const filteredBase = basePoints.filter((pt) => {
+      if (seenKeys.has(pt.key)) return false;
+      seenKeys.add(pt.key);
+      return true;
+    });
+
+    // Append user-added extra point keys
+    extraPointKeys.forEach((key) => {
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        filteredBase.push({
+          key,
+          label: MEASUREMENT_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()),
+          hint: '',
+          gx: 0,
+          gy: 0,
+        });
+      }
+    });
+
+    return filteredBase;
   };
 
   // Helper to auto-load customer measurements for a style
@@ -414,7 +502,7 @@ export default function UnifiedNewOrderForm() {
     setGarments((prev) =>
       prev.map((g) => {
         const { measures, isFitLoaded, notes } = loadFitForStyle(selectedCustomer, g.styleName);
-        const spec = getSpecPointsForStyle(g.styleName);
+        const spec = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
         const filledCount = spec.filter((pt) => Boolean(measures[pt.key] && parseFloat(measures[pt.key]) > 0)).length;
         const isComplete = spec.length > 0 && filledCount === spec.length;
         return {
@@ -439,7 +527,7 @@ export default function UnifiedNewOrderForm() {
     const finalIsCustom = isCurrentlySelected ? false : isCustom;
 
     const { measures, isFitLoaded, notes } = loadFitForStyle(selectedCustomer, finalStyle);
-    const spec = getSpecPointsForStyle(finalStyle);
+    const spec = getSpecPointsForStyle(finalStyle, current?.sleeveVariant, current?.bottomVariant, current?.extraPointKeys);
     const filledCount = spec.filter((pt) => Boolean(measures[pt.key] && parseFloat(measures[pt.key]) > 0)).length;
     const isComplete = spec.length > 0 && filledCount === spec.length;
 
@@ -465,12 +553,92 @@ export default function UnifiedNewOrderForm() {
     );
   };
 
+  const handleSleeveVariantChange = (
+    garmentId: string,
+    variant: 'long' | 'short' | 'three_quarter'
+  ) => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const updated = { ...g, sleeveVariant: variant, measures: { ...g.measures } };
+        // Auto-fill from selected customer if present
+        if (selectedCustomer?.measurements) {
+          if (variant === 'short') {
+            if (selectedCustomer.measurements.shortSleeve && !updated.measures.shortSleeve) {
+              updated.measures.shortSleeve = String(selectedCustomer.measurements.shortSleeve);
+            }
+            if (selectedCustomer.measurements.roundSleeve && !updated.measures.roundSleeve) {
+              updated.measures.roundSleeve = String(selectedCustomer.measurements.roundSleeve);
+            }
+          } else if (variant === 'three_quarter') {
+            if (selectedCustomer.measurements.threeQuarterSleeve && !updated.measures.threeQuarterSleeve) {
+              updated.measures.threeQuarterSleeve = String(selectedCustomer.measurements.threeQuarterSleeve);
+            }
+            if (selectedCustomer.measurements.roundElbow && !updated.measures.roundElbow) {
+              updated.measures.roundElbow = String(selectedCustomer.measurements.roundElbow);
+            }
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleBottomVariantChange = (garmentId: string, variant: 'full' | 'short') => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const updated = { ...g, bottomVariant: variant, measures: { ...g.measures } };
+        if (selectedCustomer?.measurements) {
+          if (variant === 'short') {
+            if (selectedCustomer.measurements.shortTrouserLength && !updated.measures.shortTrouserLength) {
+              updated.measures.shortTrouserLength = String(selectedCustomer.measurements.shortTrouserLength);
+            }
+            if (selectedCustomer.measurements.thigh && !updated.measures.thigh) {
+              updated.measures.thigh = String(selectedCustomer.measurements.thigh);
+            }
+            if (selectedCustomer.measurements.shortSkirtLength && !updated.measures.shortSkirtLength) {
+              updated.measures.shortSkirtLength = String(selectedCustomer.measurements.shortSkirtLength);
+            }
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleAddExtraPoint = (garmentId: string, pointKey: string) => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const currentKeys = g.extraPointKeys || [];
+        if (currentKeys.includes(pointKey)) return g;
+        const updated = {
+          ...g,
+          extraPointKeys: [...currentKeys, pointKey],
+          measures: { ...g.measures },
+        };
+        if (selectedCustomer?.measurements && (selectedCustomer.measurements as any)[pointKey] && !updated.measures[pointKey]) {
+          updated.measures[pointKey] = String((selectedCustomer.measurements as any)[pointKey]);
+        }
+        return updated;
+      })
+    );
+  };
+
   // ── Voice Tape & One-Thumb Stepper Engine ──
   const [activeMeasureFocus, setActiveMeasureFocus] = useState<{ garmentId: string; key: string } | null>(null);
   const [activeVoiceGarmentId, setActiveVoiceGarmentId] = useState<string | null>(null);
 
   const currentVoiceGarment = garments.find((g) => g.id === (activeVoiceGarmentId || garments[0]?.id));
-  const currentVoiceSpec = currentVoiceGarment ? getSpecPointsForStyle(currentVoiceGarment.styleName) : DEFAULT_POINTS;
+  const currentVoiceSpec = currentVoiceGarment
+    ? getSpecPointsForStyle(
+        currentVoiceGarment.styleName,
+        currentVoiceGarment.sleeveVariant,
+        currentVoiceGarment.bottomVariant,
+        currentVoiceGarment.extraPointKeys
+      )
+    : DEFAULT_POINTS;
   const voiceAllowedKeys = useMemo(() => currentVoiceSpec.map((p) => p.key), [currentVoiceSpec]);
   const voiceKeyLabels = useMemo(() => Object.fromEntries(currentVoiceSpec.map((p) => [p.key, p.label])), [currentVoiceSpec]);
 
@@ -508,7 +676,7 @@ export default function UnifiedNewOrderForm() {
     if (!activeMeasureFocus) return null;
     const g = garments.find((x) => x.id === activeMeasureFocus.garmentId);
     if (!g) return null;
-    const spec = getSpecPointsForStyle(g.styleName);
+    const spec = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
     const pt = spec.find((p) => p.key === activeMeasureFocus.key);
     if (!pt) return null;
     return {
@@ -922,6 +1090,9 @@ export default function UnifiedNewOrderForm() {
       fabricNotes: string;
       materialSuppliedBy: 'customer' | 'shop';
       fabricImage: string | null;
+      sleeveVariant?: 'long' | 'short' | 'three_quarter';
+      bottomVariant?: 'full' | 'short';
+      extraPointKeys?: string[];
     }[];
     totalBill: number;
     depositPaid: number;
@@ -1258,6 +1429,9 @@ export default function UnifiedNewOrderForm() {
           fabricNotes: g.fabricNotes,
           materialSuppliedBy: g.materialSuppliedBy,
           fabricImage: g.fabricImage,
+          sleeveVariant: g.sleeveVariant,
+          bottomVariant: g.bottomVariant,
+          extraPointKeys: g.extraPointKeys,
         })),
         totalBill: numericTotal,
         depositPaid: numericDeposit,
@@ -1637,8 +1811,29 @@ export default function UnifiedNewOrderForm() {
 
         {/* ── CARD 2: GARMENTS & OUTFITS (MULTI-GARMENT SUPPORT) ── */}
         {garments.map((garment, idx) => {
-          const specPoints = getSpecPointsForStyle(garment.styleName);
+          const specPoints = getSpecPointsForStyle(
+            garment.styleName,
+            garment.sleeveVariant,
+            garment.bottomVariant,
+            garment.extraPointKeys
+          );
           const isMultiple = garments.length > 1;
+
+          const lowerStyle = (garment.styleName || '').toLowerCase();
+          const baseSpec = STYLE_MEASUREMENTS[garment.styleName]?.points || DEFAULT_POINTS;
+          const hasSleeveSupport = baseSpec.some((p) => p.key === 'sleeveLength' || p.key === 'shortSleeve' || p.key === 'threeQuarterSleeve') ||
+            lowerStyle.includes('senator') || lowerStyle.includes('shirt') || lowerStyle.includes('kaftan') || lowerStyle.includes('suit') || lowerStyle.includes('blouse') || lowerStyle.includes('agbada') || lowerStyle.includes('dress') || lowerStyle.includes('boubou') || garment.isCustomStyle;
+
+          const hasTrouserSupport = baseSpec.some((p) => p.key === 'trouserLength' || p.key === 'shortTrouserLength') ||
+            lowerStyle.includes('trouser') || lowerStyle.includes('senator') || lowerStyle.includes('suit') || lowerStyle.includes('kaftan') || lowerStyle.includes('two piece') || lowerStyle.includes('pant');
+
+          const hasSkirtSupport = baseSpec.some((p) => p.key === 'skirtLength' || p.key === 'shortSkirtLength') ||
+            lowerStyle.includes('skirt');
+
+          const genderKey = selectedCustomer?.gender === 'female' ? 'female' : 'male';
+          const allPoolPoints = FULL_BODY_MEASUREMENTS[genderKey].points;
+          const activePointKeys = new Set(specPoints.map((p) => p.key));
+          const extraAvailablePoints = allPoolPoints.filter((p) => !activePointKeys.has(p.key));
 
           return (
             <div key={garment.id} className={styles.garmentSectionWrap}>
@@ -1913,6 +2108,84 @@ export default function UnifiedNewOrderForm() {
                         isSupported={isVoiceSupported}
                       />
 
+                      {/* Smart Style Variation Pill Bars */}
+                      {(hasSleeveSupport || hasTrouserSupport || hasSkirtSupport) && (
+                        <div className={styles.variantBar}>
+                          {hasSleeveSupport && (
+                            <div className={styles.variantGroup}>
+                              <span className={styles.variantLabel}>Sleeve:</span>
+                              <div className={styles.variantPills}>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${(!garment.sleeveVariant || garment.sleeveVariant === 'long') ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleSleeveVariantChange(garment.id, 'long')}
+                                >
+                                  Long
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.sleeveVariant === 'short' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleSleeveVariantChange(garment.id, 'short')}
+                                >
+                                  Short
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.sleeveVariant === 'three_quarter' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleSleeveVariantChange(garment.id, 'three_quarter')}
+                                >
+                                  3/4
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {hasTrouserSupport && (
+                            <div className={styles.variantGroup}>
+                              <span className={styles.variantLabel}>Bottom:</span>
+                              <div className={styles.variantPills}>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'full')}
+                                >
+                                  Full Trouser
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'short')}
+                                >
+                                  Shorts / &quot;Nica&quot;
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {hasSkirtSupport && !hasTrouserSupport && (
+                            <div className={styles.variantGroup}>
+                              <span className={styles.variantLabel}>Length:</span>
+                              <div className={styles.variantPills}>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'full')}
+                                >
+                                  Full Skirt
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'short')}
+                                >
+                                  Short Skirt
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <div className={styles.measureGrid}>
                         {specPoints.map((pt, ptIdx) => (
                           <div key={pt.key} className={styles.measureInputWrap}>
@@ -1956,6 +2229,35 @@ export default function UnifiedNewOrderForm() {
                           </div>
                         ))}
                       </div>
+
+                      {/* + Add a measurement point */}
+                      {extraAvailablePoints.length > 0 && (
+                        <div className={styles.addPointWrap}>
+                          <label htmlFor={`add-point-${garment.id}`} className={styles.addPointLabel}>
+                            <Symbol name="add" size={14} />
+                            <span>Add extra measurement</span>
+                          </label>
+                          <select
+                            id={`add-point-${garment.id}`}
+                            className={styles.addPointSelect}
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAddExtraPoint(garment.id, e.target.value);
+                              }
+                            }}
+                          >
+                            <option value="" disabled>
+                              + Add measurement point (Cap size, Knee, Lap...)
+                            </option>
+                            {extraAvailablePoints.map((p) => (
+                              <option key={p.key} value={p.key}>
+                                {p.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div className={styles.notesWrap}>
                         <label htmlFor={`notes-${garment.id}`} className={styles.label}>Fitting &amp; Style Notes (Optional)</label>
@@ -2757,7 +3059,7 @@ export default function UnifiedNewOrderForm() {
               </div>
 
               {completedBatch.garments.map((g, idx) => {
-                const specPoints = getSpecPointsForStyle(g.styleName);
+                const specPoints = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
                 return (
                   <div key={idx} className={styles.slipGarmentBlock}>
                     <div className={styles.slipGarmentHeader}>

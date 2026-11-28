@@ -1,0 +1,201 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 0 16px;
+}
+
+.tabBar {
+  display: flex;
+  background: var(--sf-bg-surface-elevated, #F8FAFC);
+  padding: 4px;
+  border-radius: var(--sf-radius-lg, 12px);
+  border: 1px solid var(--sf-border-light, #E2E8F0);
+  gap: 4px;
+}
+
+.tabBtn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--sf-radius-md, 8px);
+  border: none;
+  background: transparent;
+  color: var(--sf-text-secondary, #64748B);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--sf-transition-fast, 0.15s ease);
+}
+
+.tabBtnActive {
+  background: var(--sf-bg-surface, #FFFFFF);
+  color: var(--sf-text-primary, #0F172A);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.sectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.leadText {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--sf-text-secondary, #64748B);
+  margin: 0;
+}
+
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.roleCard {
+  background: var(--sf-bg-surface, #FFFFFF);
+  border: 1px solid var(--sf-border-light, #E2E8F0);
+  border-radius: var(--sf-radius-lg, 12px);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.roleHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.iconWrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.iconOwner {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+.iconStaff {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4F46E5;
+}
+
+.iconAccountant {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284C7;
+}
+
+.iconCutter {
+  background: rgba(234, 88, 12, 0.12);
+  color: #EA580C;
+}
+
+.iconTailor {
+  background: rgba(124, 58, 237, 0.12);
+  color: #7C3AED;
+}
+
+.iconEmbroiderer {
+  background: rgba(219, 39, 119, 0.12);
+  color: #DB2777;
+}
+
+.iconFinisher {
+  background: rgba(5, 150, 105, 0.12);
+  color: #059669;
+}
+
+.iconApprentice {
+  background: rgba(217, 119, 6, 0.12);
+  color: #D97706;
+}
+
+.iconGeneral {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
+}
+
+.roleName {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sf-text-primary, #0F172A);
+  margin: 0 0 2px;
+}
+
+.accessBadge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sf-accent-indigo, #4F46E5);
+  background: rgba(79, 70, 229, 0.08);
+  padding: 1px 8px;
+  border-radius: var(--sf-radius-full, 9999px);
+}
+
+.specialtyBadge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+  background: rgba(100, 116, 139, 0.08);
+  padding: 1px 8px;
+  border-radius: var(--sf-radius-full, 9999px);
+}
+
+.roleDesc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--sf-text-secondary, #475569);
+  margin: 0;
+}
+
+.bulletList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--sf-border-light, #E2E8F0);
+}
+
+.bulletItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sf-text-primary, #1E293B);
+}
+
+.checkIcon {
+  color: #059669;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.blockedIcon {
+  color: #94A3B8;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.footerWrap {
+  margin-top: 8px;
+  padding-top: 8px;
+}
+

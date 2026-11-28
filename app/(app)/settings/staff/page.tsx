@@ -26,6 +26,7 @@ import { formatCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import RunPayrollSheet from './_components/RunPayrollSheet';
+import StaffRolesGuideModal from './_components/StaffRolesGuideModal';
 import styles from './page.module.css';
 
 type StaffSheetView = 'actions' | 'edit' | 'password' | 'payroll';
@@ -54,6 +55,7 @@ export default function StaffSettingsPage() {
 
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isPayrollSheetOpen, setIsPayrollSheetOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isUpsellOpen, setIsUpsellOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -204,6 +206,24 @@ export default function StaffSettingsPage() {
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {/* Educative Roles & Access Level Guide Banner */}
+          <div className={styles.guideBanner}>
+            <div className={styles.guideBannerLeft}>
+              <Symbol name="info" size={20} className={styles.guideIcon} />
+              <div>
+                <h3 className={styles.guideTitle}>Roles &amp; Access Levels Guide</h3>
+                <p className={styles.guideSubtitle}>Learn about app login permissions and workshop floor specialties.</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={styles.guideBtn}
+              onClick={() => setIsGuideOpen(true)}
+            >
+              View Guide
+            </button>
+          </div>
+
           <div className={styles.card}>
             {staffMembers.map((staff) => {
               const isActive = staff.active !== false;
@@ -310,6 +330,14 @@ export default function StaffSettingsPage() {
                 <option value="embroiderer">Embroiderer (Embroidery &amp; Stoning)</option>
                 <option value="general">General Assistant (All Tasks)</option>
               </select>
+              <button
+                type="button"
+                className={styles.learnMoreLink}
+                onClick={() => setIsGuideOpen(true)}
+              >
+                <Symbol name="info" size={14} />
+                <span>Learn about roles &amp; access levels</span>
+              </button>
             </div>
             <div className={styles.sheetActions} style={{ marginTop: '20px' }}>
               <Button variant="ghost" onClick={() => setSheetView('actions')}>Back</Button>
@@ -441,6 +469,14 @@ export default function StaffSettingsPage() {
               <option value="embroiderer">Embroiderer (Embroidery &amp; Stoning)</option>
               <option value="general">General Assistant (All Tasks)</option>
             </select>
+            <button
+              type="button"
+              className={styles.learnMoreLink}
+              onClick={() => setIsGuideOpen(true)}
+            >
+              <Symbol name="info" size={14} />
+              <span>Learn about roles &amp; access levels</span>
+            </button>
           </div>
           {FEATURE_FLAGS.orgBranchMultiTenancy && (
             <>
@@ -492,6 +528,11 @@ export default function StaffSettingsPage() {
         staffMembers={staffMembers}
         orders={orders}
         currency={currentShop?.currency || 'NGN'}
+      />
+
+      <StaffRolesGuideModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
       />
     </PageLayout>
   );
