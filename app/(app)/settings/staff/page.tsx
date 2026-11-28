@@ -19,7 +19,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import type { User, AtelierCraftRole } from '@/lib/types';
-import { CRAFT_ROLE_LABELS } from '@/lib/types';
+import { CRAFT_ROLE_LABELS, getStaffDisplayRole } from '@/lib/types';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import { PREMIUM_STATUSES } from '@/lib/subscription';
 import { formatCurrency } from '@/lib/formatters';
@@ -27,13 +27,14 @@ import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import RunPayrollSheet from './_components/RunPayrollSheet';
 import StaffRolesGuideModal from './_components/StaffRolesGuideModal';
+import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import styles from './page.module.css';
 
 type StaffSheetView = 'actions' | 'edit' | 'password' | 'payroll';
 
 export default function StaffSettingsPage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const { currentShop, staffMembers, addStaff, updateStaff, isLoaded, orders } = useData();
   const isPremium = !!currentShop && PREMIUM_STATUSES.includes(currentShop.subscriptionStatus);
   const { showToast } = useToast();
@@ -172,6 +173,28 @@ export default function StaffSettingsPage() {
     }
   };
 
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
+  if (user && !isOwner) {
+    return (
+      <PageLayout
+        width="narrow"
+        header={
+          <TopBar
+            title="Staff & Tailors"
+            showBack={!isDesktop}
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        }
+      >
+        <PermissionDenied
+          requiredRole="owner"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout width="narrow"
       header={
@@ -227,7 +250,7 @@ export default function StaffSettingsPage() {
           <div className={styles.card}>
             {staffMembers.map((staff) => {
               const isActive = staff.active !== false;
-              const craftLabel = CRAFT_ROLE_LABELS[staff.craftRole || 'general'];
+              const craftLabel = getStaffDisplayRole(staff);
               return (
                 <button
                   key={staff.uid}
@@ -239,7 +262,17 @@ export default function StaffSettingsPage() {
                   <span className={styles.textCol}>
                     <span className={styles.label}>
                       {staff.name}
-                      <span className={`${styles.craftBadge} ${staff.craftRole === 'apprentice' ? styles.craftBadgeApprentice : ''}`}>
+                      <span
+                        className={`${styles.craftBadge} ${
+                          staff.role === 'OrgAdmin'
+                            ? styles.craftBadgeOwner
+                            : staff.role === 'BranchManager'
+                            ? styles.craftBadgeManager
+                            : staff.craftRole === 'apprentice'
+                            ? styles.craftBadgeApprentice
+                            : ''
+                        }`}
+                      >
                         {craftLabel}
                       </span>
                       {!isActive && <span className={styles.inactiveBadge}>Inactive</span>}
@@ -249,9 +282,15 @@ export default function StaffSettingsPage() {
                         ? `${formatCurrency(staff.payrollAmount, currentShop?.currency)} / piece`
                         : staff.payrollType === 'salary' && staff.payrollAmount
                           ? `${formatCurrency(staff.payrollAmount, currentShop?.currency)} / wk`
-                          : staff.craftRole === 'apprentice'
-                            ? 'Apprentice Stipend'
-                            : staff.role} · {staff.email}
+                          : staff.role === 'OrgAdmin'
+                            ? 'Workshop Owner'
+                            : staff.role === 'BranchManager'
+                              ? 'Branch Manager'
+                              : staff.role === 'Accountant'
+                                ? 'Accountant'
+                                : staff.craftRole === 'apprentice'
+                                  ? 'Apprentice Stipend'
+                                  : 'Workshop Staff'} · {staff.email}
                     </span>
                   </span>
                   <Symbol name="chevron_right" size={18} className={styles.chevron} />

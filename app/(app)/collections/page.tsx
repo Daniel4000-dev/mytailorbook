@@ -3,12 +3,14 @@
 import { useState, useMemo, useDeferredValue } from 'react';
 import Link from 'next/link';
 import { useData } from '@/contexts/DataContext';
+import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { formatCurrency, formatPhone, getWhatsAppLink, getTelLink, getCurrencySymbol, getShopCurrency } from '@/lib/formatters';
-import { getBalanceOwed } from '@/lib/types';
+import { getBalanceOwed, getStaffDisplayRole } from '@/lib/types';
 import { STATUS_CONFIG } from '@/lib/constants';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
+import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import Button from '@/components/ui/Button/Button';
@@ -19,6 +21,7 @@ import Avatar from '@/components/ui/Avatar/Avatar';
 import FilterPill from '@/components/ui/FilterPill/FilterPill';
 import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
+import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import { addPayment } from '@/app/actions/order_payments';
 import type { Order, Customer, PaymentMethod } from '@/lib/types';
 import styles from './page.module.css';
@@ -34,6 +37,7 @@ type SortOption = 'highest_balance' | 'newest' | 'name';
 
 export default function CollectionsPage() {
   const { orders, customers, currentShop, updateOrder, isLoaded, isDemoMode } = useData();
+  const { user, isOwner } = useAuth();
   const currency = getShopCurrency(currentShop);
   const { showToast } = useToast();
 
@@ -41,6 +45,19 @@ export default function CollectionsPage() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('highest_balance');
+
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
+  if (user && !isOwner && user.role !== 'Accountant') {
+    return (
+      <PageLayout width="narrow">
+        <PermissionDenied
+          requiredRole="owner_or_accountant"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
 
   // Quick Pay State
   const [payingDebtor, setPayingDebtor] = useState<DebtorOrder | null>(null);

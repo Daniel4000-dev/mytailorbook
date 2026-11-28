@@ -1,5 +1,5 @@
 /**
- * Resilient receipt helpers for MyTailorBook.
+ * Resilient receipt helpers for MyStitchBook.
  * Generates verified branding crests, base64 data URLs for html-to-image canvas export,
  * and OPay-inspired formatted timestamps.
  */
@@ -124,3 +124,4 @@ export function formatReceiptTimestamp(input?: Date | string | number | null): s
 
   return `${month} ${day}${suffix}, ${year} ${time}`;
 }
+

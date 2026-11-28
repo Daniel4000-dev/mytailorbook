@@ -548,9 +548,9 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
             <div className={styles.caseStudyRight}>
               <div
                 className={`${styles.caseStudyContent} ${(!storyOutfit.storyPhotos || storyOutfit.storyPhotos.length === 0) &&
-                    !storyOutfit.storyCaption
-                    ? styles.caseStudyContentEmpty
-                    : ''
+                  !storyOutfit.storyCaption
+                  ? styles.caseStudyContentEmpty
+                  : ''
                   }`}
               >
                 <div className={styles.caseStudyHeaderMeta}>

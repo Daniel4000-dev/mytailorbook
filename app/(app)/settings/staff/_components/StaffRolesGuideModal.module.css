@@ -199,3 +199,52 @@
   padding-top: 8px;
 }
 
+@media (max-width: 480px) {
+  .container {
+    gap: 12px;
+  }
+
+  .tabBar {
+    padding: 3px;
+  }
+
+  .tabBtn {
+    padding: 8px 6px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .roleCard {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .roleHeader {
+    gap: 10px;
+  }
+
+  .iconWrap {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+  }
+
+  .roleName {
+    font-size: 13px;
+  }
+
+  .accessBadge,
+  .specialtyBadge {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+
+  .roleDesc {
+    font-size: 12px;
+  }
+
+  .bulletItem {
+    font-size: 11.5px;
+  }
+}
+

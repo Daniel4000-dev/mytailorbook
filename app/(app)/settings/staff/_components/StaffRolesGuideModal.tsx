@@ -41,7 +41,7 @@ export default function StaffRolesGuideModal({ isOpen, onClose }: StaffRolesGuid
         {activeTab === 'access' && (
           <div className={styles.sectionBody}>
             <p className={styles.leadText}>
-              Control what each team member can view and do when they log into MyTailorBook.
+              Control what each team member can view and do when they log into MyStitchBook.
             </p>
 
             <div className={styles.cardList}>
@@ -139,7 +139,7 @@ export default function StaffRolesGuideModal({ isOpen, onClose }: StaffRolesGuid
         {activeTab === 'specialties' && (
           <div className={styles.sectionBody}>
             <p className={styles.leadText}>
-              Assign craft specialties so the right artisan is tagged on cutting slips and job queues.
+              Assign workshop specialties so the right team member is tagged on cutting slips and job queues.
             </p>
 
             <div className={styles.cardList}>
@@ -179,8 +179,8 @@ export default function StaffRolesGuideModal({ isOpen, onClose }: StaffRolesGuid
                     <Symbol name="palette" size={20} />
                   </div>
                   <div>
-                    <h3 className={styles.roleName}>Beading &amp; Embroidery Artisan</h3>
-                    <span className={styles.specialtyBadge}>Craft Specialist</span>
+                    <h3 className={styles.roleName}>Beading &amp; Embroidery Specialist</h3>
+                    <span className={styles.specialtyBadge}>Embroidery &amp; Stoning</span>
                   </div>
                 </div>
                 <p className={styles.roleDesc}>

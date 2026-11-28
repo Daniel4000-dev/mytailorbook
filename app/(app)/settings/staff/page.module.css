@@ -85,6 +85,16 @@
   background: rgba(217, 119, 6, 0.1);
 }
 
+.craftBadgeOwner {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.craftBadgeManager {
+  color: #0284C7;
+  background: rgba(2, 132, 199, 0.12);
+}
+
 .selectInput {
   width: 100%;
   padding: 12px;

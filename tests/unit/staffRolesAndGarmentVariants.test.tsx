@@ -5,6 +5,15 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import StaffRolesGuideModal from '@/app/(app)/settings/staff/_components/StaffRolesGuideModal';
+import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
+import { getStaffDisplayRole } from '@/lib/types';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    back: vi.fn(),
+  }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -52,10 +61,14 @@ describe('StaffRolesGuideModal Component Mount & Integration Tests', () => {
     expect(screen.getByText(/Cutter \(Pattern & Cutting\)/i)).toBeDefined();
     expect(screen.getByText(/Pattern Master/i)).toBeDefined();
     expect(screen.getByText(/Tailor \(Sewing & Assembly\)/i)).toBeDefined();
-    expect(screen.getByText(/Beading & Embroidery Artisan/i)).toBeDefined();
+    expect(screen.getByText(/Beading & Embroidery Specialist/i)).toBeDefined();
     expect(screen.getByText(/Finisher \/ Presser/i)).toBeDefined();
     expect(screen.getByText(/Apprentice \/ Trainee/i)).toBeDefined();
     expect(screen.getByText(/General Assistant/i)).toBeDefined();
+
+    // Verify zero artisan jargon
+    const floorText = document.body.textContent || '';
+    expect(floorText.toLowerCase()).not.toContain('artisan');
   });
 
   it('handles Sparse & Edge-Case States cleanly (closed modal renders nothing to DOM)', () => {
@@ -160,3 +173,63 @@ describe('Smart Garment Variation & Dynamic Measurement Points Logic', () => {
     expect(merged.filter((p) => p.key === 'chest').length).toBe(1);
   });
 });
+
+describe('PermissionDenied Screen & Inclusive Role Feedback', () => {
+  it('renders an inclusive, clear explanation when a workshop staff visits a restricted screen', () => {
+    render(
+      <PermissionDenied
+        requiredRole="owner_or_accountant"
+        shopName="Grand Stitches Studio"
+        currentRoleTitle="Workshop Staff"
+      />
+    );
+
+    // Title and shop name notice
+    expect(screen.getByText(/Grand Stitches Studio · Permission Notice/i)).toBeDefined();
+    expect(screen.getByText('Access Restricted to Owners & Accountants')).toBeDefined();
+
+    // Informative guidance
+    expect(screen.getByText('Your account role:')).toBeDefined();
+    expect(screen.getByText('Workshop Staff')).toBeDefined();
+    expect(
+      screen.getByText(/You are signed in as an authorized workshop team member/i)
+    ).toBeDefined();
+
+    // Action buttons
+    expect(screen.getByRole('button', { name: /Go to Production Board/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Go Back/i })).toBeDefined();
+
+    // Zero jargon / zero forbidden terms
+    const bodyText = document.body.textContent || '';
+    expect(bodyText.toLowerCase()).not.toContain('atelier');
+    expect(bodyText.toLowerCase()).not.toContain('specialist embellishment');
+    expect(bodyText.toLowerCase()).not.toContain('artisan');
+    expect(bodyText.toLowerCase()).not.toContain('dossier');
+  });
+});
+
+describe('Staff Role Title Honor and OrgAdmin Badge Fix', () => {
+  it('correctly returns Owner for OrgAdmin instead of falling back to Shop Staff', () => {
+    expect(getStaffDisplayRole({ role: 'OrgAdmin' })).toBe('Owner');
+    expect(getStaffDisplayRole({ role: 'OrgAdmin', craftRole: 'general' })).toBe('Owner');
+  });
+
+  it('correctly returns Branch Manager for BranchManager', () => {
+    expect(getStaffDisplayRole({ role: 'BranchManager' })).toBe('Branch Manager');
+  });
+
+  it('correctly returns Accountant for Accountant', () => {
+    expect(getStaffDisplayRole({ role: 'Accountant' })).toBe('Accountant');
+  });
+
+  it('correctly returns craft specialty for Staff with a assigned role', () => {
+    expect(getStaffDisplayRole({ role: 'Staff', craftRole: 'cutter' })).toBe('Master Cutter');
+    expect(getStaffDisplayRole({ role: 'Staff', craftRole: 'tailor' })).toBe('Tailor / Machinist');
+    expect(getStaffDisplayRole({ role: 'Staff', craftRole: 'embroiderer' })).toBe('Embroiderer');
+    expect(getStaffDisplayRole({ role: 'Staff', craftRole: 'finisher' })).toBe('Finisher / Presser');
+    expect(getStaffDisplayRole({ role: 'Staff', craftRole: 'apprentice' })).toBe('Apprentice / Trainee');
+    expect(getStaffDisplayRole({ role: 'Staff', craftRole: 'general' })).toBe('Workshop Staff');
+    expect(getStaffDisplayRole({ role: 'Staff' })).toBe('Workshop Staff');
+  });
+});
+

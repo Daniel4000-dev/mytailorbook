@@ -1,5 +1,5 @@
 /**
- * Centralized currency and country intelligence for MyTailorBook.
+ * Centralized currency and country intelligence for MyStitchBook.
  * Auto-detects country and currency from international phone numbers and shop profiles,
  * while allowing artisans full flexibility to override and select any currency.
  */

@@ -28,10 +28,12 @@ import {
 } from '@/lib/subscription';
 import { ROUTES } from '@/lib/routes';
 import { useAuth } from '@/contexts/AuthContext';
+import { getStaffDisplayRole } from '@/lib/types';
+import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import styles from './page.module.css';
 
 export default function BillingSettingsPage() {
-  const { user } = useAuth();
+  const { user, isOwner } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentShop, orders, staffMembers, refreshShop } = useData();
@@ -242,6 +244,28 @@ export default function BillingSettingsPage() {
       setResuming(false);
     }
   };
+
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
+  if (user && !isOwner) {
+    return (
+      <PageLayout
+        width="narrow"
+        header={
+          <TopBar
+            title="Billing & Subscription"
+            showBack={!isDesktop}
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        }
+      >
+        <PermissionDenied
+          requiredRole="owner"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout width="narrow" header={<TopBar title="Billing & Subscription" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>

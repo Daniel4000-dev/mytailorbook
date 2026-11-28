@@ -8,6 +8,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { getExpensesByDate, addExpense, deleteExpense, updateExpense } from '@/app/actions/expenses';
 import { getDailyRegisterSummary, type DailyRegisterSummary, type PaymentEntrySummary } from '@/app/actions/reconciliation';
 import type { Expense, ExpenseCategory, PaymentMethod } from '@/lib/types';
+import { getStaffDisplayRole } from '@/lib/types';
 import { formatNumber, getCurrencySymbol, getShopCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
@@ -17,6 +18,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
+import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import styles from './page.module.css';
 
 const EXPENSE_CATEGORIES: {
@@ -56,15 +58,21 @@ export default function ShopExpensesPage() {
   const isRtw = businessMode === 'rtw';
   const isHybrid = businessMode === 'hybrid';
 
-  // Role Gate
-  useEffect(() => {
-    if (user && !isOwner && user.role !== 'Accountant') {
-      router.push('/');
-    }
-  }, [user, isOwner, router]);
-
   // Selected date (Local YYYY-MM-DD)
   const [date, setDate] = useState<string>(() => getLocalDateString());
+
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
+  if (user && !isOwner && user.role !== 'Accountant') {
+    return (
+      <PageLayout width="narrow">
+        <PermissionDenied
+          requiredRole="owner_or_accountant"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
 
   // Instant SWR cache hydration
   const [cachedData] = useState(() => {

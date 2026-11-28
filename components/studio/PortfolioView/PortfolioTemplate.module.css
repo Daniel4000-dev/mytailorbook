@@ -609,7 +609,7 @@
     align-items: center;
     justify-content: space-between;
   }
-  
+
   .galleryHeader .sectionTitle {
     margin-bottom: 0;
   }
@@ -620,11 +620,13 @@
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 8px;
-  scrollbar-width: none; /* Firefox */
+  scrollbar-width: none;
+  /* Firefox */
 }
 
 .categoryFilters::-webkit-scrollbar {
-  display: none; /* Safari and Chrome */
+  display: none;
+  /* Safari and Chrome */
 }
 
 .categoryFilterBtn {
@@ -730,7 +732,7 @@
 .outfitTileHoverOverlay {
   position: absolute;
   inset: 0;
-  background: rgba(0,0,0,0.4);
+  background: rgba(0, 0, 0, 0.4);
   z-index: 1;
   display: flex;
   flex-direction: column;
@@ -1219,8 +1221,13 @@
 }
 
 @keyframes lightboxIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 /* ── Story viewer — Bespoke Case Study Modal ───────────────────────────────────────────── */
@@ -1431,13 +1438,13 @@
     flex-direction: column;
     overflow-y: auto;
   }
-  
+
   .caseStudyLeft {
     flex: none;
     height: 60vh;
     min-height: 400px;
   }
-  
+
   .caseStudyRight {
     flex: none;
     height: auto;
@@ -1445,7 +1452,7 @@
     border-top: 1px solid var(--sf-border-color);
     padding-bottom: 90px;
   }
-  
+
   .caseStudyContent {
     padding: var(--sf-space-2xl) var(--sf-space-lg);
   }
@@ -1482,16 +1489,19 @@
     --m-accent-dark: #4338CA !important;
     --m-accent-light: #818CF8 !important;
   }
+
   :root:not([data-theme="light"]) .page[data-accent="coral"] {
     --m-accent: #FF7A4D !important;
     --m-accent-dark: #E8532A !important;
     --m-accent-light: #FFAB85 !important;
   }
+
   :root:not([data-theme="light"]) .page[data-accent="emerald"] {
     --m-accent: #34D399 !important;
     --m-accent-dark: #0F9960 !important;
     --m-accent-light: #6EE7B7 !important;
   }
+
   :root:not([data-theme="light"]) .page[data-accent="amber"] {
     --m-accent: #FBBF24 !important;
     --m-accent-dark: #B8860B !important;
@@ -1504,16 +1514,19 @@
   --m-accent-dark: #4338CA !important;
   --m-accent-light: #818CF8 !important;
 }
+
 :root[data-theme="dark"] .page[data-accent="coral"] {
   --m-accent: #FF7A4D !important;
   --m-accent-dark: #E8532A !important;
   --m-accent-light: #FFAB85 !important;
 }
+
 :root[data-theme="dark"] .page[data-accent="emerald"] {
   --m-accent: #34D399 !important;
   --m-accent-dark: #0F9960 !important;
   --m-accent-light: #6EE7B7 !important;
 }
+
 :root[data-theme="dark"] .page[data-accent="amber"] {
   --m-accent: #FBBF24 !important;
   --m-accent-dark: #B8860B !important;

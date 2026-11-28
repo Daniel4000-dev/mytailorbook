@@ -2928,7 +2928,7 @@ export default function UnifiedNewOrderForm() {
                         <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.9" />
                         <circle cx="12" cy="12" r="2.2" fill="#10B981" />
                       </svg>
-                      <span className={styles.receiptPlatformName}>MyTailorBook</span>
+                      <span className={styles.receiptPlatformName}>MyStitchBook</span>
                     </div>
                     <div className={styles.receiptVerifiedBadge}>
                       <Symbol name="verified" size={13} className={styles.receiptVerifiedCheck} />
@@ -2937,13 +2937,13 @@ export default function UnifiedNewOrderForm() {
                   </div>
 
                   <p className={styles.receiptTrustCopy}>
-                    Official bespoke order & payment receipt issued by {currentShop?.name || 'the workshop'} via MyTailorBook. Recorded with digital stitch specifications and verified payment history.
+                    Official bespoke order & payment receipt issued by {currentShop?.name || 'the workshop'} via MyStitchBook. Recorded with digital stitch specifications and verified payment history.
                   </p>
 
                   <div className={styles.receiptTrackingBar}>
                     <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
                     <span className={styles.receiptTrackingUrl}>
-                      Live tracking: mytailorbook.com/track/{completedBatch.firstOrderId.slice(-8).toUpperCase()}
+                      Live tracking: mystitchbook.com/track/{completedBatch.firstOrderId.slice(-8).toUpperCase()}
                     </span>
                   </div>
                 </div>

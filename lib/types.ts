@@ -216,8 +216,22 @@ export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
   apprentice: 'Apprentice / Trainee',
   finisher: 'Finisher / Presser',
   embroiderer: 'Embroiderer',
-  general: 'Shop Staff',
+  general: 'Workshop Staff',
 };
+
+/**
+ * Returns a human-friendly role title honoring administrative roles
+ * (Owner, Branch Manager, Accountant) over generic staff defaults.
+ */
+export function getStaffDisplayRole(staff: { role?: Role; craftRole?: AtelierCraftRole }): string {
+  if (staff.role === 'OrgAdmin') return 'Owner';
+  if (staff.role === 'BranchManager') return 'Branch Manager';
+  if (staff.role === 'Accountant') return 'Accountant';
+  if (staff.craftRole && CRAFT_ROLE_LABELS[staff.craftRole]) {
+    return CRAFT_ROLE_LABELS[staff.craftRole];
+  }
+  return 'Workshop Staff';
+}
 
 export interface User {
   uid: string;

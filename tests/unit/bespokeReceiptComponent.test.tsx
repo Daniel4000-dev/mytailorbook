@@ -142,7 +142,7 @@ describe('Bespoke Receipt & OPay Styling Suite', () => {
       expect(screen.getByText('Recorded by Master Tailor Chidi')).toBeDefined();
 
       // Verify platform dual branding
-      expect(screen.getByText('MyTailorBook')).toBeDefined();
+      expect(screen.getByText('MyStitchBook')).toBeDefined();
       expect(screen.getByText('Verified Bespoke Receipt')).toBeDefined();
     });
 
@@ -183,7 +183,7 @@ describe('Bespoke Receipt & OPay Styling Suite', () => {
       expect(screen.getAllByText('Amina Cuts').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Payment Successful')).toBeDefined();
       expect(screen.getByText('₦0.00 · Settled')).toBeDefined();
-      expect(screen.getAllByText('MyTailorBook').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('MyStitchBook').length).toBeGreaterThanOrEqual(1);
       // No payment history block rendered when order.payments is undefined
       expect(screen.queryByText('Payment History')).toBeNull();
     });
@@ -212,8 +212,8 @@ describe('Bespoke Receipt & OPay Styling Suite', () => {
         />
       );
 
-      // Falls back to MyTailorBook default brand name
-      expect(screen.getAllByText('MyTailorBook').length).toBeGreaterThan(0);
+      // Falls back to MyStitchBook default brand name
+      expect(screen.getAllByText('MyStitchBook').length).toBeGreaterThan(0);
       expect(screen.getByText('Order Confirmed')).toBeDefined();
     });
   });

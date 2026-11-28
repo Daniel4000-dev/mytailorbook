@@ -242,7 +242,7 @@ export default function ReceiptCard({
                 <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.9" />
                 <circle cx="12" cy="12" r="2.2" fill="#10B981" />
               </svg>
-              <span className={styles.receiptPlatformName}>MyTailorBook</span>
+              <span className={styles.receiptPlatformName}>MyStitchBook</span>
             </div>
             <div className={styles.receiptVerifiedBadge}>
               <Symbol name="verified" size={13} className={styles.receiptVerifiedCheck} />
@@ -252,13 +252,13 @@ export default function ReceiptCard({
 
           <p className={styles.receiptTrustCopy}>
             Official bespoke order & payment receipt issued by {shop?.name || 'the workshop'} via
-            MyTailorBook. Recorded with digital stitch specifications and verified payment history.
+            MyStitchBook. Recorded with digital stitch specifications and verified payment history.
           </p>
 
           <div className={styles.receiptTrackingBar}>
             <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
             <span className={styles.receiptTrackingUrl}>
-              Live tracking: mytailorbook.com/track/{orderRef}
+              Live tracking: mystitchbook.com/track/{orderRef}
             </span>
           </div>
         </div>
