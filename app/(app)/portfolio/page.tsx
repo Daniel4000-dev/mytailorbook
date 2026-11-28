@@ -331,7 +331,28 @@ export default function OwnPortfolioPage() {
 
       {/* ── TAB 1: LIVE STOREFRONT PREVIEW ── */}
       {activeTab === 'preview' && (
-        <>
+        <div className={styles.previewWrap}>
+          <div className={styles.previewModeBanner}>
+            <div className={styles.previewBannerLeft}>
+              <span className={styles.liveIndicatorDot} />
+              <span className={styles.previewBannerText}>Live Storefront Preview</span>
+            </div>
+            <div className={styles.previewBannerRight}>
+              <button type="button" className={styles.previewBannerAction} onClick={handleShare}>
+                <Symbol name="share" size={13} />
+                <span>Copy Bio Link</span>
+              </button>
+              <a
+                href={getCanonicalPublicUrl(`/studio/${currentShop?.slug || 'savile-row'}`)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.previewBannerAction}
+              >
+                <Symbol name="open_in_new" size={13} />
+                <span>Open in Tab</span>
+              </a>
+            </div>
+          </div>
           {loading ? (
             <div className={styles.status}>
               <p>Loading your shop portfolio...</p>
@@ -343,7 +364,7 @@ export default function OwnPortfolioPage() {
               <p>Could not load portfolio. Please check your connection and try again.</p>
             </div>
           )}
-        </>
+        </div>
       )}
 
       {/* ── TAB 2: OUTFITS CURATION ── */}

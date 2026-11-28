@@ -28,6 +28,18 @@ const ANGLES: { value: PhotoAngle; label: string }[] = [
   { value: 'detail', label: 'Detail' },
 ];
 
+const PRESET_CATEGORIES = [
+  'Senator',
+  'Agbada',
+  'Kaftan',
+  'Bespoke Suit',
+  'Two-Piece',
+  'Safari',
+  'Boubou',
+  'Traditional Ceremonial',
+  'Womenswear',
+];
+
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -44,6 +56,10 @@ export default function OutfitBuilder({ isOpen, onClose, shopId, pool, editingOu
   const [uploading, setUploading] = useState(false);
 
   const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('');
+  const [startingPrice, setStartingPrice] = useState('');
+  const [materials, setMaterials] = useState('');
+  const [isHeroCover, setIsHeroCover] = useState(false);
   const [displayAngles, setDisplayAngles] = useState<Map<string, PhotoAngle | null>>(new Map());
   const [storyModeEnabled, setStoryModeEnabled] = useState(false);
   const [storyPhotoIds, setStoryPhotoIds] = useState<Set<string>>(new Set());
@@ -63,6 +79,10 @@ export default function OutfitBuilder({ isOpen, onClose, shopId, pool, editingOu
   if (isOpen && seedKey !== seededFor) {
     setSeededFor(seedKey);
     setTitle(editingOutfit?.title ?? '');
+    setCategory(editingOutfit?.category ?? '');
+    setStartingPrice(editingOutfit?.startingPrice ? String(editingOutfit.startingPrice) : '');
+    setMaterials(editingOutfit?.materials ?? '');
+    setIsHeroCover(editingOutfit?.sortOrder === 0);
     setStoryModeEnabled(editingOutfit?.storyModeEnabled ?? false);
     setStoryCaption(editingOutfit?.storyCaption ?? '');
     const angles = new Map<string, PhotoAngle | null>();
@@ -158,9 +178,29 @@ export default function OutfitBuilder({ isOpen, onClose, shopId, pool, editingOu
       })),
     ];
 
+    const parsedPrice = startingPrice ? Number(startingPrice.replace(/\D/g, '')) : null;
     const result = editingOutfit
-      ? await updateOutfitAction(editingOutfit.id, { title, storyModeEnabled, storyCaption, photos })
-      : await createOutfitAction({ shopId, title, storyModeEnabled, storyCaption, photos });
+      ? await updateOutfitAction(editingOutfit.id, {
+          title,
+          storyModeEnabled,
+          storyCaption,
+          category: category.trim() || null,
+          startingPrice: parsedPrice,
+          materials: materials.trim() || null,
+          isHeroCover,
+          photos,
+        })
+      : await createOutfitAction({
+          shopId,
+          title,
+          storyModeEnabled,
+          storyCaption,
+          category: category.trim() || null,
+          startingPrice: parsedPrice,
+          materials: materials.trim() || null,
+          isHeroCover,
+          photos,
+        });
 
     setSaving(false);
     if (result.error) {
@@ -185,7 +225,47 @@ export default function OutfitBuilder({ isOpen, onClose, shopId, pool, editingOu
       }
     >
       <div className={styles.body}>
-        <Input label="Title (optional)" placeholder="e.g. Emerald Agbada" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+        <Input label="Garment Title" placeholder="e.g. Royal Emerald Agbada" value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
+
+        <div className={styles.fieldBlock}>
+          <label className={styles.sectionLabel}>Bespoke Style Cut</label>
+          <div className={styles.categoryPills}>
+            {PRESET_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                className={`${styles.categoryPill} ${category === cat ? styles.categoryPillActive : ''}`}
+                onClick={() => setCategory(category === cat ? '' : cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={styles.twoColRow}>
+          <Input
+            label="Starting Price (optional)"
+            placeholder="e.g. 65000"
+            value={startingPrice}
+            onChange={(e) => setStartingPrice(e.target.value)}
+          />
+          <Input
+            label="Fabric & Materials"
+            placeholder="e.g. Super 150s Wool, Handwoven Aso-Oke"
+            value={materials}
+            maxLength={60}
+            onChange={(e) => setMaterials(e.target.value)}
+          />
+        </div>
+
+        <label className={styles.toggleRow}>
+          <span>
+            <span className={styles.toggleLabel}>Feature as Hero Cover Look</span>
+            <span className={styles.toggleHint}>Pins this garment at the very top of your public storefront</span>
+          </span>
+          <input type="checkbox" checked={isHeroCover} onChange={(e) => setIsHeroCover(e.target.checked)} />
+        </label>
 
         <div>
           <div className={styles.uploadActionRow}>

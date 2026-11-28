@@ -31,16 +31,18 @@ async function captureReceiptPng(): Promise<Blob> {
   root.setAttribute('data-theme', 'light');
   try {
     const { toBlob } = await import('html-to-image');
+    const cardWidth = Math.min(Math.max(node.clientWidth || 400, 360), 440);
     const blob = await toBlob(node, {
       pixelRatio: 2.5,
       backgroundColor: '#ffffff',
-      width: 420,
+      width: cardWidth,
       style: {
-        width: '420px',
-        maxWidth: '420px',
+        width: `${cardWidth}px`,
+        maxWidth: `${cardWidth}px`,
         margin: '0',
         boxSizing: 'border-box',
         boxShadow: 'none',
+        borderRadius: '0',
       },
     });
     if (!blob) throw new Error('Could not render receipt');

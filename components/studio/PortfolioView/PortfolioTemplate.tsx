@@ -15,19 +15,19 @@ import styles from './PortfolioTemplate.module.css';
 
 const EDITORIAL_EXPERIENCE = [
   {
-    num: '01',
-    title: 'The Consultation',
-    text: 'An intimate conversation about your vision, lifestyle, and how you want to feel. We measure not just for fit, but for character.',
+    num: 'I',
+    title: 'Consultation & Anatomy Mapping',
+    text: 'A personal dialogue covering event occasion, posture, and lifestyle. Over 15 distinct anatomical measures taken to engineer an individual silhouette.',
   },
   {
-    num: '02',
-    title: 'The Cut',
-    text: 'Patterns drafted from scratch. Fabric cut with precision. Every line engineered to drape flawlessly over your unique frame.',
+    num: 'II',
+    title: 'Individual Drafting & The Shears Cut',
+    text: 'Every garment pattern is drafted from blank chalk onto premium cloth bolts. No factory grading, zero pre-cut compromises. Interlinings and canvassing molded by hand.',
   },
   {
-    num: '03',
-    title: 'The Commission',
-    text: 'Hand-finished, pressed, and presented. A garment built to endure, delivered with uncompromising quality.',
+    num: 'III',
+    title: 'Fitting Verdict & Hand-Finished Presentation',
+    text: 'Garment try-on, chalk pinning adjustments, and rigorous inspection. Buttonholes, collars, and hems hand-pressed to perfection before final presentation.',
   },
 ];
 
@@ -90,6 +90,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
   const heroY = useTransform(scrollY, [0, 800], ['0%', '40%']);
 
   const [storyOutfit, setStoryOutfit] = useState<PortfolioOutfit | null>(null);
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState('All');
 
   const categories = useMemo(
@@ -175,18 +176,18 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
         >
           <div className={styles.avatar}>
             {shop.logoUrl ? (
-              <Image src={shop.logoUrl} alt="" width={88} height={88} />
+              <Image src={shop.logoUrl} alt={shop.name} width={96} height={96} className={styles.avatarImg} />
             ) : (
-              shop.name[0]?.toUpperCase()
+              <span className={styles.avatarInitial}>{shop.name[0]?.toUpperCase()}</span>
             )}
           </div>
           <span className={styles.eyebrow}>Bespoke Tailoring{city ? ` · ${city}` : ''}</span>
           <h1 className={styles.heroName}>{shop.name}</h1>
           {isXpSystemEnabled() && shop.xp !== undefined && shop.xp > 0 && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', margin: '4px auto 12px auto', padding: '4px 12px', borderRadius: '100px', background: 'rgba(255, 255, 255, 0.12)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+            <div className={styles.heroMasterBadge}>
               <Symbol name="workspace_premium" size={14} style={{ color: getTierForXp(shop.xp).color }} />
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#ffffff', letterSpacing: '0.04em' }}>
-                {getTierForXp(shop.xp).name} Tailor
+              <span>
+                {getTierForXp(shop.xp).name} Master Tailor
               </span>
             </div>
           )}
@@ -195,69 +196,77 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
             <a
               href={getWhatsAppLink(
                 shop.phone,
-                `Hello ${shop.name}, I saw your portfolio and I would like to sew an outfit with you.`
+                `Hello ${shop.name}, I am exploring your bespoke portfolio and would like to commission an outfit.`
               )}
               target="_blank"
               rel="noopener noreferrer"
               className={`${styles.ctaPrimary} ${styles.heroMobileOnly}`}
             >
-              <WhatsappIcon size={20} /> Chat on WhatsApp
+              <WhatsappIcon size={20} /> Commission on WhatsApp
             </a>
           )}
         </motion.div>
       </section>
 
-      {/* 2. Apple Liquid Glass Trust Bar */}
+      {/* 2. Atelier Provenance & Craft Hallmark Ribbon */}
       <div className={styles.mainCol}>
-        <motion.section className={styles.trustBar} {...reveal()}>
-          <div className={styles.trustMetric}>
-            <div className={styles.trustMetricIcon}>
-              <Symbol name="checkroom" size={22} />
+        <motion.section className={styles.provenanceRibbon} {...reveal()}>
+          <div className={styles.provenanceItem}>
+            <div className={styles.provenanceIconBadge}>
+              <Symbol name="verified" size={18} />
             </div>
-            <div className={styles.trustMetricContent}>
-              <span className={styles.trustMetricValue}>
-                {stats.completed > 0 ? `${stats.completed}+` : 'Custom Fit'}
+            <div className={styles.provenanceText}>
+              <span className={styles.provenanceValue}>
+                {stats.completed > 0 ? `${stats.completed}+ Bespoke Cuts` : 'Individually Cut'}
               </span>
-              <span className={styles.trustMetricLabel}>
-                {stats.completed > 0 ? 'Garments Completed' : 'Handcrafted Guarantee'}
-              </span>
-            </div>
-          </div>
-          <div className={styles.trustMetric}>
-            <div className={styles.trustMetricIcon}>
-              <Symbol name="verified" size={22} />
-            </div>
-            <div className={styles.trustMetricContent}>
-              <span className={styles.trustMetricValue}>
-                {stats.onTimePercent ? `${stats.onTimePercent}%` : '100%'}
-              </span>
-              <span className={styles.trustMetricLabel}>
-                {stats.onTimePercent ? 'On-Time Completion' : 'Committed Delivery'}
+              <span className={styles.provenanceLabel}>
+                {stats.completed > 0 ? 'Delivered to clients' : 'Zero off-the-rack grading'}
               </span>
             </div>
           </div>
-          <div className={styles.trustMetric}>
-            <div className={styles.trustMetricIcon}>
-              <Symbol name="star" size={22} />
+
+          <div className={styles.provenanceDivider} />
+
+          <div className={styles.provenanceItem}>
+            <div className={styles.provenanceIconBadge}>
+              <Symbol name="texture" size={18} />
             </div>
-            <div className={styles.trustMetricContent}>
-              <span className={styles.trustMetricValue}>
-                {ratingSummary ? `${ratingSummary.average.toFixed(1)} / 5.0` : 'Verified'}
+            <div className={styles.provenanceText}>
+              <span className={styles.provenanceValue}>Canvas & Hand Finish</span>
+              <span className={styles.provenanceLabel}>Architectural chalk-drafted silhouette</span>
+            </div>
+          </div>
+
+          <div className={styles.provenanceDivider} />
+
+          <div className={styles.provenanceItem}>
+            <div className={styles.provenanceIconBadge}>
+              <Symbol name="star" size={18} />
+            </div>
+            <div className={styles.provenanceText}>
+              <span className={styles.provenanceValue}>
+                {ratingSummary ? `${ratingSummary.average.toFixed(1)} / 5.0 Rating` : 'Master Tailor'}
               </span>
-              <span className={styles.trustMetricLabel}>
-                {ratingSummary?.count ? `Client Satisfaction (${ratingSummary.count})` : 'Master Tailor'}
+              <span className={styles.provenanceLabel}>
+                {ratingSummary?.count ? `${ratingSummary.count} verified client reflections` : 'Committed try-on guarantee'}
               </span>
             </div>
           </div>
-          <div className={styles.trustMetric}>
-            <div className={styles.trustMetricIcon}>
-              <Symbol name="straighten" size={22} />
-            </div>
-            <div className={styles.trustMetricContent}>
-              <span className={styles.trustMetricValue}>1-on-1</span>
-              <span className={styles.trustMetricLabel}>Custom Pattern Cutting</span>
-            </div>
-          </div>
+
+          {city && (
+            <>
+              <div className={styles.provenanceDivider} />
+              <div className={styles.provenanceItem}>
+                <div className={styles.provenanceIconBadge}>
+                  <Symbol name="location_on" size={18} />
+                </div>
+                <div className={styles.provenanceText}>
+                  <span className={styles.provenanceValue}>{city}</span>
+                  <span className={styles.provenanceLabel}>Workshop & try-on consultations</span>
+                </div>
+              </div>
+            </>
+          )}
         </motion.section>
 
         {/* 3. Our Story */}
@@ -274,7 +283,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
             <Symbol name="checkroom" size={36} className={styles.galleryEmptyIcon} />
             <h2 className={styles.galleryEmptyTitle}>Work In Progress</h2>
             <p className={styles.galleryEmptyBody}>
-              {shop.name} is still curating this bespoke lookbook — finished commissions will appear
+              {shop.name} is currently curating this bespoke lookbook — finished commissions will appear
               here as they are completed.
             </p>
           </motion.section>
@@ -301,7 +310,10 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                   <motion.button
                     type="button"
                     className={styles.outfitTileBtn}
-                    onClick={() => setStoryOutfit(o)}
+                    onClick={() => {
+                      setStoryOutfit(o);
+                      setSelectedPhotoIndex(0);
+                    }}
                     aria-label={`View outfit: ${o.title || 'outfit'}`}
                     layoutId={`outfit-container-${o.id}`}
                   >
@@ -320,28 +332,38 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                         />
                       </div>
                     </motion.div>
-                    {(o.storyModeEnabled || (o.storyPhotos && o.storyPhotos.length > 0)) && (
-                      <span className={styles.storyBadge}>
-                        <Symbol name="auto_awesome" size={12} />
-                        <span>Craft Story</span>
-                      </span>
-                    )}
-                    {o.isVerifiedCommission && (
-                      <span className={styles.verifiedBadge} title="Verified handcrafted bespoke commission from a real client order">
-                        <Symbol name="verified" size={12} />
-                        <span>Verified</span>
-                      </span>
-                    )}
+                    <div className={styles.tileBadgeCluster}>
+                      {o.displayPhotos.length > 1 && (
+                        <span className={styles.multiAngleBadge}>
+                          <Symbol name="layers" size={11} />
+                          <span>{o.displayPhotos.length} Angles</span>
+                        </span>
+                      )}
+                      {(o.storyModeEnabled || (o.storyPhotos && o.storyPhotos.length > 0)) && (
+                        <span className={styles.storyBadge}>
+                          <Symbol name="collections" size={11} />
+                          <span>Making-of</span>
+                        </span>
+                      )}
+                      {o.isVerifiedCommission && (
+                        <span className={styles.verifiedBadge} title="Verified handcrafted bespoke commission from a real client order">
+                          <Symbol name="verified" size={11} />
+                          <span>Verified</span>
+                        </span>
+                      )}
+                    </div>
                   </motion.button>
                   <div className={styles.outfitTileMeta}>
                     <div>
                       {o.category && <span className={styles.outfitTileCategory}>{o.category}</span>}
-                      {o.title && <h3 className={styles.outfitTileTitle}>{o.title}</h3>}
+                      <h3 className={styles.outfitTileTitle}>{o.title || 'Bespoke Commission'}</h3>
                     </div>
-                    {o.startingPrice && (
+                    {o.startingPrice ? (
                       <span className={styles.outfitTilePrice}>
                         From {formatCurrency(o.startingPrice, shop.currency || 'NGN')}
                       </span>
+                    ) : (
+                      <span className={styles.outfitTileCommission}>Bespoke Cut</span>
                     )}
                   </div>
                 </motion.div>
@@ -439,7 +461,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
         </FixedBottomPortal>
       )}
 
-      {/* Story viewer — Bespoke Case Study Modal */}
+      {/* Story viewer — Bespoke Multi-Angle Case Study Modal */}
       {storyOutfit && (
         <div
           className={styles.storyOverlay}
@@ -453,7 +475,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
             aria-label="Close"
             onClick={() => setStoryOutfit(null)}
           >
-            <Symbol name="close" size={28} />
+            <Symbol name="close" size={24} />
           </button>
 
           <div className={styles.caseStudyContainer} onClick={(e) => e.stopPropagation()}>
@@ -465,6 +487,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                 <div style={{ position: 'absolute', inset: 0 }}>
                   <Image
                     src={
+                      storyOutfit.displayPhotos[selectedPhotoIndex]?.url ||
                       storyOutfit.displayPhotos[0]?.url ||
                       '/images/blog/agbada-ceremonial-amurode.jpg'
                     }
@@ -475,6 +498,22 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                   />
                 </div>
 
+                {/* Multi-Angle Floating Switcher Pill */}
+                {storyOutfit.displayPhotos.length > 1 && (
+                  <div className={styles.angleSelectorStrip}>
+                    {storyOutfit.displayPhotos.map((p, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        className={`${styles.angleSelectorBtn} ${selectedPhotoIndex === idx ? styles.angleSelectorBtnActive : ''}`}
+                        onClick={() => setSelectedPhotoIndex(idx)}
+                      >
+                        <span>{p.angle ? p.angle.toUpperCase() : `VIEW ${idx + 1}`}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {hasPrev && (
                   <button
                     type="button"
@@ -482,6 +521,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                     onClick={(e) => {
                       e.stopPropagation();
                       setStoryOutfit(filteredOutfits[currentIndex - 1]);
+                      setSelectedPhotoIndex(0);
                     }}
                     aria-label="Previous Outfit"
                   >
@@ -495,6 +535,7 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                     onClick={(e) => {
                       e.stopPropagation();
                       setStoryOutfit(filteredOutfits[currentIndex + 1]);
+                      setSelectedPhotoIndex(0);
                     }}
                     aria-label="Next Outfit"
                   >
@@ -512,22 +553,27 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                     : ''
                   }`}
               >
-                <span className={styles.caseStudyShopName}>{shop.name}</span>
+                <div className={styles.caseStudyHeaderMeta}>
+                  <span className={styles.caseStudyShopName}>{shop.name}</span>
+                  {storyOutfit.category && (
+                    <span className={styles.caseStudyCategoryBadge}>{storyOutfit.category}</span>
+                  )}
+                </div>
                 <h3 className={styles.caseStudyTitle}>{storyOutfit.title || 'Bespoke Commission'}</h3>
 
-                {storyOutfit.materials && (
-                  <div className={styles.caseStudyMaterials}>
-                    <span className={styles.caseStudyMetaLabel}>Fabric & Materials</span>
-                    <p className={styles.caseStudyMetaValue}>{storyOutfit.materials}</p>
+                {storyOutfit.startingPrice && (
+                  <div className={styles.caseStudyPriceRow}>
+                    <span className={styles.caseStudyMetaLabel}>Starting Commission</span>
+                    <p className={styles.caseStudyPriceHighlight}>
+                      {formatCurrency(storyOutfit.startingPrice, shop.currency || 'NGN')}
+                    </p>
                   </div>
                 )}
 
-                {storyOutfit.startingPrice && (
+                {storyOutfit.materials && (
                   <div className={styles.caseStudyMaterials}>
-                    <span className={styles.caseStudyMetaLabel}>Starting Commission</span>
-                    <p className={styles.caseStudyMetaValue}>
-                      {formatCurrency(storyOutfit.startingPrice, shop.currency || 'NGN')}
-                    </p>
+                    <span className={styles.caseStudyMetaLabel}>Fabric & Craftsmanship</span>
+                    <p className={styles.caseStudyMetaValue}>{storyOutfit.materials}</p>
                   </div>
                 )}
 
@@ -539,18 +585,19 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                   <a
                     href={getWhatsAppLink(
                       shop.phone,
-                      `Hello ${shop.name}, I'm interested in commissioning something similar to '${storyOutfit.title || 'this bespoke garment'}'.`
+                      `Hello ${shop.name}, I am admiring your '${storyOutfit.title || 'Bespoke Commission'}' on your portfolio and would like to inquire about commissioning this bespoke look.`
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.caseStudyCta}
                   >
-                    <WhatsappIcon size={18} /> Inquire about this piece
+                    <WhatsappIcon size={18} /> Inquire About This Look
                   </a>
                 )}
 
                 {storyOutfit.storyPhotos && storyOutfit.storyPhotos.length > 0 && (
                   <div className={styles.caseStudyProcess}>
+                    <span className={styles.caseStudyMetaLabel} style={{ marginTop: '16px' }}>Making-of Sequence</span>
                     {storyOutfit.storyPhotos.map((url: string, i: number) => (
                       <div key={i} className={styles.caseStudyStep}>
                         <img
@@ -563,22 +610,6 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
                     ))}
                   </div>
                 )}
-
-                {whatsappHref &&
-                  ((storyOutfit.storyPhotos && storyOutfit.storyPhotos.length > 0) ||
-                    storyOutfit.storyCaption) && (
-                    <a
-                      href={getWhatsAppLink(
-                        shop.phone,
-                        `Hello ${shop.name}, I'm interested in commissioning something similar to '${storyOutfit.title || 'this bespoke garment'}'.`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`${styles.caseStudyCta} ${styles.caseStudyCtaBottom}`}
-                    >
-                      <WhatsappIcon size={18} /> Inquire about this piece
-                    </a>
-                  )}
               </div>
             </div>
           </div>

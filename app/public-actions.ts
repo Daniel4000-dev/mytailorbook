@@ -688,15 +688,50 @@ export const getPublicShopPortfolio = cache(async (slug: string): Promise<Public
     }
 
     outfits = outfitRows
-      .map((o) => ({
-        id: o.id,
-        title: o.title,
-        displayPhotos: displayByOutfit.get(o.id) ?? [],
-        storyModeEnabled: o.story_mode_enabled,
-        storyCaption: o.story_caption,
-        storyPhotos: storyByOutfit.get(o.id) ?? [],
-        isVerifiedCommission: verifiedOutfitSet.has(o.id),
-      }))
+      .map((o) => {
+        let caption = o.story_caption;
+        let category: string | null = null;
+        let startingPrice: number | null = null;
+        let materials: string | null = null;
+
+        if (o.story_caption && o.story_caption.startsWith('{') && o.story_caption.endsWith('}')) {
+          try {
+            const parsed = JSON.parse(o.story_caption);
+            caption = parsed.caption || null;
+            category = parsed.category || null;
+            startingPrice = parsed.startingPrice ? Number(parsed.startingPrice) : null;
+            materials = parsed.materials || null;
+          } catch {
+            caption = o.story_caption;
+          }
+        }
+
+        // Infer category from title if not set explicitly
+        if (!category && o.title) {
+          const lower = o.title.toLowerCase();
+          if (lower.includes('senator')) category = 'Senator';
+          else if (lower.includes('agbada')) category = 'Agbada';
+          else if (lower.includes('kaftan') || lower.includes('caftan')) category = 'Kaftan';
+          else if (lower.includes('suit') || lower.includes('tuxedo')) category = 'Bespoke Suit';
+          else if (lower.includes('piece') || lower.includes('2-piece') || lower.includes('two piece')) category = 'Two-Piece';
+          else if (lower.includes('boubou') || lower.includes('bubu')) category = 'Boubou';
+          else if (lower.includes('safari')) category = 'Safari';
+          else if (lower.includes('blouse') || lower.includes('skirt') || lower.includes('dress') || lower.includes('gown')) category = 'Womenswear';
+        }
+
+        return {
+          id: o.id,
+          title: o.title,
+          displayPhotos: displayByOutfit.get(o.id) ?? [],
+          storyModeEnabled: o.story_mode_enabled,
+          storyCaption: caption,
+          storyPhotos: storyByOutfit.get(o.id) ?? [],
+          materials,
+          category,
+          startingPrice,
+          isVerifiedCommission: verifiedOutfitSet.has(o.id),
+        };
+      })
       // An outfit with zero display photos (e.g. its only photo was
       // deleted from the pool after publishing) has nothing to show —
       // drop it rather than render an empty gallery tile.

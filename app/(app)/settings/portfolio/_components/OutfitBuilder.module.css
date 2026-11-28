@@ -4,6 +4,53 @@
   gap: var(--sf-space-lg);
 }
 
+.fieldBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.categoryPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.categoryPill {
+  background: var(--sf-bg-surface-elevated, #f3f4f6);
+  border: 1px solid var(--sf-border-light, #e5e7eb);
+  padding: 6px 12px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sf-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.categoryPill:hover {
+  background: var(--sf-bg-surface-hover);
+  color: var(--sf-text-primary);
+}
+
+.categoryPillActive {
+  background: var(--sf-brand-indigo, #4338CA);
+  color: #FFFFFF;
+  border-color: var(--sf-brand-indigo, #4338CA);
+}
+
+.twoColRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sf-space-md);
+}
+
+@media (max-width: 500px) {
+  .twoColRow {
+    grid-template-columns: 1fr;
+  }
+}
+
 .sectionLabel {
   font-size: var(--sf-text-sm);
   font-weight: var(--sf-weight-semibold);

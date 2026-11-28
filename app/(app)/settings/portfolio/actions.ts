@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { serializeOutfitCaption, parseOutfitCaption } from '@/lib/portfolio';
 
 export type PhotoAngle = 'front' | 'back' | 'side' | 'detail';
 
@@ -29,6 +30,9 @@ export interface PortfolioOutfit {
   title: string | null;
   storyModeEnabled: boolean;
   storyCaption: string | null;
+  category?: string | null;
+  startingPrice?: number | null;
+  materials?: string | null;
   sortOrder: number;
   createdAt: string;
   photos: PortfolioOutfitPhoto[];
@@ -137,15 +141,21 @@ export async function getPortfolioOutfitsAction(shopId: string): Promise<Portfol
     photosByOutfit.set(row.outfit_id, list);
   }
 
-  return outfitRows.map((o) => ({
-    id: o.id,
-    title: o.title,
-    storyModeEnabled: o.story_mode_enabled,
-    storyCaption: o.story_caption,
-    sortOrder: o.sort_order,
-    createdAt: o.created_at,
-    photos: photosByOutfit.get(o.id) ?? [],
-  }));
+  return outfitRows.map((o) => {
+    const meta = parseOutfitCaption(o.story_caption, o.title);
+    return {
+      id: o.id,
+      title: o.title,
+      storyModeEnabled: o.story_mode_enabled,
+      storyCaption: meta.caption,
+      category: meta.category,
+      startingPrice: meta.startingPrice,
+      materials: meta.materials,
+      sortOrder: o.sort_order,
+      createdAt: o.created_at,
+      photos: photosByOutfit.get(o.id) ?? [],
+    };
+  });
 }
 
 export interface OutfitPhotoInput {
@@ -160,6 +170,10 @@ export interface SaveOutfitInput {
   title: string;
   storyModeEnabled: boolean;
   storyCaption: string;
+  category?: string | null;
+  startingPrice?: number | null;
+  materials?: string | null;
+  isHeroCover?: boolean;
   photos: OutfitPhotoInput[];
 }
 
@@ -172,13 +186,32 @@ export async function createOutfitAction(input: SaveOutfitInput): Promise<{ erro
   }
 
   const supabase = await createClient();
+  const serializedCaption = serializeOutfitCaption(
+    input.storyCaption,
+    input.category,
+    input.startingPrice,
+    input.materials
+  );
+
+  let sortOrder = 10;
+  if (input.isHeroCover) {
+    sortOrder = 0;
+    // Push other outfits down so this one is hero
+    try {
+      await supabase.rpc('increment_portfolio_outfits_sort_order', { target_shop_id: input.shopId });
+    } catch {
+      // Best-effort sort order bump
+    }
+  }
+
   const { data: outfit, error: outfitError } = await supabase
     .from('portfolio_outfits')
     .insert({
       shop_id: input.shopId,
       title: input.title.trim() || null,
       story_mode_enabled: input.storyModeEnabled,
-      story_caption: input.storyCaption.trim() || null,
+      story_caption: serializedCaption || null,
+      sort_order: sortOrder,
     })
     .select('id')
     .single();
@@ -207,13 +240,25 @@ export async function updateOutfitAction(outfitId: string, input: Omit<SaveOutfi
   }
 
   const supabase = await createClient();
+  const serializedCaption = serializeOutfitCaption(
+    input.storyCaption,
+    input.category,
+    input.startingPrice,
+    input.materials
+  );
+
+  const updatePayload: Record<string, any> = {
+    title: input.title.trim() || null,
+    story_mode_enabled: input.storyModeEnabled,
+    story_caption: serializedCaption || null,
+  };
+  if (input.isHeroCover) {
+    updatePayload.sort_order = 0;
+  }
+
   const { error: outfitError } = await supabase
     .from('portfolio_outfits')
-    .update({
-      title: input.title.trim() || null,
-      story_mode_enabled: input.storyModeEnabled,
-      story_caption: input.storyCaption.trim() || null,
-    })
+    .update(updatePayload)
     .eq('id', outfitId);
   if (outfitError) return { error: outfitError.message };
 

@@ -10,7 +10,7 @@
 
 .actionsBar {
   width: 100%;
-  max-width: 560px;
+  max-width: 440px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -50,430 +50,48 @@
   transform: scale(0.96);
 }
 
-.card {
+.notFoundCard {
   width: 100%;
-  max-width: 560px;
-  background: #fff;
-  border-radius: 22px;
+  max-width: 440px;
+  background: #FFFFFF;
+  border-radius: 18px;
+  padding: 32px 24px;
+  text-align: center;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
   border: 1px solid rgba(0, 0, 0, 0.06);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 12px 36px -4px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
   box-sizing: border-box;
-  --receipt-muted: #4A4860;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .card {
-    --receipt-muted: var(--sf-text-tertiary);
-  }
-}
-:root[data-theme="dark"] .card {
-  --receipt-muted: var(--sf-text-tertiary);
 }
 
-.cardInner {
-  padding: var(--sf-space-xl);
+.notFoundCard h2 {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+  margin: 0;
+}
+
+.notFoundCard p {
+  margin-top: 8px;
+  font-size: 13.5px;
+  color: var(--sf-text-secondary);
+  line-height: 1.5;
 }
 
 @media (max-width: 480px) {
   .page {
     padding: var(--sf-space-sm);
   }
-  .cardInner {
-    padding: var(--sf-space-lg) var(--sf-space-md);
-  }
-  .header {
-    flex-wrap: wrap;
-    gap: var(--sf-space-sm);
-  }
-  .receiptMeta {
-    align-items: flex-start;
-  }
-  .brand {
-    font-size: 19px;
+  .actionsBar {
+    max-width: 100%;
   }
 }
 
-/* .page/.card use a fixed off-white/paper look on purpose (this is a
-   receipt — meant to read like a physical document) rather than the
-   app's own reactive surface tokens, so left as literals in light mode.
-   A flat light-cream/white island would look like a bug sitting inside
-   an otherwise dark-themed app though, so both get a dark-mode-only
-   override to the real dark surface tokens. The existing @media print
-   block below is unaffected — it re-forces #fff/no-shadow for the
-   printed page regardless of on-screen theme. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .page {
     background: var(--sf-bg-primary);
   }
-  :root:not([data-theme="light"]) .card {
-    background: var(--sf-bg-surface);
-  }
 }
 :root[data-theme="dark"] .page {
   background: var(--sf-bg-primary);
-}
-:root[data-theme="dark"] .card {
-  background: var(--sf-bg-surface);
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.brandRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.brandLogo {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--sf-radius-sm);
-  object-fit: cover;
-  flex-shrink: 0;
-}
-
-.brand {
-  font-family: var(--font-fraunces), var(--sf-font-heading), serif;
-  font-size: 22px;
-  font-weight: 700;
-  margin: 0;
-  color: var(--sf-text-primary);
-}
-
-.brandSub {
-  display: block;
-  font-size: 12px;
-  color: var(--receipt-muted);
-}
-
-.receiptMeta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.receiptLabel {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: var(--receipt-muted);
-}
-
-.receiptId {
-  font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 14px;
-  color: var(--sf-text-primary);
-  font-weight: 700;
-}
-
-.receiptDate {
-  font-size: 12px;
-  color: var(--receipt-muted);
-}
-
-/* ── Hero amount — the "you were charged this much" moment every real
-   receipt (Stripe, Uber, Paystack) leads with. ── */
-.amountHero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 4px;
-  margin: var(--sf-space-lg) 0 var(--sf-space-md);
-}
-
-.amountHeroLabel {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  color: var(--receipt-muted);
-}
-
-.amountHeroValue {
-  font-family: var(--font-fraunces), var(--sf-font-heading), serif;
-  font-size: clamp(28px, 9vw, 40px);
-  font-weight: 700;
-  color: var(--sf-text-primary);
-  line-height: 1.1;
-}
-
-.statusPill {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 6px;
-  padding: 5px 14px;
-  border-radius: var(--sf-radius-full);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-/* This app's design system deliberately uses one accent hue only —
-   urgency/success is signaled through weight and fill, not extra colors
-   (see styles/tokens.css) — so "paid" is a solid indigo fill and "due" is
-   the same indigo as an outline, not a competing red/amber/green. */
-.statusPillPaid {
-  background: var(--sf-success-bg);
-  color: var(--sf-success);
-}
-
-.statusPillDue {
-  background: transparent;
-  border: 1.5px solid var(--sf-accent-emerald);
-  color: var(--sf-accent-emerald);
-}
-
-.dividerDashed {
-  height: 0;
-  border-top: 1.5px dashed var(--sf-border);
-  margin: var(--sf-space-md) 0;
-}
-
-.sectionLabel {
-  display: block;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-weight: 700;
-  color: var(--receipt-muted);
-  margin-bottom: var(--sf-space-xs);
-}
-
-.billTo {
-  display: flex;
-  flex-direction: column;
-}
-
-.customerName {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--sf-text-primary);
-}
-
-.customerPhone {
-  font-size: 13px;
-  color: var(--sf-text-secondary);
-}
-
-.lineItemSection {
-  display: flex;
-  flex-direction: column;
-}
-
-.lineItemTable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.lineItemDesc {
-  padding: 4px 0;
-  color: var(--sf-text-primary);
-  font-weight: 600;
-  vertical-align: top;
-}
-
-.lineItemMeta {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--receipt-muted);
-}
-
-.billTable, .paymentTable {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-
-.billTable td {
-  padding: 6px 0;
-  color: var(--sf-text-primary);
-}
-
-.balanceRow td {
-  font-weight: 800;
-  font-size: 16px;
-  color: var(--sf-text-primary);
-  border-top: 1px solid var(--sf-border-light);
-  padding-top: var(--sf-space-sm);
-}
-
-.amountCol {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.paymentTable th {
-  text-align: left;
-  font-size: 11px;
-  color: var(--receipt-muted);
-  font-weight: 600;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--sf-border-light);
-}
-
-.paymentTable td {
-  padding: 6px 0;
-  color: var(--sf-text-primary);
-  font-size: 13px;
-}
-
-.footer {
-  margin-top: var(--sf-space-lg);
-  text-align: center;
-  color: var(--receipt-muted);
-  font-size: 13px;
-}
-
-.workshopContact {
-  margin: var(--sf-space-xs) 0;
-}
-
-.waLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--sf-accent-emerald);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  padding: 4px 10px;
-  border-radius: var(--sf-radius-full);
-  background: var(--sf-success-bg, rgba(15, 153, 96, 0.08));
-  transition: all 0.15s ease;
-}
-
-.waLink:hover {
-  filter: brightness(1.1);
-  text-decoration: underline;
-}
-
-.waLink:active {
-  transform: scale(0.97);
-}
-
-.poweredBy {
-  margin-top: var(--sf-space-xs);
-  font-size: 11px;
-  /* No opacity here — stacking it on top of an already-muted color was
-     the biggest offender in light mode, fading this line to near-white. */
-  color: var(--receipt-muted);
-}
-
-.dualBrandFooter {
-  margin-top: var(--sf-space-md);
-  padding: 12px 14px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-align: left;
-}
-
-.dualBrandHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-
-.dualBrandPlatform {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.platformName {
-  font-size: 12px;
-  font-weight: 800;
-  color: #4F46E5;
-  letter-spacing: -0.01em;
-}
-
-.verifiedBadge {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  color: #059669;
-  background: #ECFDF5;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid rgba(16, 185, 129, 0.2);
-}
-
-.verifiedCheck {
-  color: #059669;
-}
-
-.dualBrandLegal {
-  margin: 0;
-  font-size: 9.5px;
-  line-height: 1.4;
-  color: #64748B;
-}
-
-/* Scalloped Perforations */
-.receiptPerforationTop,
-.receiptPerforationBottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 12px;
-  padding: 0 4px;
-  background: #FFFFFF;
-  overflow: hidden;
-  user-select: none;
-}
-
-.perforationHoleTop {
-  width: 10px;
-  height: 10px;
-  background: #0F172A;
-  border-radius: 50%;
-  margin-top: -6px;
-  flex-shrink: 0;
-}
-
-.perforationHoleBottom {
-  width: 10px;
-  height: 10px;
-  background: #0F172A;
-  border-radius: 50%;
-  margin-bottom: -6px;
-  flex-shrink: 0;
-}
-
-/* Perforated bottom edge — the classic torn-receipt-stub look, drawn as a
-   scalloped background pattern (not clip-path/mask) so it rasterizes
-   correctly through html-to-image, unlike some CSS masking techniques. */
-.perforatedEdge {
-  height: 14px;
-  background:
-    radial-gradient(circle at 8px 0, transparent 7px, #F5F5F0 7.5px) top / 16px 14px repeat-x;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .perforatedEdge {
-    background:
-      radial-gradient(circle at 8px 0, transparent 7px, var(--sf-bg-primary) 7.5px) top / 16px 14px repeat-x;
-  }
-}
-:root[data-theme="dark"] .perforatedEdge {
-  background:
-    radial-gradient(circle at 8px 0, transparent 7px, var(--sf-bg-primary) 7.5px) top / 16px 14px repeat-x;
 }
 
 @media print {
@@ -488,54 +106,18 @@
   .actionsBar {
     display: none !important;
   }
-  .card {
-    box-shadow: none;
-    max-width: 100%;
-    border: none;
-    border-radius: 0;
-    margin: 0;
-  }
-  .cardInner {
-    padding: 8px 12px;
-  }
-  .perforatedEdge {
-    display: none !important;
-  }
 
   /* Thermal 58mm / 80mm Roll Mode */
-  .card:global(.thermal-print-mode) {
+  .page :global(.thermal-print-mode) {
     width: 100% !important;
     max-width: 300px !important;
     margin: 0 auto !important;
     font-family: 'Courier New', Courier, monospace !important;
     font-size: 11px !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
   }
-  .card:global(.thermal-print-mode) * {
+  .page :global(.thermal-print-mode) * {
     font-family: 'Courier New', Courier, monospace !important;
-  }
-  .card:global(.thermal-print-mode) .brand {
-    font-size: 16px !important;
-    text-align: center;
-  }
-  .card:global(.thermal-print-mode) .header {
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-  .card:global(.thermal-print-mode) .brandRow {
-    flex-direction: column;
-    text-align: center;
-  }
-  .card:global(.thermal-print-mode) .receiptMeta {
-    text-align: center;
-    margin-top: 6px;
-    align-items: center;
-  }
-  .card:global(.thermal-print-mode) .amountHeroValue {
-    font-size: 20px !important;
-  }
-  .card:global(.thermal-print-mode) .amountHero {
-    padding: 10px 0;
-    text-align: center;
   }
 }

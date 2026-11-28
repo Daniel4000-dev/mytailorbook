@@ -219,6 +219,70 @@
   display: none;
 }
 
+.previewWrap {
+  padding-top: calc(72px + env(safe-area-inset-top, 0px));
+}
+
+.previewModeBanner {
+  max-width: 1200px;
+  margin: 0 auto 12px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--sf-bg-surface-elevated, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--sf-border-light);
+  border-radius: var(--sf-radius-full);
+  font-size: 12px;
+}
+
+.previewBannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.liveIndicatorDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.previewBannerText {
+  font-weight: 600;
+  color: var(--sf-text-secondary);
+}
+
+.previewBannerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.previewBannerAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--sf-radius-full);
+  background: transparent;
+  border: 1px solid var(--sf-border-light);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.previewBannerAction:hover {
+  background: var(--sf-bg-surface-hover);
+  border-color: var(--sf-border);
+}
+
 .manageContainer {
   max-width: 900px;
   margin: 0 auto;

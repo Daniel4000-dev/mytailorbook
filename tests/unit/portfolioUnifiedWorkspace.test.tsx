@@ -245,11 +245,12 @@ describe('Unified Portfolio Workspace & Image-First Showcase Suite', () => {
     }
 
     // Enter title
-    const titleInput = screen.getByPlaceholderText(/e\.g\. Emerald Agbada/i);
+    const titleInput = screen.getByPlaceholderText(/Emerald Agbada/i);
     fireEvent.change(titleInput, { target: { value: 'Bespoke Sapphire Senator' } });
 
     // Enable creation story toggle
-    const storyCheckbox = screen.getByRole('checkbox');
+    const checkboxes = screen.getAllByRole('checkbox');
+    const storyCheckbox = checkboxes.find((c) => c.closest('label')?.textContent?.toLowerCase().includes('creation story')) || checkboxes[checkboxes.length - 1];
     fireEvent.click(storyCheckbox);
 
     // Verify Story Photos section appears
