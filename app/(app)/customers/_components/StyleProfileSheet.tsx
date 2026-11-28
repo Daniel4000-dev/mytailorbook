@@ -7,7 +7,7 @@ import Button from '@/components/ui/Button/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog/ConfirmDialog';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import StyleMeasureForm from '@/components/orders/StyleMeasureForm/StyleMeasureForm';
-import { GARMENT_STYLES, STYLE_MEASUREMENTS, DEFAULT_MEASURE_SPEC } from '@/lib/constants';
+import { GARMENT_STYLES, STYLE_MEASUREMENTS, DEFAULT_MEASURE_SPEC, FULL_BODY_MEASUREMENTS, type StyleMeasurePoint } from '@/lib/constants';
 import { getStylePhotos } from '@/lib/style-photos';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -40,6 +40,8 @@ export default function StyleProfileSheet({ isOpen, onClose, customer, initialSt
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const [extraFields, setExtraFields] = useState<StyleMeasurePoint[]>([]);
+
   // Reset the form whenever the sheet (re)opens with a new target style —
   // adjusted during render, per React's guidance for resetting state in
   // response to a prop change, rather than in an effect.
@@ -48,6 +50,7 @@ export default function StyleProfileSheet({ isOpen, onClose, customer, initialSt
   if (isOpen && openKey !== prevOpenKey) {
     setPrevOpenKey(openKey);
     setStyleName(initialStyle);
+    setExtraFields([]);
     // While per-style profiles are off, this screen is really just the
     // shared body profile — load/save the same customer.measurements
     // every other measurement surface uses, regardless of which style is
@@ -89,6 +92,31 @@ export default function StyleProfileSheet({ isOpen, onClose, customer, initialSt
   }, [customer.preferredStyles, genderedStyles]);
 
   const spec = styleName ? STYLE_MEASUREMENTS[styleName] || DEFAULT_MEASURE_SPEC : DEFAULT_MEASURE_SPEC;
+
+  const effectiveSpec = useMemo(() => {
+    return {
+      ...spec,
+      points: [
+        ...spec.points,
+        ...extraFields.filter((ef) => !spec.points.some((p) => p.key === ef.key)),
+      ],
+    };
+  }, [spec, extraFields]);
+
+  const availableExtraFields = useMemo(() => {
+    const bodySpec = FULL_BODY_MEASUREMENTS[customer.gender || 'male'];
+    const existingKeys = new Set(effectiveSpec.points.map((p) => p.key));
+    return bodySpec.points
+      .filter((p) => !existingKeys.has(p.key))
+      .map((p) => ({ key: p.key, label: p.label, hasBodyValue: !!customer.measurements?.[p.key] }));
+  }, [customer.gender, customer.measurements, effectiveSpec]);
+
+  const handleAddField = (field: { key: string; label: string }) => {
+    setExtraFields((prev) => {
+      if (prev.some((p) => p.key === field.key)) return prev;
+      return [...prev, { key: field.key, label: field.label, hint: field.label, gx: 0, gy: 0 }];
+    });
+  };
 
   const handleSave = async () => {
     if (!styleName) return;
@@ -167,11 +195,13 @@ export default function StyleProfileSheet({ isOpen, onClose, customer, initialSt
       {styleName ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', paddingBottom: '24px' }}>
           <StyleMeasureForm
-            spec={spec}
+            spec={effectiveSpec}
             values={values}
             onChange={(key, val) => setValues((prev) => ({ ...prev, [key]: val }))}
             activeKey={activeKey}
             onActiveKeyChange={setActiveKey}
+            addableFields={availableExtraFields}
+            onAddField={handleAddField}
             importSources={
               // This form already IS the body profile while per-style
               // profiles are off — offering to "import" it into itself

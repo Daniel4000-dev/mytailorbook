@@ -25,7 +25,7 @@ export const CLIENT_STAGE_HEADLINES: Record<OrderStatus, string> = {
 };
 
 const STAGE_BLUEPRINT_LABELS: Record<OrderStatus, string> = {
-  Documented: 'Bespoke Fit & Specification Dossier',
+  Documented: 'Measurements & Order Details',
   Cutting: 'Pattern Drafting & Cloth Layout',
   Sewing: 'Seam Construction & Tailoring',
   Ready: 'Final Pressing & Quality Inspection',

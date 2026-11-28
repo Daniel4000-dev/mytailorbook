@@ -247,6 +247,10 @@ export interface Measurements {
   bicep?: number;
   armLength?: number;
   sleeveLength?: number;
+  shortSleeve?: number;
+  threeQuarterSleeve?: number;
+  roundSleeve?: number;
+  roundElbow?: number;
   wrist?: number;
   crossFront?: number;
   crossBack?: number;
@@ -262,13 +266,23 @@ export interface Measurements {
   dressLength?: number;
   gownLength?: number;
   trouserLength?: number;
+  shortTrouserLength?: number;
+  skirtLength?: number;
+  shortSkirtLength?: number;
   inseam?: number;
   outseam?: number;
   thigh?: number;
+  thighCircumference?: number;
+  thighLength?: number;
   knee?: number;
+  kneeLength?: number;
+  kneeCircumference?: number;
   calf?: number;
   ankle?: number;
+  trouserBottom?: number;
   crotch?: number;
+  headCircumference?: number;
+  capHeight?: number;
   /** Shoe heel height offset in inches for evening gowns or wide trousers */
   heelHeight?: number;
   notes?: string;

@@ -27,7 +27,7 @@ import EditCustomerSheet from '../_components/EditCustomerSheet';
 import StyleProfileSheet from '../_components/StyleProfileSheet';
 import { getStylePhotos } from '@/lib/style-photos';
 import { GARMENT_STYLES, STATUS_CONFIG } from '@/lib/constants';
-import { formatCurrency, formatPhone, getWhatsAppLink, getTelLink, truncateText, parseMeasurementValue, formatMeasurementsSummary } from '@/lib/formatters';
+import { formatCurrency, formatPhone, getWhatsAppLink, getTelLink, truncateText, parseMeasurementValue, formatMeasurementsSummary, formatBlankMeasurementsTemplate } from '@/lib/formatters';
 import { getBalanceOwed } from '@/lib/types';
 import type { Measurements, Customer, Order, OrderPhoto } from '@/lib/types';
 import { compressImage } from '@/lib/compressImage';
@@ -173,6 +173,7 @@ function CustomerProfileContent({
   const [editOpen, setEditOpen] = useState(false);
   const [styleSheet, setStyleSheet] = useState<{ open: boolean; style: string | null }>({ open: false, style: null });
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [uploadingFabric, setUploadingFabric] = useState(false);
   const [lightbox, setLightbox] = useState<{ src: string; rect: DOMRect } | null>(null);
 
@@ -236,21 +237,35 @@ function CustomerProfileContent({
     updateCustomerMeasurements(customer.id, updatedMeasurements);
   };
 
-  const handleCopyMeasurements = async () => {
-    const points = customer.gender === 'male' ? MALE_MEASUREMENT_POINTS : FEMALE_MEASUREMENT_POINTS;
-    const labels = Object.fromEntries(points.map((p) => [p.id, p.name]));
-    const text = formatMeasurementsSummary({
-      customerName: customer.fullName,
-      gender: customer.gender,
-      measurements,
-      notes: notes || customer.measurementNotes,
-      labels,
-    });
+  const handleCopyMeasurements = async (mode: 'filled' | 'blank' = 'filled') => {
+    let text = '';
+    if (mode === 'blank') {
+      text = formatBlankMeasurementsTemplate({
+        customerName: customer.fullName,
+        gender: customer.gender,
+        shopName: currentShop?.name,
+      });
+    } else {
+      const points = customer.gender === 'male' ? MALE_MEASUREMENT_POINTS : FEMALE_MEASUREMENT_POINTS;
+      const labels = Object.fromEntries(points.map((p) => [p.id, p.name]));
+      text = formatMeasurementsSummary({
+        customerName: customer.fullName,
+        gender: customer.gender,
+        measurements,
+        notes: notes || customer.measurementNotes,
+        labels,
+      });
+    }
 
     try {
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         await navigator.clipboard.writeText(text);
-        showToast('Measurements copied to clipboard', 'success');
+        showToast(
+          mode === 'blank'
+            ? 'Blank measurement request copied to clipboard'
+            : 'Measurements copied to clipboard',
+          'success'
+        );
       } else {
         showToast('Clipboard not available', 'error');
       }
@@ -259,17 +274,27 @@ function CustomerProfileContent({
     }
   };
 
-  const handleWhatsAppMeasurements = () => {
-    const points = customer.gender === 'male' ? MALE_MEASUREMENT_POINTS : FEMALE_MEASUREMENT_POINTS;
-    const labels = Object.fromEntries(points.map((p) => [p.id, p.name]));
-    const text = formatMeasurementsSummary({
-      customerName: customer.fullName,
-      gender: customer.gender,
-      measurements,
-      notes: notes || customer.measurementNotes,
-      labels,
-    });
+  const handleWhatsAppMeasurements = (mode: 'filled' | 'blank' = 'filled') => {
+    let text = '';
+    if (mode === 'blank') {
+      text = formatBlankMeasurementsTemplate({
+        customerName: customer.fullName,
+        gender: customer.gender,
+        shopName: currentShop?.name,
+      });
+    } else {
+      const points = customer.gender === 'male' ? MALE_MEASUREMENT_POINTS : FEMALE_MEASUREMENT_POINTS;
+      const labels = Object.fromEntries(points.map((p) => [p.id, p.name]));
+      text = formatMeasurementsSummary({
+        customerName: customer.fullName,
+        gender: customer.gender,
+        measurements,
+        notes: notes || customer.measurementNotes,
+        labels,
+      });
+    }
     window.open(getWhatsAppLink(customer.whatsappNumber, text), '_blank');
+    setShareSheetOpen(false);
   };
 
   const activePointsList = customer.gender === 'male' ? MALE_MEASUREMENT_POINTS : FEMALE_MEASUREMENT_POINTS;
@@ -674,20 +699,29 @@ function CustomerProfileContent({
                 <button
                   type="button"
                   className={styles.dossierActionPill}
-                  onClick={handleWhatsAppMeasurements}
-                  title="Send measurements summary via WhatsApp"
+                  onClick={() => setShareSheetOpen(true)}
+                  title="Send measurements or request via WhatsApp"
                 >
                   <WhatsappIcon size={13} />
-                  <span>Share</span>
+                  <span>WhatsApp</span>
                 </button>
                 <button
                   type="button"
                   className={styles.dossierActionPill}
-                  onClick={handleCopyMeasurements}
-                  title="Copy measurements summary to clipboard"
+                  onClick={() => handleCopyMeasurements('filled')}
+                  title="Copy recorded measurements to clipboard"
                 >
                   <Symbol name="content_copy" size={13} />
-                  <span>Copy</span>
+                  <span>Copy Numbers</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.dossierActionPill}
+                  onClick={() => handleCopyMeasurements('blank')}
+                  title="Copy blank measurement request for client"
+                >
+                  <Symbol name="assignment" size={13} />
+                  <span>Copy Blank Form</span>
                 </button>
                 <button
                   type="button"
@@ -1097,6 +1131,44 @@ function CustomerProfileContent({
             </Button>
             <Button variant="primary" fullWidth onClick={handleSaveMeasurement}>
               Save Measurement
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        isOpen={shareSheetOpen}
+        onClose={() => setShareSheetOpen(false)}
+        title="Share via WhatsApp"
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px 20px 24px' }}>
+          <div style={{ padding: '16px', borderRadius: 'var(--sf-radius-md)', border: '1px solid var(--sf-border-color)', backgroundColor: 'var(--sf-bg-surface-elevated)' }}>
+            <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px', color: 'var(--sf-text-primary)' }}>Send Recorded Numbers</h4>
+            <p style={{ fontSize: '13px', color: 'var(--sf-text-secondary)', margin: '0 0 12px', lineHeight: 1.4 }}>
+              Send {customer.fullName}&apos;s saved measurements directly to their WhatsApp chat.
+            </p>
+            <Button
+              variant="primary"
+              fullWidth
+              onClick={() => handleWhatsAppMeasurements('filled')}
+            >
+              <WhatsappIcon size={16} />
+              <span>Send Saved Measurements</span>
+            </Button>
+          </div>
+
+          <div style={{ padding: '16px', borderRadius: 'var(--sf-radius-md)', border: '1px solid var(--sf-border-color)', backgroundColor: 'var(--sf-bg-surface-elevated)' }}>
+            <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px', color: 'var(--sf-text-primary)' }}>Send Blank Request Form</h4>
+            <p style={{ fontSize: '13px', color: 'var(--sf-text-secondary)', margin: '0 0 12px', lineHeight: 1.4 }}>
+              Send a numbered measurement list so {customer.fullName} can fill in their numbers and reply.
+            </p>
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => handleWhatsAppMeasurements('blank')}
+            >
+              <WhatsappIcon size={16} />
+              <span>Send Blank Request Form</span>
             </Button>
           </div>
         </div>

@@ -15,6 +15,7 @@ import {
   getOrderProgressMessage,
   parseMeasurementValue,
   formatMeasurementsSummary,
+  formatBlankMeasurementsTemplate,
 } from '@/lib/formatters';
 
 describe('formatCurrency', () => {
@@ -246,6 +247,78 @@ describe('formatMeasurementsSummary', () => {
     expect(text).toContain('*Measurements: Chidi Okafor*');
     expect(text).toContain('Gender: Male');
     expect(text).toContain('_No measurements recorded yet_');
+  });
+
+  it('formats augmented measurements into clean sections (top, arms, trousers, headwear)', () => {
+    const text = formatMeasurementsSummary({
+      customerName: 'Chief Emeka',
+      gender: 'male',
+      measurements: {
+        chest: 44,
+        shortSleeve: 10.5,
+        sleeveLength: 26,
+        trouserLength: 42,
+        kneeLength: 24,
+        kneeCircumference: 18,
+        headCircumference: 22.5,
+      },
+      labels: {
+        chest: 'Chest',
+        shortSleeve: 'Short Sleeve Length',
+        sleeveLength: 'Long Sleeve Length',
+        trouserLength: 'Trouser Length',
+        kneeLength: 'Waist to Knee',
+        kneeCircumference: 'Round Knee',
+        headCircumference: 'Cap / Hat Size',
+      },
+    });
+
+    expect(text).toContain('*[Top & Body]*');
+    expect(text).toContain('• Chest: 44"');
+    expect(text).toContain('• Cap / Hat Size: 22.5"');
+    expect(text).toContain('*[Arms & Sleeves]*');
+    expect(text).toContain('• Short Sleeve Length: 10.5"');
+    expect(text).toContain('• Long Sleeve Length: 26"');
+    expect(text).toContain('*[Trousers & Skirt]*');
+    expect(text).toContain('• Trouser Length: 42"');
+    expect(text).toContain('• Waist to Knee: 24"');
+    expect(text).toContain('• Round Knee: 18"');
+  });
+});
+
+describe('formatBlankMeasurementsTemplate', () => {
+  it('formats a clean numbered intake form for male customers', () => {
+    const template = formatBlankMeasurementsTemplate({
+      customerName: 'Babatunde',
+      gender: 'male',
+      shopName: 'Savile Row Lagos',
+    });
+
+    expect(template).toContain('Hello Babatunde! Please reply with your measurements below:');
+    expect(template).toContain('*TOP & SHIRT:*');
+    expect(template).toContain('1. Neck: ___');
+    expect(template).toContain('3. Chest (around fullest part): ___');
+    expect(template).toContain('6. Short Sleeve Length: ___');
+    expect(template).toContain('*TROUSER:*');
+    expect(template).toContain('10. Waist (where you wear your belt/band): ___');
+    expect(template).toContain('12. Lap / Thigh Circumference: ___');
+    expect(template).toContain('14. Waist to Knee: ___');
+    expect(template).toContain('17. Cap / Hat Size (around forehead): ___');
+    expect(template).toContain(`— Sent from Savile Row Lagos via ${APP_CONFIG.name}`);
+  });
+
+  it('formats a clean numbered intake form for female customers', () => {
+    const template = formatBlankMeasurementsTemplate({
+      customerName: 'Folake',
+      gender: 'female',
+    });
+
+    expect(template).toContain('Hello Folake! Please reply with your measurements below:');
+    expect(template).toContain('3. Bust (around fullest part): ___');
+    expect(template).toContain('4. Under-Bust: ___');
+    expect(template).toContain('*TROUSER / SKIRT:*');
+    expect(template).toContain('15. Trouser / Skirt Length: ___');
+    expect(template).toContain(`— via ${APP_CONFIG.name}`);
   });
 });
 
