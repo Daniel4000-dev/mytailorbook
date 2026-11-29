@@ -33,7 +33,10 @@ function makeFakeClient(responses: Record<string, unknown[]>) {
       neq: () => chain,
       in: () => chain,
       gte: () => chain,
+      order: () => chain,
+      limit: () => chain,
       single: () => Promise.resolve(result),
+      maybeSingle: () => Promise.resolve(result),
       then: (resolve: (v: unknown) => unknown) => resolve(result),
     };
     return chain;
@@ -61,6 +64,17 @@ describe('getOrgSubscriptionStatus', () => {
     });
     const status = await getOrgSubscriptionStatus(client, 'branch-shop-1');
     expect(status).toBe('active');
+  });
+
+  it('falls back to the caller shop subscription status if no primary shop exists', async () => {
+    const client = makeFakeClient({
+      shops: [
+        { data: { org_id: 'org-1', subscription_status: 'trialing', is_primary: false }, error: null },
+        { data: null, error: null },
+      ],
+    });
+    const status = await getOrgSubscriptionStatus(client, 'shop-1');
+    expect(status).toBe('trialing');
   });
 });
 

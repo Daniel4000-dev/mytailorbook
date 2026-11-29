@@ -41,6 +41,7 @@ export default function BillingSettingsPage() {
   const isDesktop = useIsDesktop();
 
   const [upgrading, setUpgrading] = useState(false);
+  const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly');
   const [cancelling, setCancelling] = useState(false);
   const [cancelStep, setCancelStep] = useState<'plans' | 'why-stay' | 'why-leave' | 'pause'>('plans');
@@ -96,47 +97,41 @@ export default function BillingSettingsPage() {
   const trialEligible = currentShop?.subscriptionStatus === 'free' && !currentShop?.trialUsedAt;
 
   useEffect(() => {
-    if (searchParams.get('payment') !== 'success') return;
+    const isPaymentSuccess = searchParams.get('payment') === 'success';
+    const isTrialSuccess = searchParams.get('trial') === 'success';
+    if (!isPaymentSuccess && !isTrialSuccess) return;
+
     const reference = searchParams.get('reference') || searchParams.get('trxref');
     if (!reference) return;
 
-    const flagKey = `payment-confirmed-${reference}`;
+    const flagKey = isTrialSuccess ? `trial-confirmed-${reference}` : `payment-confirmed-${reference}`;
     if (sessionStorage.getItem(flagKey)) return;
-    sessionStorage.setItem(flagKey, '1');
 
-    router.replace(ROUTES.settingsBilling);
+    setIsConfirmingPayment(true);
 
-    confirmSubscriptionPayment(reference)
+    const promise = isTrialSuccess
+      ? confirmFreeTrial(reference)
+      : confirmSubscriptionPayment(reference);
+
+    promise
       .then(() => {
-        showToast('Payment successful — you\'re now on Premium', 'success');
+        sessionStorage.setItem(flagKey, '1');
+        showToast(
+          isTrialSuccess ? 'Your free 30-day trial has started!' : "Payment successful — you're now on Premium",
+          'success'
+        );
         refreshShop();
+        router.refresh();
       })
       .catch((err) => {
-        console.error('confirmSubscriptionPayment (redirect path) failed:', err);
-        showToast('We could not confirm your payment yet — it may still be processing.', 'error');
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (searchParams.get('trial') !== 'success') return;
-    const reference = searchParams.get('reference') || searchParams.get('trxref');
-    if (!reference) return;
-
-    const flagKey = `trial-confirmed-${reference}`;
-    if (sessionStorage.getItem(flagKey)) return;
-    sessionStorage.setItem(flagKey, '1');
-
-    router.replace(ROUTES.settingsBilling);
-
-    confirmFreeTrial(reference)
-      .then(() => {
-        showToast('Your free 30-day trial has started!', 'success');
-        refreshShop();
+        console.error('Subscription/trial confirmation error:', err);
+        sessionStorage.removeItem(flagKey);
+        const errMsg = err instanceof Error ? err.message : 'Confirmation could not complete';
+        showToast(errMsg, 'error');
       })
-      .catch((err) => {
-        console.error('confirmFreeTrial (redirect path) failed:', err);
-        showToast('We could not confirm your trial yet — it may still be processing.', 'error');
+      .finally(() => {
+        setIsConfirmingPayment(false);
+        router.replace(ROUTES.settingsBilling);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
@@ -271,6 +266,13 @@ export default function BillingSettingsPage() {
     <PageLayout width="narrow" header={<TopBar title="Billing & Subscription" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
       {cancelStep === 'plans' && (
         <>
+          {isConfirmingPayment && (
+            <div className={styles.graceBanner} style={{ borderColor: 'var(--sf-color-primary, #047857)', background: 'rgba(4, 120, 87, 0.08)', color: 'var(--sf-color-primary, #047857)', marginBottom: '16px' }}>
+              <Symbol name="sync" size={16} />
+              <span>Verifying and activating your workshop subscription with Paystack... Please hold on.</span>
+            </div>
+          )}
+
           {currentShop?.subscriptionStatus === 'paused' && (
             <div className={styles.pauseBanner}>
               <div className={styles.pauseBannerHeader}>

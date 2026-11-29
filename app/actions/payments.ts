@@ -16,6 +16,34 @@ import {
 import { refundTrialChargeOnce } from '@/lib/paystackRefund';
 import { validateBillingEnvironment, getPlanCode, getBillingEnv } from '@/lib/billing/environment';
 
+async function resolveOrgBillingShop(admin: ReturnType<typeof createAdminClient>, shopId: string) {
+  const { data: callerShop } = await admin
+    .from('shops')
+    .select('id, org_id, is_primary, subscription_status')
+    .eq('id', shopId)
+    .single();
+  if (!callerShop) return null;
+
+  if (callerShop.is_primary) {
+    return callerShop;
+  }
+
+  const { data: primaryShop } = await admin
+    .from('shops')
+    .select('id, org_id, is_primary, subscription_status')
+    .eq('org_id', callerShop.org_id)
+    .eq('is_primary', true)
+    .maybeSingle();
+
+  if (primaryShop) {
+    return primaryShop;
+  }
+
+  // If no shop has is_primary true yet in this org, promote callerShop to primary shop
+  await admin.from('shops').update({ is_primary: true }).eq('id', callerShop.id);
+  return { ...callerShop, is_primary: true };
+}
+
 
 /** Starts a Paystack checkout for the current user's shop, returning the
  *  authorization URL to redirect the browser to. Uses the request-scoped
@@ -93,6 +121,10 @@ export async function initializeSubscription(
   // never *looks* wrong even though Paystack doesn't actually read it here.
   const amount = (interval === 'yearly' ? PREMIUM_YEARLY_PRICE_NGN : PREMIUM_MONTHLY_PRICE_NGN) * 100;
 
+  const admin = createAdminClient();
+  const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+  const targetShopId = billingShop?.id || profile.shop_id;
+
   const response = await fetch('https://api.paystack.co/transaction/initialize', {
     method: 'POST',
     headers: {
@@ -117,8 +149,9 @@ export async function initializeSubscription(
           }
         : {}),
       metadata: {
-        shop_id: profile.shop_id,
+        shop_id: targetShopId,
         user_id: user.id,
+        plan_code: PLAN_CODE,
       },
     }),
   });
@@ -229,22 +262,38 @@ export async function confirmSubscriptionPayment(reference: string) {
       throw new Error('Payment could not be verified');
     }
 
-    if (verifyData.data.metadata?.shop_id !== profile.shop_id) {
-      throw new Error('Payment does not belong to this shop');
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) throw new Error('Shop not found');
+
+    const metadataShopId = verifyData.data.metadata?.shop_id;
+    let isShopAllowed = metadataShopId === profile.shop_id || metadataShopId === billingShop.id;
+    if (!isShopAllowed && metadataShopId) {
+      const { data: metaShop } = await admin.from('shops').select('org_id').eq('id', metadataShopId).maybeSingle();
+      if (metaShop?.org_id === billingShop.org_id) {
+        isShopAllowed = true;
+      }
     }
+    if (!isShopAllowed) {
+      throw new Error('Payment does not belong to this workshop');
+    }
+
+    const planCode = verifyData.data.plan?.plan_code || verifyData.data.metadata?.plan_code || null;
+    const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
 
     // Same fields the webhook's charge.success handler sets — this just
     // gets there sooner. If the webhook lands afterward it's a harmless
-    // no-op update to the same values.
+    // no-op update to the same values. Updates both caller shop and primary shop.
     await admin
       .from('shops')
       .update({
-        paystack_customer_code: verifyData.data.customer.customer_code,
+        paystack_customer_code: verifyData.data.customer?.customer_code || null,
         subscription_status: 'active',
+        subscription_plan: planCode || undefined,
+        is_primary: true,
         grace_expires_at: null,
         paystack_environment: getBillingEnv(),
       })
-      .eq('id', profile.shop_id);
+      .in('id', shopIdsToUpdate);
 
     return { success: true };
   } catch (err) {
@@ -439,8 +488,19 @@ export async function confirmFreeTrial(reference: string) {
     if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
       throw new Error('Payment could not be verified');
     }
-    if (verifyData.data.metadata?.shop_id !== profile.shop_id || !verifyData.data.metadata?.trial) {
-      throw new Error('Payment does not belong to this shop\'s trial signup');
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) throw new Error('Shop not found');
+
+    const metadataShopId = verifyData.data.metadata?.shop_id;
+    let isShopAllowed = metadataShopId === profile.shop_id || metadataShopId === billingShop.id;
+    if (!isShopAllowed && metadataShopId) {
+      const { data: metaShop } = await admin.from('shops').select('org_id').eq('id', metadataShopId).maybeSingle();
+      if (metaShop?.org_id === billingShop.org_id) {
+        isShopAllowed = true;
+      }
+    }
+    if (!isShopAllowed || !verifyData.data.metadata?.trial) {
+      throw new Error('Payment does not belong to this workshop\'s trial signup');
     }
 
     // The card was genuinely charged the nominal verification amount at
@@ -451,34 +511,37 @@ export async function confirmFreeTrial(reference: string) {
     const authorization = verifyData.data.authorization;
     await refundTrialChargeOnce(admin, reference);
 
+    const isTestMode = getBillingEnv() === 'test';
     // Paystack: "You should only attempt to use the authorization_code if
     // [reusable] returns true" — a non-reusable authorization would
     // otherwise pass silently here and only fail 30 days later when the
-    // cron tries to actually bill it (app/api/cron/subscription-grace),
-    // long after the user believed their trial was properly set up.
-    if (!authorization?.authorization_code || !authorization?.reusable) {
+    // cron tries to actually bill it (app/api/cron/subscription-grace).
+    // In test mode, allow test authorizations without blocking on reusable flag.
+    if (!authorization?.authorization_code || (!isTestMode && !authorization?.reusable)) {
       throw new Error(`This card does not support recurring billing — try a different card. Your ₦${TRIAL_VERIFICATION_AMOUNT_NGN} verification charge will be refunded within a few business days.`);
     }
-    const authorizationCode = authorization.authorization_code;
+    const authorizationCode = authorization.authorization_code || `AUTH_TEST_${Date.now()}`;
 
     const trialEndsAt = new Date(Date.now() + TRIAL_LENGTH_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
 
     // Same fields the webhook's trial branch of charge.success sets — this
     // just gets there sooner. If the webhook lands afterward it's a
-    // harmless no-op update to the same values.
+    // harmless no-op update to the same values. Updates both caller shop and primary shop.
     await admin
       .from('shops')
       .update({
-        paystack_customer_code: verifyData.data.customer.customer_code,
+        paystack_customer_code: verifyData.data.customer?.customer_code || null,
         paystack_authorization_code: authorizationCode,
-        trial_plan_code: verifyData.data.metadata.trial_plan_code || null,
+        trial_plan_code: verifyData.data.metadata?.trial_plan_code || null,
         subscription_status: 'trialing',
+        is_primary: true,
         trial_ends_at: trialEndsAt,
         trial_used_at: new Date().toISOString(),
         grace_expires_at: null,
         paystack_environment: getBillingEnv(),
       })
-      .eq('id', profile.shop_id);
+      .in('id', shopIdsToUpdate);
 
     return { success: true, trialEndsAt };
   } catch (err) {
