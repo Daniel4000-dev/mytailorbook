@@ -201,4 +201,18 @@ describe('Customer Measurements Augmentation & Sharing Integration Suite', () =>
       expect(template).toContain('*TOP & SHIRT:*');
     });
   });
+
+  // ── 4. WAIST & STYLE MEASUREMENT PRESERVATION ──
+  describe('State 4: Waist Coverage & Style Measurement Integrity', () => {
+    it('verifies waist is firmly present in male and female anatomy definitions', () => {
+      const maleWaist = MALE_MEASUREMENT_POINTS.find((p) => p.id === 'waist');
+      const femaleWaist = FEMALE_MEASUREMENT_POINTS.find((p) => p.id === 'waist');
+
+      expect(maleWaist).toBeDefined();
+      expect(maleWaist?.name).toBe('Waist');
+
+      expect(femaleWaist).toBeDefined();
+      expect(femaleWaist?.name).toBe('Waist');
+    });
+  });
 });

@@ -452,8 +452,8 @@ export default function UnifiedNewOrderForm() {
     const styleProfile = styleName ? cust.styleMeasurements?.[styleName]?.measurements : undefined;
     const pastSameOrder = styleName
       ? orders
-          .filter((o) => o.customerId === cust.id && o.styleName === styleName && o.measurements)
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+        .filter((o) => o.customerId === cust.id && o.styleName === styleName && o.measurements)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
       : undefined;
     const bodyMeasurements = cust.measurements;
 
@@ -626,6 +626,23 @@ export default function UnifiedNewOrderForm() {
     );
   };
 
+  const handleRemoveExtraPoint = (garmentId: string, pointKey: string) => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const currentKeys = g.extraPointKeys || [];
+        const nextExtraKeys = currentKeys.filter((k) => k !== pointKey);
+        const nextMeasures = { ...g.measures };
+        delete nextMeasures[pointKey];
+        return {
+          ...g,
+          extraPointKeys: nextExtraKeys,
+          measures: nextMeasures,
+        };
+      })
+    );
+  };
+
   // ── Voice Tape & One-Thumb Stepper Engine ──
   const [activeMeasureFocus, setActiveMeasureFocus] = useState<{ garmentId: string; key: string } | null>(null);
   const [activeVoiceGarmentId, setActiveVoiceGarmentId] = useState<string | null>(null);
@@ -638,11 +655,11 @@ export default function UnifiedNewOrderForm() {
   const currentVoiceGarment = garments.find((g) => g.id === (activeVoiceGarmentId || garments[0]?.id));
   const currentVoiceSpec = currentVoiceGarment
     ? getSpecPointsForStyle(
-        currentVoiceGarment.styleName,
-        currentVoiceGarment.sleeveVariant,
-        currentVoiceGarment.bottomVariant,
-        currentVoiceGarment.extraPointKeys
-      )
+      currentVoiceGarment.styleName,
+      currentVoiceGarment.sleeveVariant,
+      currentVoiceGarment.bottomVariant,
+      currentVoiceGarment.extraPointKeys
+    )
     : DEFAULT_POINTS;
   const voiceAllowedKeys = useMemo(() => currentVoiceSpec.map((p) => p.key), [currentVoiceSpec]);
   const voiceKeyLabels = useMemo(() => Object.fromEntries(currentVoiceSpec.map((p) => [p.key, p.label])), [currentVoiceSpec]);
@@ -823,7 +840,7 @@ export default function UnifiedNewOrderForm() {
 
   // Auto-sum individual garment prices if provided
   const sumOfGarmentPrices = useMemo(() => {
-    return garments.reduce((sum, g) => sum + (parseInt(g.price.replace(/,/g, '')) || 0), 0);
+    return garments.reduce((sum, g) => sum + (parseInt(String(g.price || '').replace(/,/g, ''), 10) || 0), 0);
   }, [garments]);
 
   // Polish 4: Auto-sync manualTotalBill to sumOfGarmentPrices when garment prices are entered
@@ -914,13 +931,13 @@ export default function UnifiedNewOrderForm() {
         timestamp: Date.now(),
       };
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
-    } catch {}
+    } catch { }
   };
 
   const handleDiscardDraft = () => {
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
-    } catch {}
+    } catch { }
     setSelectedCustomer(null);
     setCustomerSearch('');
     setShowInlineNewCustomer(false);
@@ -1008,7 +1025,7 @@ export default function UnifiedNewOrderForm() {
         garmentCount: Array.isArray(draft.garments) && draft.garments.length > 0 ? draft.garments.length : 1,
         savedAt: draft.timestamp || Date.now(),
       });
-    } catch {}
+    } catch { }
   }, []);
 
   // Continuous debounced auto-save so user never loses intake progress on normal days
@@ -1388,18 +1405,18 @@ export default function UnifiedNewOrderForm() {
           if (parsed !== null && parsed > 0) parsedNumericMeasures[k] = parsed;
         }
         if (Object.keys(parsedNumericMeasures).length > 0) {
-          await updateCustomerStyleProfile(activeCustomer.id, g.styleName || 'Custom Outfit', parsedNumericMeasures).catch(() => {});
-          await updateCustomerMeasurements(activeCustomer.id, parsedNumericMeasures).catch(() => {});
+          await updateCustomerStyleProfile(activeCustomer.id, g.styleName || 'Custom Outfit', parsedNumericMeasures).catch(() => { });
+          await updateCustomerMeasurements(activeCustomer.id, parsedNumericMeasures).catch(() => { });
         }
         if (g.measurementNotes.trim() && g.measurementNotes !== activeCustomer.measurementNotes) {
-          await updateCustomerProfile(activeCustomer.id, { measurementNotes: g.measurementNotes.trim() }).catch(() => {});
+          await updateCustomerProfile(activeCustomer.id, { measurementNotes: g.measurementNotes.trim() }).catch(() => { });
         }
       }
 
       if (preferredStylesChanged) {
         await updateCustomerProfile(activeCustomer.id, {
           preferredStyles: Array.from(nextPreferredStyles),
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       // Auto-sync physical fabric photos to client's stash
@@ -1421,7 +1438,7 @@ export default function UnifiedNewOrderForm() {
               uploadedAt: new Date().toISOString(),
             })),
           ];
-          await updateCustomerProfile(activeCustomer.id, { fabrics: updatedFabrics }).catch(() => {});
+          await updateCustomerProfile(activeCustomer.id, { fabrics: updatedFabrics }).catch(() => { });
         }
       }
 
@@ -1453,7 +1470,7 @@ export default function UnifiedNewOrderForm() {
       showToast(garments.length > 1 ? `${garments.length} outfits saved!` : 'Order created successfully!', 'success');
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
-      } catch {}
+      } catch { }
       setRestoredDraftInfo(null);
     } catch (err: any) {
       const errMsg = err?.message || 'Failed to create order';
@@ -2138,30 +2155,21 @@ export default function UnifiedNewOrderForm() {
                                   className={`${styles.variantPill} ${(!garment.sleeveVariant || garment.sleeveVariant === 'long') ? styles.variantPillActive : ''}`}
                                   onClick={() => handleSleeveVariantChange(garment.id, 'long')}
                                 >
-                                  {(!garment.sleeveVariant || garment.sleeveVariant === 'long') && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>Long</span>
+                                  Long
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.sleeveVariant === 'short' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleSleeveVariantChange(garment.id, 'short')}
                                 >
-                                  {garment.sleeveVariant === 'short' && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>Short</span>
+                                  Short
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.sleeveVariant === 'three_quarter' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleSleeveVariantChange(garment.id, 'three_quarter')}
                                 >
-                                  {garment.sleeveVariant === 'three_quarter' && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>3/4</span>
+                                  3/4
                                 </button>
                               </div>
                             </div>
@@ -2176,20 +2184,14 @@ export default function UnifiedNewOrderForm() {
                                   className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'full')}
                                 >
-                                  {(!garment.bottomVariant || garment.bottomVariant === 'full') && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>Full Trouser</span>
+                                  Full Trouser
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'short')}
                                 >
-                                  {garment.bottomVariant === 'short' && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>Shorts / &quot;Nica&quot;</span>
+                                  Shorts / &quot;Nica&quot;
                                 </button>
                               </div>
                             </div>
@@ -2204,20 +2206,14 @@ export default function UnifiedNewOrderForm() {
                                   className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'full')}
                                 >
-                                  {(!garment.bottomVariant || garment.bottomVariant === 'full') && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>Full Skirt</span>
+                                  Full Skirt
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'short')}
                                 >
-                                  {garment.bottomVariant === 'short' && (
-                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
-                                  )}
-                                  <span>Short Skirt</span>
+                                  Short Skirt
                                 </button>
                               </div>
                             </div>
@@ -2226,12 +2222,27 @@ export default function UnifiedNewOrderForm() {
                       )}
 
                       <div className={styles.measureGrid}>
-                        {specPoints.map((pt, ptIdx) => (
-                          <div key={pt.key} className={styles.measureInputWrap}>
-                            <label htmlFor={`m-${garment.id}-${pt.key}`} className={styles.measureLabel}>
-                              {pt.label}
-                            </label>
-                            <div className={styles.measureField}>
+                        {specPoints.map((pt, ptIdx) => {
+                          const isExtra = garment.extraPointKeys?.includes(pt.key);
+                          return (
+                            <div key={pt.key} className={styles.measureInputWrap}>
+                              <div className={styles.measureLabelWrap}>
+                                <label htmlFor={`m-${garment.id}-${pt.key}`} className={styles.measureLabel}>
+                                  {pt.label}
+                                </label>
+                                {isExtra && (
+                                  <button
+                                    type="button"
+                                    className={styles.removePointBtn}
+                                    title={`Remove ${pt.label}`}
+                                    aria-label={`Remove ${pt.label}`}
+                                    onClick={() => handleRemoveExtraPoint(garment.id, pt.key)}
+                                  >
+                                    <Symbol name="close" size={13} />
+                                  </button>
+                                )}
+                              </div>
+                              <div className={styles.measureField}>
                               <input
                                 id={`m-${garment.id}-${pt.key}`}
                                 ref={(el) => {
@@ -2266,36 +2277,36 @@ export default function UnifiedNewOrderForm() {
                               <span className={styles.inchSymbol}>IN</span>
                             </div>
                           </div>
-                        ))}
+                        );
+                      })}
                       </div>
 
-                      {/* + Add extra measurement point */}
+                      {/* + Add a measurement point */}
                       {extraAvailablePoints.length > 0 && (
                         <div className={styles.addPointWrap}>
-                          <div className={styles.addPointSelectContainer}>
-                            <Symbol name="add_circle" size={16} className={styles.addPointIcon} />
-                            <select
-                              id={`add-point-${garment.id}`}
-                              className={styles.addPointSelect}
-                              value=""
-                              aria-label="Add extra measurement point"
-                              onChange={(e) => {
-                                if (e.target.value) {
-                                  handleAddExtraPoint(garment.id, e.target.value);
-                                }
-                              }}
-                            >
-                              <option value="" disabled>
-                                + Add extra measurement (Cap, Knee, Thigh...)
+                          <label htmlFor={`add-point-${garment.id}`} className={styles.addPointLabel}>
+                            <Symbol name="add" size={14} />
+                            <span>Add extra measurement</span>
+                          </label>
+                          <select
+                            id={`add-point-${garment.id}`}
+                            className={styles.addPointSelect}
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAddExtraPoint(garment.id, e.target.value);
+                              }
+                            }}
+                          >
+                            <option value="" disabled>
+                              + Add measurement point (Cap size, Knee, Lap...)
+                            </option>
+                            {extraAvailablePoints.map((p) => (
+                              <option key={p.key} value={p.key}>
+                                {p.label}
                               </option>
-                              {extraAvailablePoints.map((p) => (
-                                <option key={p.key} value={p.key}>
-                                  {p.label}
-                                </option>
-                              ))}
-                            </select>
-                            <Symbol name="expand_more" size={16} className={styles.addPointChevron} />
-                          </div>
+                            ))}
+                          </select>
                         </div>
                       )}
 
@@ -2672,8 +2683,8 @@ export default function UnifiedNewOrderForm() {
                   ordersDueOnDate === 0
                     ? styles.workloadGood
                     : ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
-                    ? styles.workloadHeavy
-                    : styles.workloadNormal
+                      ? styles.workloadHeavy
+                      : styles.workloadNormal
                 }
               >
                 <Symbol
@@ -2681,19 +2692,18 @@ export default function UnifiedNewOrderForm() {
                     ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
                       ? 'warning'
                       : ordersDueOnDate === 0
-                      ? 'check_circle'
-                      : 'schedule'
+                        ? 'check_circle'
+                        : 'schedule'
                   }
                   size={16}
                 />
                 <span>
                   {ordersDueOnDate === 0
                     ? 'No other orders due on this day (Great date!)'
-                    : `${ordersDueOnDate} active ${ordersDueOnDate === 1 ? 'order' : 'orders'} already due on this day${
-                        ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
-                          ? ` — shop daily capacity (${currentShop?.dailyCapacity || 5}) reached!`
-                          : ''
-                      }`}
+                    : `${ordersDueOnDate} active ${ordersDueOnDate === 1 ? 'order' : 'orders'} already due on this day${ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
+                      ? ` — shop daily capacity (${currentShop?.dailyCapacity || 5}) reached!`
+                      : ''
+                    }`}
                 </span>
               </div>
             )}
@@ -2858,8 +2868,8 @@ export default function UnifiedNewOrderForm() {
                     {completedBatch.balanceDue <= 0
                       ? 'Payment Successful'
                       : completedBatch.depositPaid > 0
-                      ? 'Deposit Confirmed'
-                      : 'Order Confirmed'}
+                        ? 'Deposit Confirmed'
+                        : 'Order Confirmed'}
                   </span>
                   <span className={styles.receiptHeroTimestamp}>
                     {formatReceiptTimestamp()}

@@ -242,4 +242,51 @@ describe('UnifiedNewOrderForm Order Draft Persistence & Recovery Suite', () => {
     expect(() => render(<UnifiedNewOrderForm />)).not.toThrow();
     expect(screen.queryByRole('status')).toBeNull();
   });
+
+  /* -------------------------------------------------------------------------
+     4. Style Measurement Points & Extra Measurement Removal Suite
+     ------------------------------------------------------------------------- */
+  it('renders waist measurement by default for Senator and allows removing extra points', async () => {
+    const draftWithExtra = {
+      selectedCustomer: mockCustomers[0],
+      currentStep: 'garments',
+      garments: [
+        {
+          id: 'g-test-extra-1',
+          styleName: 'Senator',
+          measures: {
+            waist: '36',
+            headCircumference: '23',
+          },
+          extraPointKeys: ['headCircumference'],
+          price: '25000',
+          quantity: 1,
+          isFitLoaded: false,
+          showTweakMeasurements: true,
+        },
+      ],
+      timestamp: Date.now(),
+    };
+
+    localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draftWithExtra));
+    render(<UnifiedNewOrderForm />);
+
+    // Click keep working on restored banner
+    const keepWorkingBtn = screen.getByTitle('Keep working');
+    fireEvent.click(keepWorkingBtn);
+
+    // Verify Waist is rendered in Senator spec
+    expect(screen.getAllByText('Waist').length).toBeGreaterThanOrEqual(1);
+
+    // Verify extra measurement "Cap / Hat Size" (headCircumference) is rendered with remove button
+    expect(screen.getByText('Cap / Hat Size')).toBeDefined();
+    const removeBtn = screen.getByLabelText('Remove Cap / Hat Size');
+    expect(removeBtn).toBeDefined();
+
+    // Click remove button
+    fireEvent.click(removeBtn);
+
+    // Verify the extra point has been removed
+    expect(screen.queryByLabelText('Remove Cap / Hat Size')).toBeNull();
+  });
 });
