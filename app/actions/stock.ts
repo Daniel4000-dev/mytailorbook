@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import {
   FinishedGood,
   PosSale,
@@ -647,10 +648,10 @@ export async function getPublicShowroomStockAction(
 
     const cleanParam = slugOrShopId.trim();
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanParam);
-    const supabase = await createClient();
+    const admin = createAdminClient();
 
     // Query shop by UUID id or by text slug (avoids Postgres invalid uuid syntax when slug is text)
-    const { data: shopRow, error: shopErr } = await supabase
+    const { data: shopRow, error: shopErr } = await admin
       .from('shops')
       .select('id, name, slug, logo_url, phone, currency, address')
       .eq(isUuid ? 'id' : 'slug', cleanParam)
@@ -661,7 +662,7 @@ export async function getPublicShowroomStockAction(
     }
 
     // Fetch active showroom inventory
-    const { data: rawStock, error: stockErr } = await supabase
+    const { data: rawStock, error: stockErr } = await admin
       .from('finished_goods')
       .select('*')
       .eq('shop_id', shopRow.id)

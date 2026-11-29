@@ -2,13 +2,18 @@ import type { Metadata } from 'next';
 import { getPublicCataloguesAction } from '@/app/actions/catalogues';
 import { getPublicShowroomStockAction } from '@/app/actions/stock';
 import CatalogueClient from './CatalogueClient';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+// Public customer-facing catalogue with bursts of WhatsApp referrals.
+// Revalidate every 2 minutes at Vercel Edge CDN to serve instant lookbooks
+// without invoking serverless functions on every visitor.
+export const revalidate = 120;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
-  const supabase = await createClient();
-  const { data: shopRow } = await supabase
+  const admin = createAdminClient();
+  const { data: shopRow } = await admin
     .from('shops')
     .select('name, logo_url')
     .eq(isUuid ? 'id' : 'slug', slug)
@@ -44,8 +49,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PublicCataloguePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
-  const supabase = await createClient();
-  const { data: shopRow } = await supabase
+  const admin = createAdminClient();
+  const { data: shopRow } = await admin
     .from('shops')
     .select('id, name, logo_url, phone, currency, slug')
     .eq(isUuid ? 'id' : 'slug', slug)

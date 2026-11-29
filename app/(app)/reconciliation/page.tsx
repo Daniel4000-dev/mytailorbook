@@ -27,11 +27,11 @@ const EXPENSE_CATEGORIES: {
   shortLabel: string;
   icon: string;
 }[] = [
-    { key: 'material', label: 'Sewing Materials (Threads, Zips, Linings)', shortLabel: 'Materials', icon: 'content_cut' },
-    { key: 'general', label: 'Generator Fuel & Workshop Power', shortLabel: 'Fuel & Power', icon: 'bolt' },
-    { key: 'labor', label: 'Staff & Tailor Wages (Daily / Weekly Pay)', shortLabel: 'Staff Wages', icon: 'payments' },
-    { key: 'outsourced', label: 'Machine Needles & Technician Repairs', shortLabel: 'Repairs', icon: 'build' },
-    { key: 'logistics', label: 'Delivery Courier & Transport Fare', shortLabel: 'Delivery', icon: 'local_shipping' },
+    { key: 'material', label: 'Materials (Threads, Zips, Linings)', shortLabel: 'Materials', icon: 'content_cut' },
+    { key: 'general', label: 'Fuel & Power (Generator, Electricity)', shortLabel: 'Fuel & Power', icon: 'bolt' },
+    { key: 'labor', label: 'Staff Wages (Tailor & Machinist Pay)', shortLabel: 'Staff Wages', icon: 'payments' },
+    { key: 'outsourced', label: 'Repairs & Needles (Service, Parts)', shortLabel: 'Repairs', icon: 'build' },
+    { key: 'logistics', label: 'Delivery & Transport (Courier Fare)', shortLabel: 'Delivery', icon: 'local_shipping' },
   ];
 
 const getLocalDateString = (d: Date = new Date()) => {
@@ -97,7 +97,7 @@ export default function ShopExpensesPage() {
 
   const [expenses, setExpenses] = useState<Expense[]>(cachedData.expenses);
   const [dailyRegister, setDailyRegister] = useState<DailyRegisterSummary | null>(cachedData.register);
-  const [activeTab, setActiveTab] = useState<'register' | 'expenses'>('register');
+  const [activeTab, setActiveTab] = useState<'register' | 'expenses'>('expenses');
   const [physicalCount, setPhysicalCount] = useState<string>('');
   const [initialLoading, setInitialLoading] = useState(cachedData.expenses.length === 0 && !cachedData.register);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -737,128 +737,8 @@ export default function ShopExpensesPage() {
           </div>
         ) : (
           <>
-            {/* ── 2. ELEVATED FINANCIAL HERO CARD: EXPECTED CASH IN DRAWER ── */}
-            <section className={styles.summaryDeck}>
-              <div className={styles.summaryDeckHeader}>
-                <span className={styles.summaryEyebrow}>
-                  Expected Cash in Drawer · {displayDateText}
-                </span>
-                {isRefreshing && (
-                  <span className={styles.refreshPulse} title="Syncing...">
-                    <Symbol name="progress_activity" size={12} className="global-spinner" />
-                  </span>
-                )}
-              </div>
-
-              <div className={styles.mainAmountRow}>
-                <span className={styles.mainAmountNumeral}>
-                  {currencySymbol}{formatNumber(expectedDrawerCash)}
-                </span>
-                <span className={styles.countBadge}>
-                  {dailyRegister?.payments.length || 0} collections · {expenses.length} expenses
-                </span>
-              </div>
-
-              {/* Drawer Balance Breakdown */}
-              <div className={styles.drawerSplitStrip}>
-                <div className={styles.drawerSegment}>
-                  <span className={styles.dotCash} />
-                  <div className={styles.drawerTextCol}>
-                    <span className={styles.drawerLabel}>Cash Inflow to Drawer</span>
-                    <strong className={styles.drawerValue} style={{ color: '#059669' }}>
-                      +{currencySymbol}{formatNumber(drawerCashInflow)}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className={styles.drawerSplitDivider} />
-
-                <div className={styles.drawerSegment}>
-                  <span className={styles.dotTransfer} />
-                  <div className={styles.drawerTextCol}>
-                    <span className={styles.drawerLabel}>Petty Cash Outflow</span>
-                    <strong className={styles.drawerValue} style={{ color: '#DC2626' }}>
-                      −{currencySymbol}{formatNumber(drawerCashOutflow)}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* ── 2b. PHYSICAL CASH DRAWER RECONCILIATION ── */}
-            <section className={styles.drawerBalanceCard}>
-              <div className={styles.drawerBalanceHeader}>
-                <span className={styles.drawerBalanceTitle}>
-                  <Symbol name="point_of_sale" size={17} />
-                  <span>Physical Drawer Balancing</span>
-                </span>
-                <span
-                  className={`${styles.reconcileStatusBadge} ${
-                    reconcileStatus === 'balanced'
-                      ? styles.statusBalanced
-                      : reconcileStatus === 'surplus'
-                      ? styles.statusSurplus
-                      : reconcileStatus === 'shortfall'
-                      ? styles.statusShortfall
-                      : styles.statusAwaiting
-                  }`}
-                >
-                  <Symbol
-                    name={
-                      reconcileStatus === 'balanced'
-                        ? 'check_circle'
-                        : reconcileStatus === 'surplus'
-                        ? 'trending_up'
-                        : reconcileStatus === 'shortfall'
-                        ? 'warning'
-                        : 'calculate'
-                    }
-                    size={14}
-                  />
-                  <span>
-                    {reconcileStatus === 'balanced'
-                      ? 'Balanced'
-                      : reconcileStatus === 'surplus'
-                      ? `Surplus: +${currencySymbol}${formatNumber(drawerDiff)}`
-                      : reconcileStatus === 'shortfall'
-                      ? `Shortfall: -${currencySymbol}${formatNumber(Math.abs(drawerDiff))}`
-                      : 'Awaiting count'}
-                  </span>
-                </span>
-              </div>
-
-              <div className={styles.drawerBalanceInputRow}>
-                <div className={styles.drawerCountInputWrap}>
-                  <span className={styles.currencyPrefix}>{currencySymbol}</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="Enter physical cash counted in drawer..."
-                    className={styles.drawerCountInput}
-                    value={physicalCount}
-                    onChange={(e) => {
-                      const clean = e.target.value.replace(/[^0-9.]/g, '');
-                      const parts = clean.split('.');
-                      const sanitized = parts[0] + (parts.length > 1 ? '.' + parts.slice(1).join('') : '');
-                      setPhysicalCount(sanitized);
-                    }}
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* ── VIEW SWITCH: REGISTER & INFLOWS vs EXPENSES LEDGER ── */}
-            <div className={styles.viewSwitchBar} role="tablist" aria-label="Register navigation">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'register'}
-                className={`${styles.viewSwitchBtn} ${activeTab === 'register' ? styles.viewSwitchBtnActive : ''}`}
-                onClick={() => setActiveTab('register')}
-              >
-                <Symbol name="payments" size={15} />
-                <span>Sales Register ({dailyRegister?.payments.length || 0})</span>
-              </button>
+            {/* ── VIEW SWITCH: EXPENSES vs CASH DRAWER & SALES ── */}
+            <div className={styles.viewSwitchBar} role="tablist" aria-label="Reconciliation view">
               <button
                 type="button"
                 role="tab"
@@ -869,10 +749,348 @@ export default function ShopExpensesPage() {
                 <Symbol name="receipt_long" size={15} />
                 <span>Shop Expenses ({expenses.length})</span>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'register'}
+                className={`${styles.viewSwitchBtn} ${activeTab === 'register' ? styles.viewSwitchBtnActive : ''}`}
+                onClick={() => setActiveTab('register')}
+              >
+                <Symbol name="point_of_sale" size={15} />
+                <span>Cash Drawer &amp; Sales ({dailyRegister?.payments.length || 0})</span>
+              </button>
             </div>
 
-            {activeTab === 'register' ? (
+            {activeTab === 'expenses' ? (
               <>
+                {/* ── 2. CLEAN EXPENSES HERO CARD ── */}
+                <section className={styles.summaryDeck}>
+                  <div className={styles.summaryDeckHeader}>
+                    <span className={styles.summaryEyebrow}>
+                      Total Expenses · {displayDateText}
+                    </span>
+                    {isRefreshing && (
+                      <span className={styles.refreshPulse} title="Syncing...">
+                        <Symbol name="progress_activity" size={12} className="global-spinner" />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.mainAmountRow}>
+                    <span className={styles.mainAmountNumeral} style={{ color: '#DC2626' }}>
+                      {currencySymbol}{formatNumber(totalDayExpense)}
+                    </span>
+                    <span className={styles.countBadge}>
+                      {expenses.length} expense{expenses.length === 1 ? '' : 's'} logged
+                    </span>
+                  </div>
+
+                  <div className={styles.drawerSplitStrip}>
+                    <div className={styles.drawerSegment}>
+                      <span className={styles.dotCash} />
+                      <div className={styles.drawerTextCol}>
+                        <span className={styles.drawerLabel}>Paid from Cash Drawer</span>
+                        <strong className={styles.drawerValue}>
+                          {currencySymbol}{formatNumber(drawerCashOutflow)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className={styles.drawerSplitDivider} />
+
+                    <div className={styles.drawerSegment}>
+                      <span className={styles.dotTransfer} />
+                      <div className={styles.drawerTextCol}>
+                        <span className={styles.drawerLabel}>Bank Transfer / POS</span>
+                        <strong className={styles.drawerValue}>
+                          {currencySymbol}{formatNumber(Math.max(0, totalDayExpense - drawerCashOutflow))}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* ── 3. PRIMARY ACTION ── */}
+                <div className={styles.actionSection}>
+                  <button
+                    type="button"
+                    className={styles.primaryActionBtn}
+                    onClick={() => handleOpenCreateModal()}
+                  >
+                    <Symbol name="add" size={18} />
+                    <span>Record Expense</span>
+                  </button>
+                </div>
+
+                {/* ── 4. CATEGORY FILTER (Decluttered — only shown when entries exist) ── */}
+                {expenses.length > 0 && (
+                  <div className={styles.filterBarWrapper} role="tablist" aria-label="Filter expenses by category">
+                    <div className={styles.filterBar}>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={categoryFilter === 'all'}
+                        className={`${styles.filterPill} ${categoryFilter === 'all' ? styles.filterPillActive : ''}`}
+                        onClick={() => setCategoryFilter('all')}
+                      >
+                        <span>All</span>
+                        <span className={styles.filterCount}>{expenses.length}</span>
+                      </button>
+                      {EXPENSE_CATEGORIES.map((cat) => {
+                        const count = expenses.filter((e) => e.category === cat.key).length;
+                        const isActive = categoryFilter === cat.key;
+                        if (count === 0 && categoryFilter !== cat.key) return null;
+                        return (
+                          <button
+                            key={cat.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            className={`${styles.filterPill} ${isActive ? styles.filterPillActive : ''}`}
+                            onClick={() => setCategoryFilter(isActive ? 'all' : cat.key)}
+                          >
+                            <Symbol name={cat.icon} size={13} />
+                            <span>{cat.shortLabel}</span>
+                            {count > 0 && <span className={styles.filterCount}>{count}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* ── 5. CLEAN LEDGER SECTION ── */}
+                <section className={styles.ledgerSection}>
+                  {filteredExpenses.length === 0 ? (
+                    <div className={styles.emptyContainer}>
+                      <EmptyState
+                        icon={<Symbol name="receipt_long" size={32} />}
+                        title={
+                          categoryFilter !== 'all' && expenses.length > 0
+                            ? `No ${EXPENSE_CATEGORIES.find((c) => c.key === categoryFilter)?.shortLabel || ''} Expenses`
+                            : `No Expenses Logged on this Date`
+                        }
+                        description={
+                          categoryFilter !== 'all' && expenses.length > 0
+                            ? `No ${EXPENSE_CATEGORIES.find((c) => c.key === categoryFilter)?.shortLabel.toLowerCase() || ''} expenses found for ${displayDateText}.`
+                            : `No workshop payouts or material purchases recorded for ${displayDateText}.`
+                        }
+                        action={{
+                          label: categoryFilter !== 'all' && expenses.length > 0 ? 'Show All Expenses' : 'Record Expense',
+                          onClick: categoryFilter !== 'all' && expenses.length > 0 ? () => setCategoryFilter('all') : () => handleOpenCreateModal(),
+                        }}
+                      />
+
+                      {/* 1-Tap Quick Presets shown contextually in Empty State */}
+                      {categoryFilter === 'all' && (
+                        <div className={styles.emptyPresetsBlock}>
+                          <span className={styles.emptyPresetsTitle}>Quick 1-tap log:</span>
+                          <div className={styles.emptyPresetsGrid}>
+                            {workshopPresets.map((p, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                className={styles.emptyPresetBtn}
+                                onClick={() =>
+                                  handleOpenCreateModal({
+                                    amount: p.amount,
+                                    category: p.category,
+                                    description: p.description,
+                                    method: p.method,
+                                  })
+                                }
+                              >
+                                <span className={styles.emptyPresetIcon}>
+                                  <Symbol
+                                    name={EXPENSE_CATEGORIES.find((c) => c.key === p.category)?.icon || 'receipt'}
+                                    size={16}
+                                  />
+                                </span>
+                                <div className={styles.emptyPresetText}>
+                                  <strong className={styles.emptyPresetLabel}>{p.label}</strong>
+                                  <span className={styles.emptyPresetDesc}>{p.description}</span>
+                                </div>
+                                <span className={styles.emptyPresetAmt}>
+                                  +{currencySymbol}{formatNumber(parseInt(p.amount, 10))}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className={styles.ledgerCard}>
+                      {filteredExpenses.map((e) => {
+                        const cat = EXPENSE_CATEGORIES.find((c) => c.key === e.category);
+                        const isCashDrawer = e.method === 'cash';
+
+                        return (
+                          <div
+                            key={e.id}
+                            className={styles.ledgerRow}
+                            onClick={() => handleOpenEditModal(e)}
+                            style={{ cursor: 'pointer' }}
+                            title="Click to edit expense"
+                          >
+                            <div className={styles.ledgerLeft}>
+                              <div className={styles.expenseItemIconWrap}>
+                                <Symbol name={cat?.icon || 'receipt'} size={17} />
+                              </div>
+                              <div className={styles.ledgerDetails}>
+                                <span className={styles.ledgerTitle}>{e.description}</span>
+                                <div className={styles.ledgerMeta}>
+                                  <span className={styles.categoryBadge}>{cat?.shortLabel || 'Expense'}</span>
+                                  <span className={styles.metaDot}>·</span>
+                                  <span className={`${styles.methodBadge} ${isCashDrawer ? styles.methodCash : styles.methodTransfer}`}>
+                                    {isCashDrawer ? 'Cash Drawer' : 'Bank Transfer'}
+                                  </span>
+                                  {e.orderId && (
+                                    <>
+                                      <span className={styles.metaDot}>·</span>
+                                      <span className={styles.metaOrderInfo}>Order #{e.orderId.slice(-4).toUpperCase()}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className={styles.ledgerRight}>
+                              <span className={styles.ledgerAmount}>
+                                −{currencySymbol}{formatNumber(e.amount)}
+                              </span>
+
+                              <button
+                                type="button"
+                                className={styles.rowDeleteQuickBtn}
+                                onClick={(evt) => {
+                                  evt.stopPropagation();
+                                  handleDeleteExpense(e.id);
+                                }}
+                                aria-label="Delete expense"
+                                title="Delete expense"
+                              >
+                                <Symbol name="delete" size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              </>
+            ) : (
+              <>
+                {/* ── CASH DRAWER & REGISTER HERO CARD ── */}
+                <section className={styles.summaryDeck}>
+                  <div className={styles.summaryDeckHeader}>
+                    <span className={styles.summaryEyebrow}>
+                      Expected Cash in Drawer · {displayDateText}
+                    </span>
+                    {isRefreshing && (
+                      <span className={styles.refreshPulse} title="Syncing...">
+                        <Symbol name="progress_activity" size={12} className="global-spinner" />
+                      </span>
+                    )}
+                  </div>
+
+                  <div className={styles.mainAmountRow}>
+                    <span className={styles.mainAmountNumeral}>
+                      {currencySymbol}{formatNumber(expectedDrawerCash)}
+                    </span>
+                    <span className={styles.countBadge}>
+                      {dailyRegister?.payments.length || 0} collections · {expenses.length} expenses
+                    </span>
+                  </div>
+
+                  {/* Drawer Balance Breakdown */}
+                  <div className={styles.drawerSplitStrip}>
+                    <div className={styles.drawerSegment}>
+                      <span className={styles.dotCash} />
+                      <div className={styles.drawerTextCol}>
+                        <span className={styles.drawerLabel}>Cash Inflow to Drawer</span>
+                        <strong className={styles.drawerValue} style={{ color: '#059669' }}>
+                          +{currencySymbol}{formatNumber(drawerCashInflow)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className={styles.drawerSplitDivider} />
+
+                    <div className={styles.drawerSegment}>
+                      <span className={styles.dotTransfer} />
+                      <div className={styles.drawerTextCol}>
+                        <span className={styles.drawerLabel}>Petty Cash Outflow</span>
+                        <strong className={styles.drawerValue} style={{ color: '#DC2626' }}>
+                          −{currencySymbol}{formatNumber(drawerCashOutflow)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* ── PHYSICAL CASH DRAWER RECONCILIATION ── */}
+                <section className={styles.drawerBalanceCard}>
+                  <div className={styles.drawerBalanceHeader}>
+                    <span className={styles.drawerBalanceTitle}>
+                      <Symbol name="point_of_sale" size={17} />
+                      <span>Physical Drawer Balancing</span>
+                    </span>
+                    <span
+                      className={`${styles.reconcileStatusBadge} ${
+                        reconcileStatus === 'balanced'
+                          ? styles.statusBalanced
+                          : reconcileStatus === 'surplus'
+                          ? styles.statusSurplus
+                          : reconcileStatus === 'shortfall'
+                          ? styles.statusShortfall
+                          : styles.statusAwaiting
+                      }`}
+                    >
+                      <Symbol
+                        name={
+                          reconcileStatus === 'balanced'
+                            ? 'check_circle'
+                            : reconcileStatus === 'surplus'
+                            ? 'trending_up'
+                            : reconcileStatus === 'shortfall'
+                            ? 'warning'
+                            : 'calculate'
+                        }
+                        size={14}
+                      />
+                      <span>
+                        {reconcileStatus === 'balanced'
+                          ? 'Balanced'
+                          : reconcileStatus === 'surplus'
+                          ? `Surplus: +${currencySymbol}${formatNumber(drawerDiff)}`
+                          : reconcileStatus === 'shortfall'
+                          ? `Shortfall: -${currencySymbol}${formatNumber(Math.abs(drawerDiff))}`
+                          : 'Awaiting count'}
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className={styles.drawerBalanceInputRow}>
+                    <div className={styles.drawerCountInputWrap}>
+                      <span className={styles.currencyPrefix}>{currencySymbol}</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="Enter physical cash counted in drawer..."
+                        className={styles.drawerCountInput}
+                        value={physicalCount}
+                        onChange={(e) => {
+                          const clean = e.target.value.replace(/[^0-9.]/g, '');
+                          const parts = clean.split('.');
+                          const sanitized = parts[0] + (parts.length > 1 ? '.' + parts.slice(1).join('') : '');
+                          setPhysicalCount(sanitized);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </section>
                 {/* ── DAILY INFLOW CHANNELS (FILTERED BY BUSINESS MODE) ── */}
                 <section className={styles.inflowsDeck}>
                   {/* Showroom RTW Sales: only if hybrid or rtw */}
@@ -1009,186 +1227,6 @@ export default function ShopExpensesPage() {
                               <span className={styles.ledgerAmount} style={{ color: '#059669' }}>
                                 +{currencySymbol}{formatNumber(p.amount)}
                               </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
-              </>
-            ) : (
-              <>
-                {/* ── 3. PRIMARY ACTION ── */}
-                <div className={styles.actionSection}>
-                  <button
-                    type="button"
-                    className={styles.primaryActionBtn}
-                    onClick={() => handleOpenCreateModal()}
-                  >
-                    <Symbol name="add" size={18} />
-                    <span>Record Expense</span>
-                  </button>
-                </div>
-
-                {/* ── 4. CATEGORY FILTER (Decluttered — only shown when entries exist) ── */}
-                {expenses.length > 0 && (
-                  <div className={styles.filterBarWrapper} role="tablist" aria-label="Filter expenses by category">
-                    <div className={styles.filterBar}>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={categoryFilter === 'all'}
-                        className={`${styles.filterPill} ${categoryFilter === 'all' ? styles.filterPillActive : ''}`}
-                        onClick={() => setCategoryFilter('all')}
-                      >
-                        <span>All</span>
-                        <span className={styles.filterCount}>{expenses.length}</span>
-                      </button>
-                      {EXPENSE_CATEGORIES.map((cat) => {
-                        const count = expenses.filter((e) => e.category === cat.key).length;
-                        const isActive = categoryFilter === cat.key;
-                        if (count === 0 && categoryFilter !== cat.key) return null;
-                        return (
-                          <button
-                            key={cat.key}
-                            type="button"
-                            role="tab"
-                            aria-selected={isActive}
-                            className={`${styles.filterPill} ${isActive ? styles.filterPillActive : ''}`}
-                            onClick={() => setCategoryFilter(isActive ? 'all' : cat.key)}
-                          >
-                            <Symbol name={cat.icon} size={13} />
-                            <span>{cat.shortLabel}</span>
-                            {count > 0 && <span className={styles.filterCount}>{count}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* ── 5. CLEAN LEDGER SECTION ── */}
-                <section className={styles.ledgerSection}>
-                  {filteredExpenses.length === 0 ? (
-                    <div className={styles.emptyContainer}>
-                      <EmptyState
-                        icon={<Symbol name="receipt_long" size={32} />}
-                        title={
-                          categoryFilter !== 'all' && expenses.length > 0
-                            ? `No ${EXPENSE_CATEGORIES.find((c) => c.key === categoryFilter)?.shortLabel || ''} Expenses`
-                            : `No Expenses Logged on this Date`
-                        }
-                        description={
-                          categoryFilter !== 'all' && expenses.length > 0
-                            ? `No ${EXPENSE_CATEGORIES.find((c) => c.key === categoryFilter)?.shortLabel.toLowerCase() || ''} expenses found for ${displayDateText}.`
-                            : `No workshop payouts or material purchases recorded for ${displayDateText}.`
-                        }
-                        action={{
-                          label: categoryFilter !== 'all' && expenses.length > 0 ? 'Show All Expenses' : 'Record Expense',
-                          onClick: categoryFilter !== 'all' && expenses.length > 0 ? () => setCategoryFilter('all') : () => handleOpenCreateModal(),
-                        }}
-                      />
-
-                      {/* 1-Tap Quick Presets shown contextually in Empty State */}
-                      {categoryFilter === 'all' && (
-                        <div className={styles.emptyPresetsBlock}>
-                          <span className={styles.emptyPresetsTitle}>Quick 1-tap log:</span>
-                          <div className={styles.emptyPresetsGrid}>
-                            {workshopPresets.map((p, idx) => (
-                              <button
-                                key={idx}
-                                type="button"
-                                className={styles.emptyPresetBtn}
-                                onClick={() =>
-                                  handleOpenCreateModal({
-                                    amount: p.amount,
-                                    category: p.category,
-                                    description: p.description,
-                                    method: p.method,
-                                  })
-                                }
-                              >
-                                + {p.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className={styles.ledgerCard}>
-                      {filteredExpenses.map((e) => {
-                        const catObj = EXPENSE_CATEGORIES.find((c) => c.key === e.category);
-                        const linkedOrder = e.orderId ? orders?.find((o) => o.id === e.orderId) : null;
-
-                        return (
-                          <div
-                            key={e.id}
-                            className={styles.ledgerRow}
-                            onClick={() => handleOpenEditModal(e)}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(evt) => {
-                              if (evt.key === 'Enter' || evt.key === ' ') {
-                                evt.preventDefault();
-                                handleOpenEditModal(e);
-                              }
-                            }}
-                          >
-                            <div className={styles.ledgerLeft}>
-                              <div className={`${styles.expenseItemIconWrap} ${styles['icon_' + e.category] || ''}`}>
-                                <Symbol name={catObj?.icon || 'receipt_long'} size={17} />
-                              </div>
-                              <div className={styles.ledgerDetails}>
-                                <span className={styles.ledgerTitle}>
-                                  {e.description || catObj?.label || 'Shop Expense'}
-                                </span>
-                                <div className={styles.ledgerMeta}>
-                                  <span className={styles.methodBadge}>
-                                    {e.method === 'transfer' ? 'Transfer' : 'Cash'}
-                                  </span>
-                                  <span className={styles.metaDot}>·</span>
-                                  <span className={`${styles.categoryBadge} ${styles['badge_' + e.category] || ''}`}>
-                                    {catObj?.shortLabel || e.category}
-                                  </span>
-                                  {linkedOrder && (
-                                    <>
-                                      <span className={styles.metaDot}>·</span>
-                                      <button
-                                        type="button"
-                                        className={styles.orderBadgeBtn}
-                                        onClick={(event) => {
-                                          event.stopPropagation();
-                                          router.push(ROUTES.productionOrder(linkedOrder));
-                                        }}
-                                        title={`View Order #${linkedOrder.id.slice(0, 6).toUpperCase()} in Production`}
-                                      >
-                                        Order #{linkedOrder.id.slice(0, 6).toUpperCase()} &rarr;
-                                      </button>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className={styles.ledgerRight}>
-                              <span className={styles.ledgerAmount}>
-                                −{currencySymbol}{formatNumber(e.amount)}
-                              </span>
-
-                              <button
-                                type="button"
-                                className={styles.rowDeleteQuickBtn}
-                                onClick={(evt) => {
-                                  evt.stopPropagation();
-                                  handleDeleteExpense(e.id);
-                                }}
-                                aria-label="Delete expense"
-                                title="Delete expense"
-                              >
-                                <Symbol name="delete" size={14} />
-                              </button>
                             </div>
                           </div>
                         );

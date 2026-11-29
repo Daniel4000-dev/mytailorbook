@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
 import {
   addStockGarmentsAction,
   updateStockPriceAction,
@@ -115,6 +118,20 @@ vi.mock('@/lib/supabase/server', () => ({
       return builder;
     })
   }))
+}));
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: vi.fn(() => ({
+    from: vi.fn(() => {
+      const builder: any = {};
+      builder.select = mockSelect.mockImplementation(() => createChainable());
+      builder.insert = mockInsert.mockImplementation(() => Promise.resolve({ data: [], error: null }));
+      builder.update = mockUpdate.mockReturnValue({ eq: mockEq.mockResolvedValue({ error: null }) });
+      builder.delete = mockDelete.mockReturnValue({ eq: mockEq.mockResolvedValue({ error: null }) });
+      builder.eq = mockEq.mockResolvedValue({ error: null });
+      return builder;
+    }),
+  })),
 }));
 
 describe('Ready-to-Wear Stock Management & Garment Intake', () => {
