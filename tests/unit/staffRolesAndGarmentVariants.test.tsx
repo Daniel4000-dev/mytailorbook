@@ -49,7 +49,7 @@ describe('StaffRolesGuideModal Component Mount & Integration Tests', () => {
     expect(handleClose).toHaveBeenCalledTimes(1);
   });
 
-  it('switches to Workshop Floor Roles tab and displays all artisan specialties', () => {
+  it('switches to Workshop Floor Roles tab and displays all workshop floor specialties', () => {
     const handleClose = vi.fn();
     render(<StaffRolesGuideModal isOpen={true} onClose={handleClose} />);
 

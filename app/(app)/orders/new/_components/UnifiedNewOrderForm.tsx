@@ -629,6 +629,11 @@ export default function UnifiedNewOrderForm() {
   // ── Voice Tape & One-Thumb Stepper Engine ──
   const [activeMeasureFocus, setActiveMeasureFocus] = useState<{ garmentId: string; key: string } | null>(null);
   const [activeVoiceGarmentId, setActiveVoiceGarmentId] = useState<string | null>(null);
+  const activeVoiceGarmentIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeVoiceGarmentIdRef.current = activeVoiceGarmentId;
+  }, [activeVoiceGarmentId]);
 
   const currentVoiceGarment = garments.find((g) => g.id === (activeVoiceGarmentId || garments[0]?.id));
   const currentVoiceSpec = currentVoiceGarment
@@ -645,21 +650,24 @@ export default function UnifiedNewOrderForm() {
   const {
     isListening,
     isSupported: isVoiceSupported,
-    toggleListening,
+    interimTranscript,
+    errorMessage: voiceErrorMessage,
+    startListening,
+    stopListening,
     lastCapture,
     undoLastCapture,
   } = useVoiceTape({
     allowedKeys: voiceAllowedKeys,
     keyLabels: voiceKeyLabels,
     onPointCaptured: (key, val) => {
-      const gId = activeVoiceGarmentId || garments[0]?.id;
+      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
       handleMeasureChange(gId, key, val);
       setActiveMeasureFocus({ garmentId: gId, key });
       measureInputRefs.current[gId]?.[key]?.focus();
     },
     onCustomNoteCaptured: (note) => {
-      const gId = activeVoiceGarmentId || garments[0]?.id;
+      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
       setGarments((prev) =>
         prev.map((g) => {
@@ -2095,17 +2103,27 @@ export default function UnifiedNewOrderForm() {
                       )}
 
                       <VoiceTapeHUD
-                        isListening={isListening && activeVoiceGarmentId === garment.id}
+                        isListening={isListening && (activeVoiceGarmentId || garments[0]?.id) === garment.id}
                         onToggleListening={() => {
-                          setActiveVoiceGarmentId(garment.id);
-                          toggleListening();
+                          const currentActiveId = activeVoiceGarmentId || garments[0]?.id;
+                          if (isListening && currentActiveId === garment.id) {
+                            stopListening();
+                          } else {
+                            setActiveVoiceGarmentId(garment.id);
+                            activeVoiceGarmentIdRef.current = garment.id;
+                            if (!isListening) {
+                              startListening();
+                            }
+                          }
                         }}
-                        lastCapture={activeVoiceGarmentId === garment.id ? lastCapture : null}
+                        lastCapture={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? lastCapture : null}
                         onUndoLastCapture={undoLastCapture}
                         activePoint={activeMeasureFocus?.garmentId === garment.id ? activePointObj : null}
                         onNudgeActive={handleNudgeActive}
                         onNextActive={handleNextActive}
                         isSupported={isVoiceSupported}
+                        interimTranscript={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? interimTranscript : undefined}
+                        errorMessage={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? voiceErrorMessage : null}
                       />
 
                       {/* Smart Style Variation Pill Bars */}

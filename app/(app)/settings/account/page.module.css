@@ -107,6 +107,27 @@
   border-bottom: 1px solid var(--sf-border-light, #f0f0f0);
 }
 
+.logoutBtn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sf-space-sm);
+  padding: var(--sf-space-md);
+  background: none;
+  border: none;
+  color: var(--sf-color-danger, #dc2626);
+  font-size: var(--sf-text-sm);
+  font-weight: var(--sf-weight-semibold);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.logoutBtn:hover,
+.logoutBtn:active {
+  background: rgba(220, 38, 38, 0.06);
+}
+
 @media (min-width: 1024px) {
   .groupCard {
     box-shadow: none;

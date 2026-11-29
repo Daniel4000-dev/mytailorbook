@@ -19,6 +19,7 @@ import NotificationPreferencesCard from '../_components/NotificationPreferencesC
 import { compressImage } from '@/lib/compressImage';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import { ROUTES } from '@/lib/routes';
+import { getStaffDisplayRole } from '@/lib/types';
 import styles from './page.module.css';
 
 export default function AccountSettingsPage() {
@@ -30,6 +31,7 @@ export default function AccountSettingsPage() {
 
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
@@ -72,7 +74,7 @@ export default function AccountSettingsPage() {
             <div className={styles.identityText}>
               <div className={styles.nameRow}>
                 <span className={styles.identityName}>{user?.name}</span>
-                <span className={styles.identityRole}>{user?.role}</span>
+                <span className={styles.identityRole}>{getStaffDisplayRole(user || {})}</span>
               </div>
               <span className={styles.identityEmail}>{user?.email}</span>
             </div>
@@ -117,6 +119,18 @@ export default function AccountSettingsPage() {
             <AccountDangerZone isOwner={isOwner} onClosingProfile={() => router.push(ROUTES.settings)} />
           </div>
         </div>
+
+        {/* WhatsApp-Style Log Out Card */}
+        <div className={styles.groupCard}>
+          <button
+            type="button"
+            className={styles.logoutBtn}
+            onClick={() => setShowLogoutConfirm(true)}
+          >
+            <Symbol name="logout" size={18} />
+            <span>Log Out</span>
+          </button>
+        </div>
       </div>
 
       <ConfirmDialog
@@ -126,6 +140,15 @@ export default function AccountSettingsPage() {
         title="Remove your profile picture?"
         description="Your initials will be shown instead."
         confirmLabel="Remove"
+      />
+
+      <ConfirmDialog
+        isOpen={showLogoutConfirm}
+        onClose={() => setShowLogoutConfirm(false)}
+        onConfirm={logout}
+        title="Log out of MyStitchBook?"
+        description="You will need to sign in again to access your workshop records."
+        confirmLabel="Log Out"
       />
     </PageLayout>
   );

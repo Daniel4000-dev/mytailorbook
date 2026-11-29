@@ -28,6 +28,7 @@ import { PREMIUM_STATUSES } from '@/lib/subscription';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { getShopCurrency } from '@/lib/formatters';
+import { getStaffDisplayRole } from '@/lib/types';
 import SettingsSkeleton from './_components/SettingsSkeleton';
 import { getCanonicalPublicUrl } from '@/lib/routes';
 import styles from './page.module.css';
@@ -61,8 +62,8 @@ export default function SettingsPage() {
   // render entirely on desktop, not just redirecting afterward, is what
   // actually prevents that flash.
   useEffect(() => {
-    if (isDesktop) router.replace(ROUTES.settingsStudio);
-  }, [isDesktop, router]);
+    if (isDesktop) router.replace(isOwner ? ROUTES.settingsStudio : ROUTES.settingsAccount);
+  }, [isDesktop, isOwner, router]);
 
   const [addBranchOpen, setAddBranchOpen] = useState(false);
   const [branchName, setBranchName] = useState('');
@@ -92,12 +93,62 @@ export default function SettingsPage() {
   }
 
   if (!isOwner) {
+    const roleLabel = getStaffDisplayRole(user || {});
     return (
-      <PageLayout width="narrow">
-        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--sf-text-secondary)' }}>
-          <h2>Access Denied</h2>
-          <p>Only the studio owner has access to Settings.</p>
+      <PageLayout
+        width="narrow"
+        className={styles.pageGrid}
+        header={<TopBar title="Account & Settings" />}
+      >
+        <section className={styles.heroSection}>
+          <div style={{ width: 84, height: 84, borderRadius: '50%', overflow: 'hidden', margin: '0 auto' }}>
+            <Avatar name={user?.name || 'Staff User'} imageUrl={user?.avatarUrl} size="lg" />
+          </div>
+          <div className={styles.heroNameBlock}>
+            <h1 className={styles.heroShopName}>{user?.name || 'Workshop Team Member'}</h1>
+            <div className={styles.heroHandleRow}>
+              <span className={styles.heroHandlePill}>
+                <span className={styles.heroHandleText}>{roleLabel}</span>
+              </span>
+              <span className={styles.heroHandleDot}>·</span>
+              <span className={styles.heroCurrencyPill}>{currentShop?.name || 'Workshop'}</span>
+            </div>
+          </div>
+        </section>
+
+        <div className={styles.groups}>
+          <div className={styles.groupCard}>
+            <SettingsRow
+              icon="person"
+              label="Profile Photo & Details"
+              subtitle={user?.email || 'Upload profile picture and view details'}
+              onClick={() => router.push(ROUTES.settingsAccount)}
+            />
+          </div>
+
+          <div className={styles.groupCard}>
+            <AppearanceToggle />
+          </div>
+
+          <div className={styles.groupCard}>
+            <SettingsRow
+              icon="logout"
+              label="Log Out"
+              subtitle="Sign out of this workshop account"
+              destructive
+              onClick={() => setShowLogoutConfirm(true)}
+            />
+          </div>
         </div>
+
+        <ConfirmDialog
+          isOpen={showLogoutConfirm}
+          onClose={() => setShowLogoutConfirm(false)}
+          onConfirm={logout}
+          title="Log out of MyStitchBook?"
+          description="You will need to sign in again to access your workshop records."
+          confirmLabel="Log Out"
+        />
       </PageLayout>
     );
   }

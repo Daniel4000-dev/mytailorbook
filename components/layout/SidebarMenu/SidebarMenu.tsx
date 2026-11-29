@@ -18,6 +18,7 @@ import { ExportDataButton, AccountDangerZone } from '@/components/settings/Accou
 import OnlineIndicator from '@/components/ui/OnlineIndicator/OnlineIndicator';
 import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import CircleIconButton from '@/components/ui/CircleIconButton/CircleIconButton';
+import { getStaffDisplayRole } from '@/lib/types';
 
 export default function SidebarMenu() {
   const { isMenuOpen, setMenuOpen, isCollapsed, toggleCollapse } = useSidebar();
@@ -210,18 +211,16 @@ export default function SidebarMenu() {
             <span className={styles.menuText}>Cash Book</span>
           </Link>
         )}
-        {isOwner && (
-          <Link
-            href={ROUTES.settings}
-            prefetch={true}
-            className={styles.menuItem}
-            onClick={() => setMenuOpen(false)}
-            onTouchStart={() => router.prefetch(ROUTES.settings)}
-          >
-            <CustomNavIcon name="settings" className={styles.menuIcon} />
-            <span className={styles.menuText}>Settings</span>
-          </Link>
-        )}
+        <Link
+          href={isOwner ? ROUTES.settings : ROUTES.settingsAccount}
+          prefetch={true}
+          className={styles.menuItem}
+          onClick={() => setMenuOpen(false)}
+          onTouchStart={() => router.prefetch(isOwner ? ROUTES.settings : ROUTES.settingsAccount)}
+        >
+          <CustomNavIcon name="settings" className={styles.menuIcon} />
+          <span className={styles.menuText}>{isOwner ? 'Settings' : 'Account & Profile'}</span>
+        </Link>
       </div>
 
       {/* Desktop Grouped Navigation */}
@@ -266,13 +265,13 @@ export default function SidebarMenu() {
           </div>
           <div className={styles.profileInfo}>
             <span className={styles.profileName}>{user?.name || user?.email || 'Staff User'}</span>
-            <span className={styles.profileRole}>{isOwner ? 'Owner' : 'Tailor'}</span>
+            <span className={styles.profileRole}>{getStaffDisplayRole(user || {})}</span>
           </div>
         </button>
 
         {showProfileMenu && (
           <div className={styles.profileMenu}>
-            {isOwner && (
+            {isOwner ? (
               <Link
                 href={ROUTES.settings}
                 className={styles.profileMenuItem}
@@ -281,14 +280,24 @@ export default function SidebarMenu() {
                 <CustomNavIcon name="settings" />
                 Settings
               </Link>
+            ) : (
+              <Link
+                href={ROUTES.settingsAccount}
+                className={styles.profileMenuItem}
+                onClick={() => { setShowProfileMenu(false); setMenuOpen(false); }}
+              >
+                <CustomNavIcon name="settings" />
+                Account &amp; Profile
+              </Link>
             )}
-            <button
+            <Link
+              href={ROUTES.settingsAccount}
               className={styles.profileMenuItem}
-              onClick={() => { setShowProfileMenu(false); setShowProfile(true); }}
+              onClick={() => { setShowProfileMenu(false); setMenuOpen(false); }}
             >
               <CustomNavIcon name="person" />
               Your Profile
-            </button>
+            </Link>
             <div className={styles.profileMenuDivider} />
             <button
               className={`${styles.profileMenuItem} ${styles.danger}`}
@@ -314,12 +323,35 @@ export default function SidebarMenu() {
         <div style={{ padding: 'var(--sf-space-md)', display: 'flex', flexDirection: 'column', gap: 'var(--sf-space-md)' }}>
           <div>
             <h3 style={{ fontSize: 'var(--sf-text-lg)', fontWeight: 'var(--sf-weight-semibold)', color: 'var(--sf-text-primary)' }}>
-              Profile
+              {user?.name || 'Profile'}
             </h3>
             <p style={{ fontSize: 'var(--sf-text-sm)', color: 'var(--sf-text-secondary)', marginTop: 'var(--sf-space-xs)' }}>
-              {isOwner ? 'Owner Account' : 'Staff Account'}
+              {getStaffDisplayRole(user || {})} · {user?.email}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowProfile(false);
+              router.push(ROUTES.settingsAccount);
+            }}
+            style={{
+              padding: 'var(--sf-space-sm) var(--sf-space-md)',
+              borderRadius: 'var(--sf-radius-md)',
+              border: '1px solid var(--sf-border-light)',
+              background: 'var(--sf-bg-surface-secondary)',
+              color: 'var(--sf-text-primary)',
+              fontWeight: 'var(--sf-weight-medium)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 'var(--sf-space-sm)',
+              cursor: 'pointer'
+            }}
+          >
+            <CustomNavIcon name="person" />
+            Manage Account &amp; Photo
+          </button>
           <button
             onClick={() => {
               setShowProfile(false);
