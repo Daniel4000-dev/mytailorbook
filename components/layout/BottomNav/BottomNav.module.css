@@ -1,7 +1,7 @@
 /* Floating glassmorphic pill bottom nav — Instagram/iOS Optics Reference */
 .nav {
   position: fixed;
-  bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) * 0.25 + 4px));
+  bottom: 6px;
   left: 50%;
   right: auto;
   transform: translate3d(-50%, 0, 0) scale(1);
@@ -215,7 +215,7 @@
 /* ── Standalone PWA Optics ─────────────────────────────────── */
 @media (display-mode: standalone) {
   .nav {
-    bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) * 0.2 + 3px));
+    bottom: 6px;
   }
 }
 

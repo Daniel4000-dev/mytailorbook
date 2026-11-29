@@ -120,9 +120,24 @@ const imageRuntimeCache = [
   },
 ];
 
+// Only precache lightweight core icons during Service Worker `install`.
+// Passing the full 350+ file `self.__SW_MANIFEST` (46 MB of blog images, marketing assets,
+// 3D models, and route chunks) blocked the Service Worker in the `installing` state for
+// 30-120s (or aborted installation if any single asset request failed), leaving
+// `registration.active === null` and causing `pushManager.subscribe()` to fail.
+// All pages, Next.js static chunks, CSS, fonts, and images are cached on-demand via `runtimeCaching`.
+const lightweightPrecacheEntries = (self.__SW_MANIFEST || []).filter((entry) => {
+  const url = typeof entry === 'string' ? entry : entry.url;
+  if (!url) return false;
+  return (
+    url === '/icons/icon-192.png' ||
+    url === '/icons/icon-512.png' ||
+    url === '/apple-touch-icon.png'
+  );
+});
+
 const serwist = new Serwist({
-  // Injects the Webpack-generated list of files to precache (like CSS, JS chunks)
-  precacheEntries: self.__SW_MANIFEST,
+  precacheEntries: lightweightPrecacheEntries,
   // Immediately take control of the page when updated
   skipWaiting: true,
   // Take control of uncontrolled clients
@@ -131,17 +146,6 @@ const serwist = new Serwist({
   navigationPreload: true,
   // Optimized caching strategies with prioritized local image caching
   runtimeCaching: [...imageRuntimeCache, ...defaultCache],
-  // Offline fallback configuration
-  fallbacks: {
-    entries: [
-      {
-        url: "/offline",
-        matcher({ request }) {
-          return request.destination === "document";
-        },
-      },
-    ],
-  },
 });
 
 serwist.addEventListeners();

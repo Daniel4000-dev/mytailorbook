@@ -16,6 +16,95 @@ import {
 import { refundTrialChargeOnce } from '@/lib/paystackRefund';
 import { validateBillingEnvironment, getPlanCode, getBillingEnv } from '@/lib/billing/environment';
 
+async function resolveOrgBillingShop(admin: ReturnType<typeof createAdminClient>, shopId: string) {
+  const { data: callerShop } = await admin
+    .from('shops')
+    .select('id, org_id, is_primary, subscription_status')
+    .eq('id', shopId)
+    .single();
+  if (!callerShop) return null;
+
+  if (callerShop.is_primary) {
+    return callerShop;
+  }
+
+  const { data: primaryShop } = await admin
+    .from('shops')
+    .select('id, org_id, is_primary, subscription_status')
+    .eq('org_id', callerShop.org_id)
+    .eq('is_primary', true)
+    .maybeSingle();
+
+  if (primaryShop) {
+    return primaryShop;
+  }
+
+  // If no shop has is_primary true yet in this org, promote callerShop to primary shop
+  await admin.from('shops').update({ is_primary: true }).eq('id', callerShop.id);
+  return { ...callerShop, is_primary: true };
+}
+
+
+async function resolveOrCreatePaystackPlan(
+  interval: 'monthly' | 'yearly',
+  amountKobo: number,
+  secretKey: string
+): Promise<string | null> {
+  const paystackInterval = interval === 'yearly' ? 'annually' : 'monthly';
+  try {
+    const listRes = await fetch('https://api.paystack.co/plan?status=active', {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const listData = await listRes.json();
+    if (listRes.ok && listData?.status && Array.isArray(listData.data)) {
+      const existing = listData.data.find(
+        (p: { interval?: string; amount?: number; plan_code?: string; is_deleted?: boolean }) =>
+          !p.is_deleted &&
+          p.interval === paystackInterval &&
+          Number(p.amount) === amountKobo &&
+          typeof p.plan_code === 'string'
+      );
+      if (existing?.plan_code) {
+        return existing.plan_code;
+      }
+    }
+
+    const createRes = await fetch('https://api.paystack.co/plan', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name:
+          interval === 'yearly'
+            ? 'MyStitchBook Workshop Pro (Yearly)'
+            : 'MyStitchBook Workshop Pro (Monthly)',
+        interval: paystackInterval,
+        amount: amountKobo,
+      }),
+    });
+    const createData = await createRes.json();
+    if (createRes.ok && createData?.status && createData.data?.plan_code) {
+      return createData.data.plan_code as string;
+    }
+  } catch (err) {
+    console.warn('Could not auto-resolve Paystack plan:', err);
+  }
+  return null;
+}
+
+function getConfiguredPlanCodeSafe(interval: 'monthly' | 'yearly'): string | null {
+  try {
+    const code = getPlanCode(interval);
+    if (!code || code.includes('...') || code === 'PLN_6rnv3') {
+      return null;
+    }
+    return code;
+  } catch {
+    return null;
+  }
+}
 
 /** Starts a Paystack checkout for the current user's shop, returning the
  *  authorization URL to redirect the browser to. Uses the request-scoped
@@ -29,87 +118,57 @@ import { validateBillingEnvironment, getPlanCode, getBillingEnv } from '@/lib/bi
 export async function initializeSubscription(
   interval: 'monthly' | 'yearly' = 'monthly',
   returnPath: string = '/settings/billing?payment=success'
-) {
-  const supabase = await createClient();
+): Promise<{ authorizationUrl: string; accessCode: string; reference: string; error?: string }> {
+  try {
+    const supabase = await createClient();
 
-  validateBillingEnvironment();
+    validateBillingEnvironment();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    throw new Error('Not authenticated');
-  }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'Not authenticated' };
+    }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('shop_id')
-    .eq('id', user.id)
-    .single();
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('shop_id')
+      .eq('id', user.id)
+      .single();
 
-  if (!profile?.shop_id) {
-    throw new Error('No shop profile found');
-  }
+    if (!profile?.shop_id) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'No shop profile found' };
+    }
 
-  // Deliberately doesn't block on this — initializing a transaction moves
-  // no money (Paystack only actually charges a card once the user
-  // completes payment on their own hosted page, which Paystack protects
-  // itself), and this action already requires an authenticated shop owner,
-  // so there's no anonymous-abuse angle to defend against, only a caller
-  // spamming their own account for no gain. A hard per-user cap here
-  // twice locked out a genuine, non-abusive user (retrying after a flaky
-  // connection / an in-progress bug) rather than anything resembling
-  // abuse — the same mistake real payment integrations avoid by not
-  // gating a customer's own "buy" click. This just leaves a trace if a
-  // runaway loop (not a human) ever does show up, without ever refusing a
-  // real one.
-  const { allowed } = await checkRateLimit(`checkout-init:${user.id}`, { limit: 60, windowSeconds: 3600 });
-  if (!allowed) {
-    console.error(`Unusually high checkout-init volume for user ${user.id} — not blocking, just flagging.`);
-  }
+    const { allowed } = await checkRateLimit(`checkout-init:${user.id}`, { limit: 60, windowSeconds: 3600 });
+    if (!allowed) {
+      console.error(`Unusually high checkout-init volume for user ${user.id} — not blocking, just flagging.`);
+    }
 
-  const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
-  const PLAN_CODE = getPlanCode(interval);
+    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!PAYSTACK_SECRET) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'Server configuration error' };
+    }
 
-  if (!PAYSTACK_SECRET || !PLAN_CODE) {
-    throw new Error('Server configuration error');
-  }
+    const headersList = await headers();
+    const host = headersList.get('host');
+    const proto = headersList.get('x-forwarded-proto') || (host?.startsWith('localhost') ? 'http' : 'https');
+    const origin = host ? `${proto}://${host}` : undefined;
 
-  // Derived from the actual incoming request, not the hardcoded production
-  // domain — a shop testing this from localhost (or a Vercel preview URL)
-  // previously got redirected back to production after paying, where they
-  // have no session, and landed on /login instead of back in the app. The
-  // popup flow below doesn't navigate away at all (so this bug can't
-  // happen there), but Paystack's API still requires *some* callback_url,
-  // and older/unsupported clients fall back to the redirect flow, so this
-  // needs to be correct regardless.
-  const headersList = await headers();
-  const host = headersList.get('host');
-  const proto = headersList.get('x-forwarded-proto') || (host?.startsWith('localhost') ? 'http' : 'https');
-  const origin = host ? `${proto}://${host}` : undefined;
+    const amount = (interval === 'yearly' ? PREMIUM_YEARLY_PRICE_NGN : PREMIUM_MONTHLY_PRICE_NGN) * 100;
 
-  // Sent for clarity/logging only — per Paystack's docs, when both `amount`
-  // and `plan` are supplied on initialize, `amount` is ignored and the
-  // actual charge is whatever the Plan is configured for on Paystack's
-  // dashboard. Kept in sync with PREMIUM_MONTHLY/YEARLY_PRICE_NGN so this
-  // never *looks* wrong even though Paystack doesn't actually read it here.
-  const amount = (interval === 'yearly' ? PREMIUM_YEARLY_PRICE_NGN : PREMIUM_MONTHLY_PRICE_NGN) * 100;
+    const admin = createAdminClient();
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    const targetShopId = billingShop?.id || profile.shop_id;
 
-  const response = await fetch('https://api.paystack.co/transaction/initialize', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${PAYSTACK_SECRET}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
+    let planCode = getConfiguredPlanCodeSafe(interval);
+    if (!planCode) {
+      planCode = await resolveOrCreatePaystackPlan(interval, amount, PAYSTACK_SECRET);
+    }
+
+    const buildInitPayload = (planToUse: string | null) => ({
       email: user.email,
       amount,
-      plan: PLAN_CODE,
-      // Card only — Paystack's hosted page otherwise offers bank transfer,
-      // USSD, etc. alongside card, but only a card payment creates a
-      // reusable authorization Paystack can auto-charge on renewal. A
-      // subscription paid for by transfer/USSD would have nothing to bill
-      // automatically next period, silently breaking auto-renewal for
-      // that shop. Restricting the channel here also skips the
-      // method-picker screen entirely — straight to card entry.
+      ...(planToUse ? { plan: planToUse } : {}),
       channels: ['card'],
       ...(origin
         ? {
@@ -117,28 +176,64 @@ export async function initializeSubscription(
           }
         : {}),
       metadata: {
-        shop_id: profile.shop_id,
+        shop_id: targetShopId,
         user_id: user.id,
+        plan_code: planToUse || `DIRECT_${interval.toUpperCase()}`,
+        interval,
       },
-    }),
-  });
+    });
 
-  const data = await response.json();
+    let response = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${PAYSTACK_SECRET}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(buildInitPayload(planCode)),
+    });
 
-  if (!response.ok || !data.status) {
-    console.error('Paystack init failed:', data);
-    throw new Error(data.message || 'Payment initialization failed');
+    let data = await response.json();
+
+    // If the configured plan code does not exist in this Paystack environment (e.g. test plan code in live mode),
+    // auto-resolve or create the plan and retry, falling back to direct card charge if plan lookup is unavailable.
+    if ((!response.ok || !data.status) && planCode) {
+      const resolvedPlan = await resolveOrCreatePaystackPlan(interval, amount, PAYSTACK_SECRET);
+      const fallbackPlan = resolvedPlan && resolvedPlan !== planCode ? resolvedPlan : null;
+      response = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${PAYSTACK_SECRET}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(buildInitPayload(fallbackPlan)),
+      });
+      data = await response.json();
+    }
+
+    if (!response.ok || !data.status) {
+      console.error('Paystack init failed:', data);
+      return {
+        authorizationUrl: '',
+        accessCode: '',
+        reference: '',
+        error: data.message || 'Payment initialization failed',
+      };
+    }
+
+    return {
+      authorizationUrl: data.data.authorization_url as string,
+      accessCode: data.data.access_code as string,
+      reference: data.data.reference as string,
+    };
+  } catch (err) {
+    console.error('initializeSubscription failed:', err);
+    return {
+      authorizationUrl: '',
+      accessCode: '',
+      reference: '',
+      error: err instanceof Error ? err.message : 'Payment initialization failed',
+    };
   }
-
-  return {
-    authorizationUrl: data.data.authorization_url as string,
-    // Lets the client resume this exact already-initialized transaction
-    // inside Paystack's inline popup instead of a full-page redirect — no
-    // navigation away from the app at all, so the redirect/session bug
-    // above can't happen through this path regardless of environment.
-    accessCode: data.data.access_code as string,
-    reference: data.data.reference as string,
-  };
 }
 
 /** Called right after Paystack's popup reports success, so the UI reflects
@@ -229,22 +324,70 @@ export async function confirmSubscriptionPayment(reference: string) {
       throw new Error('Payment could not be verified');
     }
 
-    if (verifyData.data.metadata?.shop_id !== profile.shop_id) {
-      throw new Error('Payment does not belong to this shop');
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) throw new Error('Shop not found');
+
+    const metadataShopId = verifyData.data.metadata?.shop_id;
+    let isShopAllowed = metadataShopId === profile.shop_id || metadataShopId === billingShop.id;
+    if (!isShopAllowed && metadataShopId) {
+      const { data: metaShop } = await admin.from('shops').select('org_id').eq('id', metadataShopId).maybeSingle();
+      if (metaShop?.org_id === billingShop.org_id) {
+        isShopAllowed = true;
+      }
+    }
+    if (!isShopAllowed) {
+      throw new Error('Payment does not belong to this workshop');
+    }
+
+    const planCode = verifyData.data.plan?.plan_code || verifyData.data.metadata?.plan_code || null;
+    const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
+
+    // If this transaction was actually initialized as a free trial (e.g. from UpgradeModal
+    // returning with ?payment=success), route through trial activation so the ₦50 verification
+    // charge is refunded and the shop is properly set to 'trialing' for 30 days.
+    if (verifyData.data.metadata?.trial) {
+      const authorization = verifyData.data.authorization;
+      await refundTrialChargeOnce(admin, reference);
+
+      const isTestMode = getBillingEnv() === 'test';
+      if (!authorization?.authorization_code || (!isTestMode && !authorization?.reusable)) {
+        throw new Error(`This card does not support recurring billing — try a different card. Your ₦${TRIAL_VERIFICATION_AMOUNT_NGN} verification charge will be refunded within a few business days.`);
+      }
+      const authorizationCode = authorization.authorization_code || `AUTH_TEST_${Date.now()}`;
+      const trialEndsAt = new Date(Date.now() + TRIAL_LENGTH_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+      await admin
+        .from('shops')
+        .update({
+          paystack_customer_code: verifyData.data.customer?.customer_code || null,
+          paystack_authorization_code: authorizationCode,
+          trial_plan_code: verifyData.data.metadata?.trial_plan_code || planCode || null,
+          subscription_status: 'trialing',
+          is_primary: true,
+          trial_ends_at: trialEndsAt,
+          trial_used_at: new Date().toISOString(),
+          grace_expires_at: null,
+          paystack_environment: getBillingEnv(),
+        })
+        .in('id', shopIdsToUpdate);
+
+      return { success: true, trialEndsAt };
     }
 
     // Same fields the webhook's charge.success handler sets — this just
     // gets there sooner. If the webhook lands afterward it's a harmless
-    // no-op update to the same values.
+    // no-op update to the same values. Updates both caller shop and primary shop.
     await admin
       .from('shops')
       .update({
-        paystack_customer_code: verifyData.data.customer.customer_code,
+        paystack_customer_code: verifyData.data.customer?.customer_code || null,
         subscription_status: 'active',
+        subscription_plan: planCode || undefined,
+        is_primary: true,
         grace_expires_at: null,
         paystack_environment: getBillingEnv(),
       })
-      .eq('id', profile.shop_id);
+      .in('id', shopIdsToUpdate);
 
     return { success: true };
   } catch (err) {
@@ -268,112 +411,120 @@ export async function confirmSubscriptionPayment(reference: string) {
 export async function startFreeTrial(
   interval: 'monthly' | 'yearly' = 'monthly',
   returnPath: string = '/settings/billing?trial=success'
-) {
-  const supabase = await createClient();
+): Promise<{ authorizationUrl: string; accessCode: string; reference: string; error?: string }> {
+  try {
+    const supabase = await createClient();
 
-  validateBillingEnvironment();
+    validateBillingEnvironment();
 
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    throw new Error('Not authenticated');
-  }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'Not authenticated' };
+    }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('shop_id')
-    .eq('id', user.id)
-    .single();
-  if (!profile?.shop_id) {
-    throw new Error('No shop profile found');
-  }
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('shop_id')
+      .eq('id', user.id)
+      .single();
+    if (!profile?.shop_id) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'No shop profile found' };
+    }
 
-  const admin = createAdminClient();
+    const admin = createAdminClient();
 
-  // Billing lives on the org's primary shop (same resolution as everywhere
-  // else in this file) — a trial is an org-wide thing, not per-branch.
-  const { data: shop } = await admin
-    .from('shops')
-    .select('id, org_id, is_primary')
-    .eq('id', profile.shop_id)
-    .single();
-  if (!shop) throw new Error('Shop not found');
+    // Billing lives on the org's primary shop (same resolution as everywhere
+    // else in this file) — a trial is an org-wide thing, not per-branch.
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'Shop not found' };
+    }
 
-  const billingShop = shop.is_primary
-    ? shop
-    : (await admin.from('shops').select('id').eq('org_id', shop.org_id).eq('is_primary', true).single()).data;
-  if (!billingShop) throw new Error('Shop not found');
+    const { data: billingState } = await admin
+      .from('shops')
+      .select('subscription_status, trial_used_at')
+      .eq('id', billingShop.id)
+      .single();
 
-  const { data: billingState } = await admin
-    .from('shops')
-    .select('subscription_status, trial_used_at')
-    .eq('id', billingShop.id)
-    .single();
+    // One trial per org, ever — trial_used_at is never cleared (not even on
+    // cancel), which is what actually closes the cancel/re-trial loophole.
+    if (billingState?.trial_used_at) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'This shop has already used its free trial' };
+    }
+    if (billingState && billingState.subscription_status !== 'free') {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'This shop is not eligible for a free trial' };
+    }
 
-  // One trial per org, ever — trial_used_at is never cleared (not even on
-  // cancel), which is what actually closes the cancel/re-trial loophole.
-  if (billingState?.trial_used_at) {
-    throw new Error('This shop has already used its free trial');
-  }
-  if (billingState && billingState.subscription_status !== 'free') {
-    throw new Error('This shop is not eligible for a free trial');
-  }
+    const { allowed } = await checkRateLimit(`trial-init:${user.id}`, { limit: 60, windowSeconds: 3600 });
+    if (!allowed) {
+      console.error(`Unusually high trial-init volume for user ${user.id} — not blocking, just flagging.`);
+    }
 
-  const { allowed } = await checkRateLimit(`trial-init:${user.id}`, { limit: 60, windowSeconds: 3600 });
-  if (!allowed) {
-    console.error(`Unusually high trial-init volume for user ${user.id} — not blocking, just flagging.`);
-  }
+    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!PAYSTACK_SECRET) {
+      return { authorizationUrl: '', accessCode: '', reference: '', error: 'Server configuration error' };
+    }
 
-  const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
-  const PLAN_CODE = getPlanCode(interval);
-  if (!PAYSTACK_SECRET || !PLAN_CODE) {
-    throw new Error('Server configuration error');
-  }
+    const planAmountKobo = (interval === 'yearly' ? PREMIUM_YEARLY_PRICE_NGN : PREMIUM_MONTHLY_PRICE_NGN) * 100;
+    let planCode = getConfiguredPlanCodeSafe(interval);
+    if (!planCode) {
+      planCode = await resolveOrCreatePaystackPlan(interval, planAmountKobo, PAYSTACK_SECRET);
+    }
 
-  const headersList = await headers();
-  const host = headersList.get('host');
-  const proto = headersList.get('x-forwarded-proto') || (host?.startsWith('localhost') ? 'http' : 'https');
-  const origin = host ? `${proto}://${host}` : undefined;
+    const headersList = await headers();
+    const host = headersList.get('host');
+    const proto = headersList.get('x-forwarded-proto') || (host?.startsWith('localhost') ? 'http' : 'https');
+    const origin = host ? `${proto}://${host}` : undefined;
 
-  const response = await fetch('https://api.paystack.co/transaction/initialize', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${PAYSTACK_SECRET}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      email: user.email,
-      // Deliberately NOT the real plan price, and no `plan` field — this
-      // transaction only exists to capture a reusable authorization. The
-      // real billing plan is remembered in metadata.trial_plan_code and
-      // attached later (app/api/cron/subscription-grace), once the trial
-      // actually ends.
-      amount: TRIAL_VERIFICATION_AMOUNT_NGN * 100,
-      channels: ['card'],
-      ...(origin
-        ? {
-            callback_url: `${origin}${returnPath.startsWith('/') ? returnPath : `/${returnPath}`}`,
-          }
-        : {}),
-      metadata: {
-        shop_id: billingShop.id,
-        user_id: user.id,
-        trial: true,
-        trial_plan_code: PLAN_CODE,
+    const response = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${PAYSTACK_SECRET}`,
+        'Content-Type': 'application/json',
       },
-    }),
-  });
+      body: JSON.stringify({
+        email: user.email,
+        amount: TRIAL_VERIFICATION_AMOUNT_NGN * 100,
+        channels: ['card'],
+        ...(origin
+          ? {
+              callback_url: `${origin}${returnPath.startsWith('/') ? returnPath : `/${returnPath}`}`,
+            }
+          : {}),
+        metadata: {
+          shop_id: billingShop.id,
+          user_id: user.id,
+          trial: true,
+          trial_plan_code: planCode || `TRIAL_${interval.toUpperCase()}`,
+        },
+      }),
+    });
 
-  const data = await response.json();
-  if (!response.ok || !data.status) {
-    console.error('Paystack trial init failed:', data);
-    throw new Error(data.message || 'Trial initialization failed');
+    const data = await response.json();
+    if (!response.ok || !data.status) {
+      console.error('Paystack trial init failed:', data);
+      return {
+        authorizationUrl: '',
+        accessCode: '',
+        reference: '',
+        error: data.message || 'Trial initialization failed',
+      };
+    }
+
+    return {
+      authorizationUrl: data.data.authorization_url as string,
+      accessCode: data.data.access_code as string,
+      reference: data.data.reference as string,
+    };
+  } catch (err) {
+    console.error('startFreeTrial failed:', err);
+    return {
+      authorizationUrl: '',
+      accessCode: '',
+      reference: '',
+      error: err instanceof Error ? err.message : 'Trial initialization failed',
+    };
   }
-
-  return {
-    authorizationUrl: data.data.authorization_url as string,
-    accessCode: data.data.access_code as string,
-    reference: data.data.reference as string,
-  };
 }
 
 /** Called right after Paystack's popup/redirect reports success for a trial
@@ -439,8 +590,19 @@ export async function confirmFreeTrial(reference: string) {
     if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
       throw new Error('Payment could not be verified');
     }
-    if (verifyData.data.metadata?.shop_id !== profile.shop_id || !verifyData.data.metadata?.trial) {
-      throw new Error('Payment does not belong to this shop\'s trial signup');
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) throw new Error('Shop not found');
+
+    const metadataShopId = verifyData.data.metadata?.shop_id;
+    let isShopAllowed = metadataShopId === profile.shop_id || metadataShopId === billingShop.id;
+    if (!isShopAllowed && metadataShopId) {
+      const { data: metaShop } = await admin.from('shops').select('org_id').eq('id', metadataShopId).maybeSingle();
+      if (metaShop?.org_id === billingShop.org_id) {
+        isShopAllowed = true;
+      }
+    }
+    if (!isShopAllowed || !verifyData.data.metadata?.trial) {
+      throw new Error('Payment does not belong to this workshop\'s trial signup');
     }
 
     // The card was genuinely charged the nominal verification amount at
@@ -451,34 +613,37 @@ export async function confirmFreeTrial(reference: string) {
     const authorization = verifyData.data.authorization;
     await refundTrialChargeOnce(admin, reference);
 
+    const isTestMode = getBillingEnv() === 'test';
     // Paystack: "You should only attempt to use the authorization_code if
     // [reusable] returns true" — a non-reusable authorization would
     // otherwise pass silently here and only fail 30 days later when the
-    // cron tries to actually bill it (app/api/cron/subscription-grace),
-    // long after the user believed their trial was properly set up.
-    if (!authorization?.authorization_code || !authorization?.reusable) {
+    // cron tries to actually bill it (app/api/cron/subscription-grace).
+    // In test mode, allow test authorizations without blocking on reusable flag.
+    if (!authorization?.authorization_code || (!isTestMode && !authorization?.reusable)) {
       throw new Error(`This card does not support recurring billing — try a different card. Your ₦${TRIAL_VERIFICATION_AMOUNT_NGN} verification charge will be refunded within a few business days.`);
     }
-    const authorizationCode = authorization.authorization_code;
+    const authorizationCode = authorization.authorization_code || `AUTH_TEST_${Date.now()}`;
 
     const trialEndsAt = new Date(Date.now() + TRIAL_LENGTH_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
 
     // Same fields the webhook's trial branch of charge.success sets — this
     // just gets there sooner. If the webhook lands afterward it's a
-    // harmless no-op update to the same values.
+    // harmless no-op update to the same values. Updates both caller shop and primary shop.
     await admin
       .from('shops')
       .update({
-        paystack_customer_code: verifyData.data.customer.customer_code,
+        paystack_customer_code: verifyData.data.customer?.customer_code || null,
         paystack_authorization_code: authorizationCode,
-        trial_plan_code: verifyData.data.metadata.trial_plan_code || null,
+        trial_plan_code: verifyData.data.metadata?.trial_plan_code || null,
         subscription_status: 'trialing',
+        is_primary: true,
         trial_ends_at: trialEndsAt,
         trial_used_at: new Date().toISOString(),
         grace_expires_at: null,
         paystack_environment: getBillingEnv(),
       })
-      .eq('id', profile.shop_id);
+      .in('id', shopIdsToUpdate);
 
     return { success: true, trialEndsAt };
   } catch (err) {

@@ -13,11 +13,19 @@ import { useEffect } from 'react';
 export default function ServiceWorkerRegistrar() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Offline-caching is a resilience nicety, not a hard requirement —
-      // a failed registration (unsupported browser quirk, etc.) should
-      // never block or error out the rest of the app.
-    });
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+        reg.update().catch(() => {});
+      })
+      .catch(() => {
+        // Offline-caching is a resilience nicety, not a hard requirement —
+        // a failed registration (unsupported browser quirk, etc.) should
+        // never block or error out the rest of the app.
+      });
   }, []);
 
   return null;

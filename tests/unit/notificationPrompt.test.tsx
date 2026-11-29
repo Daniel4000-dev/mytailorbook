@@ -251,14 +251,63 @@ describe('Notification Prompt & Push Toggle Component Suite', () => {
     });
 
     await act(async () => {
-      vi.advanceTimersByTime(8000);
+      vi.advanceTimersByTime(11000);
     });
 
     expect(mockShowToast).toHaveBeenCalledWith(
-      expect.stringMatching(/initializing|timed out|not supported/i),
+      expect.stringMatching(/starting up|initializing|timed out|not supported/i),
       'error'
     );
-    expect(screen.queryByRole('dialog', { name: /enable notifications/i })).toBeNull();
+    // Prompt stays visible on transient timeout so user can tap Turn On again immediately
+    expect(screen.getByRole('dialog', { name: /enable notifications/i })).toBeTruthy();
+  });
+
+  it('State 3c (Edge-Case / Stale Subscription Key Mismatch): auto-unsubscribes stale subscription and re-subscribes cleanly', async () => {
+    vi.useFakeTimers();
+
+    const mockUnsubscribe = vi.fn().mockResolvedValue(true);
+    // First getSubscription returns null, first subscribe throws InvalidStateError, then getSubscription returns stale sub
+    mockPushManager.getSubscription
+      .mockResolvedValueOnce(null) // initial checkSubscriptionAndPrompt
+      .mockResolvedValueOnce(null) // initial check inside subscribeWithPushManager
+      .mockResolvedValueOnce({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/stale-sub',
+        unsubscribe: mockUnsubscribe,
+      });
+
+    mockPushManager.subscribe
+      .mockRejectedValueOnce(new Error('Registration failed - A subscription with a different applicationServerKey already exists'))
+      .mockResolvedValueOnce({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-sub',
+        toJSON: () => ({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-sub',
+          keys: { p256dh: 'fresh-p256dh', auth: 'fresh-auth' },
+        }),
+      });
+
+    render(
+      <ToastProvider>
+        <NotificationPrompt />
+      </ToastProvider>
+    );
+
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      vi.advanceTimersByTime(2500);
+    });
+
+    const turnOnBtn = screen.getByRole('button', { name: /turn on/i });
+    await act(async () => {
+      fireEvent.click(turnOnBtn);
+    });
+
+    expect(mockUnsubscribe).toHaveBeenCalled();
+    expect(mockSavePushSubscriptionAction).toHaveBeenCalledWith({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/fresh-sub',
+      keys: { p256dh: 'fresh-p256dh', auth: 'fresh-auth' },
+    });
+    expect(mockShowToast).toHaveBeenCalledWith('Notifications enabled for this device', 'success');
   });
 
   it('Settings PushNotificationToggle: mounts, renders button, and enables push cleanly', async () => {

@@ -156,10 +156,10 @@ export async function getOrgSubscriptionStatus(
     .select('subscription_status')
     .eq('org_id', shop.org_id)
     .eq('is_primary', true)
-    .single();
+    .maybeSingle();
 
   if (primaryError) throw new Error(primaryError.message);
-  return primary?.subscription_status ?? 'free';
+  return primary?.subscription_status ?? shop?.subscription_status ?? 'free';
 }
 
 /** Server-side gate for order creation. Always call this before inserting
@@ -233,8 +233,20 @@ export async function isOrgPremiumByOrgId(supabase: AnySupabaseClient, orgId: st
     .select('subscription_status')
     .eq('org_id', orgId)
     .eq('is_primary', true)
-    .single();
+    .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return !!primary && PREMIUM_STATUSES.includes(primary.subscription_status);
+  if (primary) {
+    return PREMIUM_STATUSES.includes(primary.subscription_status);
+  }
+
+  const { data: anyShop } = await supabase
+    .from('shops')
+    .select('subscription_status')
+    .eq('org_id', orgId)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  return !!anyShop && PREMIUM_STATUSES.includes(anyShop.subscription_status);
 }

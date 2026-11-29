@@ -40,6 +40,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
+    refresh: vi.fn(),
     back: vi.fn(),
   }),
   useSearchParams: () => mockSearchParams,

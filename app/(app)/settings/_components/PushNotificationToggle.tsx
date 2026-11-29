@@ -32,7 +32,22 @@ function isIOS(): boolean {
   return /iPhone|iPad|iPod/.test(window.navigator.userAgent) && !(window as unknown as { MSStream?: unknown }).MSStream;
 }
 
-async function getServiceWorkerForPush(timeoutMs = 6000): Promise<ServiceWorkerRegistration> {
+function getValidVapidKeyBytes() {
+  const rawEnvKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '').trim().replace(/^["']|["']$/g, '');
+  if (rawEnvKey) {
+    try {
+      const bytes = urlBase64ToUint8Array(rawEnvKey);
+      if (bytes.length === 65 && bytes[0] === 0x04) {
+        return bytes;
+      }
+    } catch {
+      // Fall back to default key if env key is malformed
+    }
+  }
+  return urlBase64ToUint8Array(DEFAULT_VAPID_PUBLIC_KEY);
+}
+
+async function getServiceWorkerForPush(timeoutMs = 10000): Promise<ServiceWorkerRegistration> {
   if (!('serviceWorker' in navigator)) {
     throw new Error('Push notifications are not supported on this browser.');
   }
@@ -42,7 +57,7 @@ async function getServiceWorkerForPush(timeoutMs = 6000): Promise<ServiceWorkerR
 
   // 2. If not registered yet, initiate registration
   if (!reg) {
-    reg = await navigator.serviceWorker.register('/sw.js');
+    reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
   }
 
   // 3. If already active, return immediately
@@ -50,44 +65,106 @@ async function getServiceWorkerForPush(timeoutMs = 6000): Promise<ServiceWorkerR
     return reg;
   }
 
-  // 4. Wait for activation with a reliable timeout race
+  if (reg?.waiting) {
+    try {
+      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+    } catch { }
+  }
+
+  // 4. Wait for activation (`reg.active` must be non-null before `pushManager.subscribe` is called)
   return new Promise<ServiceWorkerRegistration>((resolve, reject) => {
     let settled = false;
+
+    const cleanup = (timer: ReturnType<typeof setTimeout>, poll: ReturnType<typeof setInterval>) => {
+      clearTimeout(timer);
+      clearInterval(poll);
+    };
+
+    const poll = setInterval(async () => {
+      if (settled) return;
+      if (reg?.active) {
+        settled = true;
+        cleanup(timer, poll);
+        resolve(reg);
+        return;
+      }
+      try {
+        const latest = await navigator.serviceWorker.getRegistration();
+        if (latest?.active && !settled) {
+          settled = true;
+          cleanup(timer, poll);
+          resolve(latest);
+        }
+      } catch { }
+    }, 150);
 
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      if (reg?.active || reg?.pushManager) {
+      cleanup(timer, poll);
+      if (reg?.active) {
         resolve(reg);
       } else {
-        reject(new Error('Notification service is initializing. Please try again in a moment.'));
+        reject(new Error('Notification service is still starting up. Please try again in a moment.'));
       }
     }, timeoutMs);
 
-    navigator.serviceWorker.ready.then((readyReg) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(readyReg);
-    }).catch(() => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      if (reg) resolve(reg);
-      else reject(new Error('Failed to initialize notification service.'));
-    });
-
-    const worker = reg?.installing || reg?.waiting;
-    if (worker) {
-      worker.addEventListener('statechange', () => {
-        if (worker.state === 'activated' && !settled) {
+    navigator.serviceWorker.ready
+      .then((readyReg) => {
+        if (settled) return;
+        if (readyReg?.active) {
           settled = true;
-          clearTimeout(timer);
+          cleanup(timer, poll);
+          resolve(readyReg);
+        }
+      })
+      .catch(() => {});
+
+    const attachWorkerListener = (worker: ServiceWorker | null | undefined) => {
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if ((worker.state === 'activated' || reg?.active) && !settled) {
+          settled = true;
+          cleanup(timer, poll);
           resolve(reg!);
         }
       });
-    }
+    };
+
+    attachWorkerListener(reg?.installing);
+    attachWorkerListener(reg?.waiting);
   });
+}
+
+async function subscribeWithPushManager(registration: ServiceWorkerRegistration): Promise<PushSubscription> {
+  const existing = await registration.pushManager.getSubscription();
+  if (existing) {
+    const json = existing.toJSON();
+    if (json?.endpoint && json?.keys?.p256dh && json?.keys?.auth) {
+      return existing;
+    }
+    try {
+      await existing.unsubscribe();
+    } catch { }
+  }
+
+  const appServerKey = getValidVapidKeyBytes();
+  try {
+    return await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: appServerKey,
+    });
+  } catch (subErr) {
+    const stale = await registration.pushManager.getSubscription().catch(() => null);
+    if (stale) {
+      await stale.unsubscribe().catch(() => {});
+      return await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: appServerKey,
+      });
+    }
+    throw subErr;
+  }
 }
 
 export default function PushNotificationToggle() {
@@ -139,14 +216,10 @@ export default function PushNotificationToggle() {
       if (!registration || !registration.pushManager) {
         throw new Error('Push notification service is not supported on this device.');
       }
-      const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || DEFAULT_VAPID_PUBLIC_KEY;
       const subscription = await Promise.race([
-        registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(vapidKey),
-        }),
+        subscribeWithPushManager(registration),
         new Promise<PushSubscription>((_, reject) =>
-          setTimeout(() => reject(new Error('Device registration timed out. Please check your connection and try again.')), 8000)
+          setTimeout(() => reject(new Error('Device registration timed out. Please check your connection and try again.')), 10000)
         ),
       ]);
       const { error } = await savePushSubscriptionAction(subscription.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } });

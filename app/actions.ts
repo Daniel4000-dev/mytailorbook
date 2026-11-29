@@ -371,6 +371,25 @@ export async function getShopBundle(shopId: string, orgId: string) {
   if (inventoryRes.error) console.error('inventoryRes error:', inventoryRes.error);
   if (calendarRes.error) console.error('calendarRes error:', calendarRes.error);
 
+  // If active branch is not the primary shop, inherit the org's primary subscription status
+  if (shopRes.data && !shopRes.data.is_primary) {
+    const { data: primaryShop } = await supabase
+      .from('shops')
+      .select('subscription_status, subscription_plan, current_period_end, grace_expires_at, trial_ends_at, trial_used_at')
+      .eq('org_id', orgId)
+      .eq('is_primary', true)
+      .maybeSingle();
+
+    if (primaryShop) {
+      shopRes.data.subscription_status = primaryShop.subscription_status;
+      shopRes.data.subscription_plan = primaryShop.subscription_plan;
+      shopRes.data.current_period_end = primaryShop.current_period_end;
+      shopRes.data.grace_expires_at = primaryShop.grace_expires_at;
+      shopRes.data.trial_ends_at = primaryShop.trial_ends_at;
+      shopRes.data.trial_used_at = primaryShop.trial_used_at;
+    }
+  }
+
   return {
     shop: shopRes.data ? shopFromRow(shopRes.data) : null,
     customers: (customersRes.data || []).map(customerFromRow),

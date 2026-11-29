@@ -100,7 +100,7 @@ describe('UpgradeModal Component Mount & Integration Tests', () => {
 
     expect(onBeforeRedirectMock).toHaveBeenCalledTimes(1);
     await waitFor(() => {
-      expect(mockStartFreeTrial).toHaveBeenCalledWith('yearly', '/orders/new?payment=success');
+      expect(mockStartFreeTrial).toHaveBeenCalledWith('yearly', '/orders/new?trial=success');
     });
   });
 

@@ -90,7 +90,9 @@ export default function BottomNav() {
       if (!mainEl || !mainEl.isConnected) {
         mainEl = document.querySelector('main');
       }
-      const currentY = mainEl ? mainEl.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
+      const mainScroll = mainEl ? mainEl.scrollTop : 0;
+      const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
+      const currentY = Math.max(mainScroll, winScroll);
       const delta = currentY - lastScrollY.current;
 
       // Near top of page: always expand
@@ -124,7 +126,7 @@ export default function BottomNav() {
     // Reset state on navigation
     isCompactRef.current = false;
     setIsCompact(false);
-    lastScrollY.current = mainEl ? mainEl.scrollTop : (window.scrollY || 0);
+    lastScrollY.current = Math.max(mainEl ? mainEl.scrollTop : 0, window.scrollY || 0);
 
     return () => {
       if (mainEl) {
