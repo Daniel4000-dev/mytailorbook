@@ -50,7 +50,10 @@ export default function UpgradeModal({
 
     try {
       if (trialEligible) {
-        const { authorizationUrl } = await startFreeTrial(billingInterval, returnPath);
+        const trialReturnPath = returnPath.includes('payment=success')
+          ? returnPath.replace('payment=success', 'trial=success')
+          : returnPath;
+        const { authorizationUrl } = await startFreeTrial(billingInterval, trialReturnPath);
         window.location.href = authorizationUrl;
       } else {
         const { authorizationUrl } = await initializeSubscription(billingInterval, returnPath);

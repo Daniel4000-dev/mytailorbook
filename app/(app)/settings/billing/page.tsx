@@ -33,7 +33,7 @@ import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied'
 import styles from './page.module.css';
 
 export default function BillingSettingsPage() {
-  const { user, isOwner } = useAuth();
+  const { user, isOwner, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { currentShop, orders, staffMembers, refreshShop } = useData();
@@ -97,6 +97,7 @@ export default function BillingSettingsPage() {
   const trialEligible = currentShop?.subscriptionStatus === 'free' && !currentShop?.trialUsedAt;
 
   useEffect(() => {
+    if (authLoading) return;
     const isPaymentSuccess = searchParams.get('payment') === 'success';
     const isTrialSuccess = searchParams.get('trial') === 'success';
     if (!isPaymentSuccess && !isTrialSuccess) return;
@@ -134,7 +135,7 @@ export default function BillingSettingsPage() {
         router.replace(ROUTES.settingsBilling);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  }, [searchParams, authLoading]);
 
   const handleUpgrade = (interval: 'monthly' | 'yearly' = 'monthly') => {
     setUpgrading(true);

@@ -81,7 +81,7 @@ export interface GarmentDraft {
 export default function UnifiedNewOrderForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const {
     customers,
     orders,
@@ -1069,6 +1069,7 @@ export default function UnifiedNewOrderForm() {
 
   // Handle Paystack callback if user was redirected back to /orders/new
   useEffect(() => {
+    if (authLoading) return;
     const isPaymentSuccess = searchParams.get('payment') === 'success';
     const isTrialSuccess = searchParams.get('trial') === 'success';
     if (!isPaymentSuccess && !isTrialSuccess) return;
@@ -1078,32 +1079,36 @@ export default function UnifiedNewOrderForm() {
 
     const confirmKey = `confirmed-order-${reference}`;
     if (sessionStorage.getItem(confirmKey)) return;
-    sessionStorage.setItem(confirmKey, '1');
 
-    router.replace(ROUTES.orderNew);
+    const promise = isTrialSuccess
+      ? confirmFreeTrial(reference)
+      : confirmSubscriptionPayment(reference);
 
-    if (isPaymentSuccess) {
-      confirmSubscriptionPayment(reference)
-        .then(() => {
-          showToast('Plan upgraded to Premium! Your order draft is restored.', 'success');
-          setHasHitOrderLimit(false);
-          refreshShop?.();
-        })
-        .catch(() => {
-          refreshShop?.();
-        });
-    } else if (isTrialSuccess) {
-      confirmFreeTrial(reference)
-        .then(() => {
-          showToast('Your 30-day free trial has started! Your order draft is restored.', 'success');
-          setHasHitOrderLimit(false);
-          refreshShop?.();
-        })
-        .catch(() => {
-          refreshShop?.();
-        });
-    }
-  }, [searchParams, router, refreshShop, showToast]);
+    promise
+      .then(() => {
+        sessionStorage.setItem(confirmKey, '1');
+        showToast(
+          isTrialSuccess
+            ? 'Your 30-day free trial has started! Your order draft is restored.'
+            : 'Plan upgraded to Premium! Your order draft is restored.',
+          'success'
+        );
+        setHasHitOrderLimit(false);
+        setUpgradeModalOpen(false);
+        refreshShop?.();
+        router.refresh();
+      })
+      .catch((err) => {
+        console.error('Order intake upgrade/trial confirmation error:', err);
+        sessionStorage.removeItem(confirmKey);
+        const errMsg = err instanceof Error ? err.message : 'Confirmation could not complete';
+        showToast(errMsg, 'error');
+        refreshShop?.();
+      })
+      .finally(() => {
+        router.replace(ROUTES.orderNew);
+      });
+  }, [searchParams, authLoading, router, refreshShop, showToast]);
 
   const [completedBatch, setCompletedBatch] = useState<{
     batchId: string;

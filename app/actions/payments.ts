@@ -280,6 +280,38 @@ export async function confirmSubscriptionPayment(reference: string) {
     const planCode = verifyData.data.plan?.plan_code || verifyData.data.metadata?.plan_code || null;
     const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
 
+    // If this transaction was actually initialized as a free trial (e.g. from UpgradeModal
+    // returning with ?payment=success), route through trial activation so the ₦50 verification
+    // charge is refunded and the shop is properly set to 'trialing' for 30 days.
+    if (verifyData.data.metadata?.trial) {
+      const authorization = verifyData.data.authorization;
+      await refundTrialChargeOnce(admin, reference);
+
+      const isTestMode = getBillingEnv() === 'test';
+      if (!authorization?.authorization_code || (!isTestMode && !authorization?.reusable)) {
+        throw new Error(`This card does not support recurring billing — try a different card. Your ₦${TRIAL_VERIFICATION_AMOUNT_NGN} verification charge will be refunded within a few business days.`);
+      }
+      const authorizationCode = authorization.authorization_code || `AUTH_TEST_${Date.now()}`;
+      const trialEndsAt = new Date(Date.now() + TRIAL_LENGTH_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+      await admin
+        .from('shops')
+        .update({
+          paystack_customer_code: verifyData.data.customer?.customer_code || null,
+          paystack_authorization_code: authorizationCode,
+          trial_plan_code: verifyData.data.metadata?.trial_plan_code || planCode || null,
+          subscription_status: 'trialing',
+          is_primary: true,
+          trial_ends_at: trialEndsAt,
+          trial_used_at: new Date().toISOString(),
+          grace_expires_at: null,
+          paystack_environment: getBillingEnv(),
+        })
+        .in('id', shopIdsToUpdate);
+
+      return { success: true, trialEndsAt };
+    }
+
     // Same fields the webhook's charge.success handler sets — this just
     // gets there sooner. If the webhook lands afterward it's a harmless
     // no-op update to the same values. Updates both caller shop and primary shop.
@@ -340,16 +372,7 @@ export async function startFreeTrial(
 
   // Billing lives on the org's primary shop (same resolution as everywhere
   // else in this file) — a trial is an org-wide thing, not per-branch.
-  const { data: shop } = await admin
-    .from('shops')
-    .select('id, org_id, is_primary')
-    .eq('id', profile.shop_id)
-    .single();
-  if (!shop) throw new Error('Shop not found');
-
-  const billingShop = shop.is_primary
-    ? shop
-    : (await admin.from('shops').select('id').eq('org_id', shop.org_id).eq('is_primary', true).single()).data;
+  const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
   if (!billingShop) throw new Error('Shop not found');
 
   const { data: billingState } = await admin

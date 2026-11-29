@@ -54,7 +54,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
 
         if (metadata?.trial) {
           await refundTrialChargeOnce(supabaseAdmin, reference);
-          if (!authorization?.authorization_code || !authorization?.reusable) break;
+          if (!authorization?.authorization_code || (mode !== 'test' && !authorization?.reusable)) break;
 
           await supabaseAdmin
             .from('shops')
@@ -63,6 +63,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
               paystack_authorization_code: authorization.authorization_code,
               trial_plan_code: metadata.trial_plan_code || null,
               subscription_status: 'trialing',
+              is_primary: true,
               trial_ends_at: new Date(Date.now() + TRIAL_LENGTH_DAYS * 24 * 60 * 60 * 1000).toISOString(),
               trial_used_at: new Date().toISOString(),
               grace_expires_at: null,
