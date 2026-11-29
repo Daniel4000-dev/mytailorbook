@@ -140,8 +140,13 @@ export default function BillingSettingsPage() {
   const handleUpgrade = (interval: 'monthly' | 'yearly' = 'monthly') => {
     setUpgrading(true);
     initializeSubscription(interval)
-      .then(({ authorizationUrl }) => {
-        window.location.href = authorizationUrl;
+      .then((res) => {
+        if (res.error || !res.authorizationUrl) {
+          showToast(res.error || 'Upgrade failed', 'error');
+          setUpgrading(false);
+          return;
+        }
+        window.location.href = res.authorizationUrl;
       })
       .catch((err) => {
         showToast(err instanceof Error ? err.message : 'Upgrade failed', 'error');
@@ -152,8 +157,13 @@ export default function BillingSettingsPage() {
   const handleStartTrial = (interval: 'monthly' | 'yearly' = 'monthly') => {
     setUpgrading(true);
     startFreeTrial(interval)
-      .then(({ authorizationUrl }) => {
-        window.location.href = authorizationUrl;
+      .then((res) => {
+        if (res.error || !res.authorizationUrl) {
+          showToast(res.error || 'Could not start trial', 'error');
+          setUpgrading(false);
+          return;
+        }
+        window.location.href = res.authorizationUrl;
       })
       .catch((err) => {
         showToast(err instanceof Error ? err.message : 'Could not start trial', 'error');
@@ -413,8 +423,8 @@ export default function BillingSettingsPage() {
             ) : (
               <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval)} fullWidth>
                 {billingInterval === 'monthly'
-                  ? `Upgrade ${activePlanConfig.name} — ₦${planPriceMonthly.toLocaleString()}/month`
-                  : `Upgrade ${activePlanConfig.name} — ₦${planPriceYearly.toLocaleString()}/year`}
+                  ? `Upgrade to Pro — ₦${planPriceMonthly.toLocaleString()}/mo`
+                  : `Upgrade to Pro — ₦${planPriceYearly.toLocaleString()}/yr`}
               </Button>
             )}
             {trialEligible && (

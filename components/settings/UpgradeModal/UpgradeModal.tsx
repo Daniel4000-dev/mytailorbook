@@ -53,11 +53,21 @@ export default function UpgradeModal({
         const trialReturnPath = returnPath.includes('payment=success')
           ? returnPath.replace('payment=success', 'trial=success')
           : returnPath;
-        const { authorizationUrl } = await startFreeTrial(billingInterval, trialReturnPath);
-        window.location.href = authorizationUrl;
+        const res = await startFreeTrial(billingInterval, trialReturnPath);
+        if (res.error || !res.authorizationUrl) {
+          showToast(res.error || 'Could not start trial', 'error');
+          setUpgrading(false);
+          return;
+        }
+        window.location.href = res.authorizationUrl;
       } else {
-        const { authorizationUrl } = await initializeSubscription(billingInterval, returnPath);
-        window.location.href = authorizationUrl;
+        const res = await initializeSubscription(billingInterval, returnPath);
+        if (res.error || !res.authorizationUrl) {
+          showToast(res.error || 'Upgrade initialization failed', 'error');
+          setUpgrading(false);
+          return;
+        }
+        window.location.href = res.authorizationUrl;
       }
     } catch (err: any) {
       showToast(err?.message || 'Upgrade initialization failed', 'error');

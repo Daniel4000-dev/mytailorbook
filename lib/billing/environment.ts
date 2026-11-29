@@ -15,12 +15,30 @@ function getProjectRef(url?: string): string {
   }
 }
 
-export function getBillingEnv(): 'live' | 'test' {
-  const env = process.env.BILLING_ENV;
-  if (env !== 'live' && env !== 'test') {
-    throw new Error('BILLING_ENV must be strictly "live" or "test"');
+function resolveDatabaseEnv(supabaseUrl?: string): string | undefined {
+  if (process.env.DATABASE_ENV) {
+    return process.env.DATABASE_ENV.trim();
   }
-  return env;
+  const url = supabaseUrl || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const actualRef = getProjectRef(url);
+  if (actualRef === PRODUCTION_SUPABASE_PROJECT_REF) return 'production';
+  if (actualRef === STAGING_SUPABASE_PROJECT_REF) return 'staging';
+  if (actualRef) return 'development';
+  return undefined;
+}
+
+export function getBillingEnv(): 'live' | 'test' {
+  const env = process.env.BILLING_ENV?.trim();
+  if (env === 'live' || env === 'test') {
+    return env;
+  }
+  const paystackKey = process.env.PAYSTACK_SECRET_KEY?.trim() || '';
+  if (paystackKey.startsWith('sk_live_')) return 'live';
+  if (paystackKey.startsWith('sk_test_')) return 'test';
+  const dbEnv = resolveDatabaseEnv();
+  if (dbEnv === 'production') return 'live';
+  if (dbEnv === 'staging' || dbEnv === 'development') return 'test';
+  throw new Error('BILLING_ENV must be strictly "live" or "test"');
 }
 
 function parseJwtPayload(token: string): { role?: string; ref?: string } {
@@ -37,8 +55,7 @@ function parseJwtPayload(token: string): { role?: string; ref?: string } {
 
 export function validateBillingEnvironment() {
   const billingEnv = getBillingEnv();
-  const dbEnv = process.env.DATABASE_ENV;
-  const paystackKey = process.env.PAYSTACK_SECRET_KEY;
+  const paystackKey = process.env.PAYSTACK_SECRET_KEY?.trim();
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
 
@@ -48,6 +65,8 @@ export function validateBillingEnvironment() {
 
   const actualRef = getProjectRef(supabaseUrl);
   if (!actualRef) throw new Error('Malformed NEXT_PUBLIC_SUPABASE_URL');
+
+  const dbEnv = resolveDatabaseEnv(supabaseUrl);
 
   // Guard against accidentally passing a publishable key to the admin client
   if (serviceRoleKey.startsWith('sb_publishable_') || serviceRoleKey.startsWith('pk_')) {
@@ -109,17 +128,17 @@ export function validateCronEnvironment() {
     throw new Error('CRITICAL: subscription-grace cron cannot run in non-production Vercel deployments');
   }
 
-  if (process.env.DATABASE_ENV !== 'production') {
+  if (resolveDatabaseEnv() !== 'production') {
     throw new Error('CRITICAL: subscription-grace cron must only run against the production database');
   }
 
-  if (process.env.BILLING_ENV !== 'live') {
+  if (getBillingEnv() !== 'live') {
     throw new Error('CRITICAL: subscription-grace cron must only run in live billing environment');
   }
 }
 
 export function validateWebhookEnvironment(mode: 'live' | 'test') {
-  const dbEnv = process.env.DATABASE_ENV;
+  const dbEnv = resolveDatabaseEnv();
   
   if (mode === 'live') {
     if (dbEnv !== 'production') {
@@ -133,9 +152,10 @@ export function validateWebhookEnvironment(mode: 'live' | 'test') {
 }
 
 export function getPlanCode(interval: 'monthly' | 'yearly'): string {
-  const code = interval === 'yearly' 
+  const rawCode = interval === 'yearly' 
     ? (process.env.PAYSTACK_YEARLY_PLAN_CODE || process.env.NEXT_PUBLIC_PAYSTACK_YEARLY_PLAN_CODE)
     : (process.env.PAYSTACK_MONTHLY_PLAN_CODE || process.env.NEXT_PUBLIC_PAYSTACK_PLAN_CODE);
+  const code = rawCode?.trim();
     
   if (!code) {
     throw new Error(`Missing plan code configuration for interval: ${interval}`);
