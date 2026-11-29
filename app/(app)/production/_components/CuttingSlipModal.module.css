@@ -11,6 +11,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
   padding-bottom: var(--sf-space-sm);
   border-bottom: 1px solid var(--sf-border-light);
 }

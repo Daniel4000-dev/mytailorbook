@@ -35,6 +35,22 @@ const nextConfig: NextConfig = {
     // through next/image at the same quality doesn't double-degrade them.
     qualities: [75, 82],
   },
+  // Drastically slash serverless function bundle sizes and Vercel Functions Storage
+  // by excluding non-runtime testing, automation, and design assets from function traces.
+  outputFileTracingExcludes: {
+    '*': [
+      './tests/**',
+      './playwright/**',
+      './.screenshots/**',
+      './demo-video/**',
+      './node_modules/@playwright/**',
+      './node_modules/playwright/**',
+      './node_modules/@vitest/**',
+      './node_modules/vitest/**',
+      './node_modules/happy-dom/**',
+      './node_modules/@types/**',
+    ],
+  },
   experimental: {
     // Next's client router cache treats dynamic routes (order detail,
     // customer profile — both `ƒ` in the build output, since their params

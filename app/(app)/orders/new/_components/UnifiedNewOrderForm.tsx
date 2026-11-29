@@ -2120,21 +2120,30 @@ export default function UnifiedNewOrderForm() {
                                   className={`${styles.variantPill} ${(!garment.sleeveVariant || garment.sleeveVariant === 'long') ? styles.variantPillActive : ''}`}
                                   onClick={() => handleSleeveVariantChange(garment.id, 'long')}
                                 >
-                                  Long
+                                  {(!garment.sleeveVariant || garment.sleeveVariant === 'long') && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>Long</span>
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.sleeveVariant === 'short' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleSleeveVariantChange(garment.id, 'short')}
                                 >
-                                  Short
+                                  {garment.sleeveVariant === 'short' && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>Short</span>
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.sleeveVariant === 'three_quarter' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleSleeveVariantChange(garment.id, 'three_quarter')}
                                 >
-                                  3/4
+                                  {garment.sleeveVariant === 'three_quarter' && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>3/4</span>
                                 </button>
                               </div>
                             </div>
@@ -2149,14 +2158,20 @@ export default function UnifiedNewOrderForm() {
                                   className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'full')}
                                 >
-                                  Full Trouser
+                                  {(!garment.bottomVariant || garment.bottomVariant === 'full') && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>Full Trouser</span>
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'short')}
                                 >
-                                  Shorts / &quot;Nica&quot;
+                                  {garment.bottomVariant === 'short' && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>Shorts / &quot;Nica&quot;</span>
                                 </button>
                               </div>
                             </div>
@@ -2171,14 +2186,20 @@ export default function UnifiedNewOrderForm() {
                                   className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'full')}
                                 >
-                                  Full Skirt
+                                  {(!garment.bottomVariant || garment.bottomVariant === 'full') && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>Full Skirt</span>
                                 </button>
                                 <button
                                   type="button"
                                   className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
                                   onClick={() => handleBottomVariantChange(garment.id, 'short')}
                                 >
-                                  Short Skirt
+                                  {garment.bottomVariant === 'short' && (
+                                    <Symbol name="check" size={13} className={styles.variantCheckIcon} />
+                                  )}
+                                  <span>Short Skirt</span>
                                 </button>
                               </div>
                             </div>
@@ -2230,32 +2251,33 @@ export default function UnifiedNewOrderForm() {
                         ))}
                       </div>
 
-                      {/* + Add a measurement point */}
+                      {/* + Add extra measurement point */}
                       {extraAvailablePoints.length > 0 && (
                         <div className={styles.addPointWrap}>
-                          <label htmlFor={`add-point-${garment.id}`} className={styles.addPointLabel}>
-                            <Symbol name="add" size={14} />
-                            <span>Add extra measurement</span>
-                          </label>
-                          <select
-                            id={`add-point-${garment.id}`}
-                            className={styles.addPointSelect}
-                            value=""
-                            onChange={(e) => {
-                              if (e.target.value) {
-                                handleAddExtraPoint(garment.id, e.target.value);
-                              }
-                            }}
-                          >
-                            <option value="" disabled>
-                              + Add measurement point (Cap size, Knee, Lap...)
-                            </option>
-                            {extraAvailablePoints.map((p) => (
-                              <option key={p.key} value={p.key}>
-                                {p.label}
+                          <div className={styles.addPointSelectContainer}>
+                            <Symbol name="add_circle" size={16} className={styles.addPointIcon} />
+                            <select
+                              id={`add-point-${garment.id}`}
+                              className={styles.addPointSelect}
+                              value=""
+                              aria-label="Add extra measurement point"
+                              onChange={(e) => {
+                                if (e.target.value) {
+                                  handleAddExtraPoint(garment.id, e.target.value);
+                                }
+                              }}
+                            >
+                              <option value="" disabled>
+                                + Add extra measurement (Cap, Knee, Thigh...)
                               </option>
-                            ))}
-                          </select>
+                              {extraAvailablePoints.map((p) => (
+                                <option key={p.key} value={p.key}>
+                                  {p.label}
+                                </option>
+                              ))}
+                            </select>
+                            <Symbol name="expand_more" size={16} className={styles.addPointChevron} />
+                          </div>
                         </div>
                       )}
 

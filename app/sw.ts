@@ -83,6 +83,41 @@ const imageRuntimeCache = [
       ],
     }),
   },
+  // 4. App Shell & PWA Route Documents (Dashboard, Customers, Production, Fabrics, Settings)
+  // StaleWhileRevalidate gives instantaneous 0ms PWA launch without burning Vercel serverless CPU
+  {
+    matcher({ request, url }: { request: Request; url: URL }) {
+      if (request.destination !== 'document') return false;
+      const pathname = url.pathname;
+      return (
+        pathname === '/dashboard' ||
+        pathname === '/customers' ||
+        pathname.startsWith('/customers/') ||
+        pathname === '/production' ||
+        pathname.startsWith('/production/') ||
+        pathname === '/fabrics' ||
+        pathname === '/calendar' ||
+        pathname === '/inventory' ||
+        pathname === '/settings' ||
+        pathname.startsWith('/settings/') ||
+        pathname === '/reconciliation' ||
+        pathname === '/reports'
+      );
+    },
+    handler: new StaleWhileRevalidate({
+      cacheName: 'app-shell-documents',
+      plugins: [
+        new ExpirationPlugin({
+          maxEntries: 40,
+          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+          purgeOnQuotaError: true,
+        }),
+        new CacheableResponsePlugin({
+          statuses: [200],
+        }),
+      ],
+    }),
+  },
 ];
 
 const serwist = new Serwist({

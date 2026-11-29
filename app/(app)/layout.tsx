@@ -83,19 +83,24 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
     }
   }, [authLoading, needsOnboarding, router]);
 
-  // Heartbeat tracking for admin analytics
-  // Sends a lightweight ping every 10 minutes when the tab is actively visible
+  // Heartbeat tracking for workshop presence
+  // Throttled to at most once every 15 minutes per active session to save serverless CPU
   useEffect(() => {
     if (authLoading || needsOnboarding) return;
 
     const ping = () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (typeof window === 'undefined') return;
+      const now = Date.now();
+      const lastPing = parseInt(sessionStorage.getItem('mtb_last_heartbeat') || '0', 10);
+      if (now - lastPing < 15 * 60 * 1000) return;
+      sessionStorage.setItem('mtb_last_heartbeat', String(now));
       // Fire-and-forget
       fetch('/api/heartbeat', { method: 'POST' }).catch(() => {});
     };
 
-    ping(); // Immediate ping on app load/focus
-    const id = setInterval(ping, 10 * 60 * 1000);
+    ping();
+    const id = setInterval(ping, 15 * 60 * 1000);
     return () => clearInterval(id);
   }, [authLoading, needsOnboarding]);
 
