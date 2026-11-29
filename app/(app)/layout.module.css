@@ -3,12 +3,14 @@
 
 .outerWrapper {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   max-width: var(--sf-max-width-desktop);
   margin: 0 auto;
-  height: 100dvh;
-  background-color: var(--sf-bg-primary); /* Soft beige page background from mockup for mobile menu */
-  overflow: hidden;
+  min-height: 100dvh;
+  background-color: var(--sf-bg-primary);
+  overflow-x: clip;
 }
 
 .depthLayer {
@@ -22,25 +24,26 @@
 .appShell {
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  flex: 1;
+  min-height: 100dvh;
   width: 100%;
   max-width: var(--sf-max-width-desktop);
   margin: 0 auto;
   position: relative;
-  background-color: var(--sf-bg-primary); /* Main page canvas */
+  background-color: var(--sf-bg-primary);
   transform: none;
   border-radius: 0;
   z-index: 10;
   box-shadow: none;
-  overflow: hidden;
+  overflow-x: clip;
 }
 
 .appShell.menuOpen {
   transform: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
-  height: 100dvh;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow-x: clip;
 }
 
 .menuOpenOverlay {
@@ -49,10 +52,10 @@
 
 .main {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   padding-bottom: calc(var(--sf-bottom-nav-height) + 14px);
-  overflow-y: auto;
   overflow-x: clip;
-  overscroll-behavior-y: contain;
 }
 
 .mainTransactional {
@@ -67,24 +70,20 @@
    made reliably detecting direction from userland too fragile —
    not worth shipping an animation that's occasionally backwards.) */
 .pageEnter {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   min-height: 100%;
   width: 100%;
-  /* No `will-change: transform` here on purpose — see PageEnter in
-     layout.tsx: a *currently running/held* transform animation creates a
-     containing block for `position: fixed` descendants regardless of its
-     resolved value (even an identity matrix, even literal `none` in the
-     keyframe) for as long as `animation-fill-mode: both` keeps it applied.
-     This class is swapped for .pageSettled the moment the animation ends,
-     which is the only way to actually stop breaking fixed elements a page
-     renders itself (e.g. the order detail page's WhatsApp shortcut). */
-  animation: pageEnter 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pageEnter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Same box, zero animation/transform — nothing left that could ever
    create a containing block for a fixed-position descendant. */
 .pageSettled {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   min-height: 100%;
   width: 100%;
 }
@@ -92,11 +91,9 @@
 @keyframes pageEnter {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
@@ -218,7 +215,7 @@
     border-radius: 0 !important;
     box-shadow: none !important;
     max-width: none !important;
-    height: 100dvh;
+    min-height: 100dvh;
     background-color: var(--sf-bg-primary) !important;
     transition: margin-left 0.3s cubic-bezier(0.16, 1, 0.3, 1), width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }

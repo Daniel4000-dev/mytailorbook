@@ -32,7 +32,8 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-size: 16px;
-  height: 100%;
+  min-height: 100%;
+  overflow-x: clip;
   background-color: var(--sf-bg-primary);
 }
 
@@ -42,9 +43,9 @@ body {
   line-height: var(--sf-leading-normal);
   color: var(--sf-text-primary);
   background-color: var(--sf-bg-primary);
-  min-height: 100%;
-  overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -207,7 +208,6 @@ select:focus-visible {
 html.no-scroll,
 body.no-scroll {
   overflow: hidden !important;
-  height: 100% !important;
   overscroll-behavior: none !important;
 }
 
