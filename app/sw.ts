@@ -83,6 +83,41 @@ const imageRuntimeCache = [
       ],
     }),
   },
+  // 4. App Shell & PWA Route Documents (Dashboard, Customers, Production, Fabrics, Settings)
+  // StaleWhileRevalidate gives instantaneous 0ms PWA launch without burning Vercel serverless CPU
+  {
+    matcher({ request, url }: { request: Request; url: URL }) {
+      if (request.destination !== 'document') return false;
+      const pathname = url.pathname;
+      return (
+        pathname === '/dashboard' ||
+        pathname === '/customers' ||
+        pathname.startsWith('/customers/') ||
+        pathname === '/production' ||
+        pathname.startsWith('/production/') ||
+        pathname === '/fabrics' ||
+        pathname === '/calendar' ||
+        pathname === '/inventory' ||
+        pathname === '/settings' ||
+        pathname.startsWith('/settings/') ||
+        pathname === '/reconciliation' ||
+        pathname === '/reports'
+      );
+    },
+    handler: new StaleWhileRevalidate({
+      cacheName: 'app-shell-documents',
+      plugins: [
+        new ExpirationPlugin({
+          maxEntries: 40,
+          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+          purgeOnQuotaError: true,
+        }),
+        new CacheableResponsePlugin({
+          statuses: [200],
+        }),
+      ],
+    }),
+  },
 ];
 
 const serwist = new Serwist({
@@ -129,13 +164,18 @@ self.addEventListener('push', (event) => {
   }
 
   const title = payload.title || `${APP_CONFIG.name} Workshop`;
+  const notificationOptions = {
+    body: payload.body,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    data: { orderId: payload.orderId, url: payload.url },
+    vibrate: [80, 50, 80],
+    silent: false,
+    sound: '/sounds/shears_snip.wav',
+  } as unknown as NotificationOptions;
+
   const promises: Promise<unknown>[] = [
-    self.registration.showNotification(title, {
-      body: payload.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      data: { orderId: payload.orderId, url: payload.url },
-    }),
+    self.registration.showNotification(title, notificationOptions),
   ];
 
   // Update phone home screen icon badge count

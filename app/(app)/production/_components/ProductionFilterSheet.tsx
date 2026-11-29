@@ -18,12 +18,13 @@ interface ProductionFilterSheetProps {
   totalOrdersCount: number;
   myOrdersCount: number;
   // Attention / Urgency
-  opFilter: 'all' | 'rush' | 'due' | 'hold' | 'unpaid';
-  setOpFilter: (filter: 'all' | 'rush' | 'due' | 'hold' | 'unpaid') => void;
+  opFilter: 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft';
+  setOpFilter: (filter: 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft') => void;
   rushCount: number;
   dueCount: number;
   holdCount: number;
   unpaidCount: number;
+  craftCount?: number;
   // Reset & State
   onReset: () => void;
   hasActiveFilters: boolean;
@@ -46,6 +47,7 @@ export default function ProductionFilterSheet({
   dueCount,
   holdCount,
   unpaidCount,
+  craftCount = 0,
   onReset,
   hasActiveFilters,
 }: ProductionFilterSheetProps) {
@@ -214,6 +216,28 @@ export default function ProductionFilterSheet({
               <div className={styles.filterCardBottom}>
                 <span className={styles.filterCardLabel}>Balance Due</span>
                 <span className={styles.filterCardCount}>{unpaidCount}</span>
+              </div>
+            </button>
+
+            {/* Specialty Craft & Embroidery */}
+            <button
+              type="button"
+              className={`${styles.filterCard} ${opFilter === 'craft' ? styles.filterCardActive : ''}`}
+              onClick={() => setOpFilter(opFilter === 'craft' ? 'all' : 'craft')}
+            >
+              <div className={styles.filterCardTop}>
+                <span className={styles.filterCardIconCircle}>
+                  <Symbol name="palette" size={15} />
+                </span>
+                {opFilter === 'craft' && (
+                  <span className={styles.filterCheckCircle}>
+                    <Symbol name="check" size={12} />
+                  </span>
+                )}
+              </div>
+              <div className={styles.filterCardBottom}>
+                <span className={styles.filterCardLabel}>Craft Work</span>
+                <span className={styles.filterCardCount}>{craftCount}</span>
               </div>
             </button>
           </div>

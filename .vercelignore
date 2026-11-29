@@ -13,6 +13,13 @@ __pycache__/
 
 # Local artifacts, logs, and demos
 demo-video/
+.screenshots/
+tests/
+playwright/
+scripts/
+.claude/
+*.csv
+*.txt
 lint-errors.json
 *.log
 .DS_Store

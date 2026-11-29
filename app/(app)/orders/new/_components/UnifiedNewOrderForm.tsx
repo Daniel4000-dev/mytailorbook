@@ -15,7 +15,17 @@ import { formatNumber, formatPhone, getCurrencySymbol, getOrderProgressMessage, 
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { validatePhoneNumber } from '@/lib/phoneValidation';
-import { GARMENT_STYLES, STYLE_MEASUREMENTS, resolveCanonicalStyleName, type StyleMeasurePoint } from '@/lib/constants';
+import {
+  GARMENT_STYLES,
+  STYLE_MEASUREMENTS,
+  resolveCanonicalStyleName,
+  FULL_BODY_MEASUREMENTS,
+  MEASUREMENT_LABELS,
+  type StyleMeasurePoint,
+} from '@/lib/constants';
+import { getWorkshopCrestDataUrl, loadShopLogoAsDataUrl, formatReceiptTimestamp } from '@/lib/receipt';
+import { confirmSubscriptionPayment, confirmFreeTrial } from '@/app/actions/payments';
+import UpgradeModal from '@/components/settings/UpgradeModal/UpgradeModal';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import Avatar from '@/components/ui/Avatar/Avatar';
 import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
@@ -63,6 +73,9 @@ export interface GarmentDraft {
   uploadingStyleRef: boolean;
   materialSuppliedBy: 'customer' | 'shop';
   fabricNotes: string;
+  sleeveVariant?: 'long' | 'short' | 'three_quarter';
+  bottomVariant?: 'full' | 'short';
+  extraPointKeys?: string[];
 }
 
 export default function UnifiedNewOrderForm() {
@@ -80,6 +93,7 @@ export default function UnifiedNewOrderForm() {
     updateCustomerMeasurements,
     updateCustomerProfile,
     isLoaded,
+    refreshShop,
   } = useData();
   const { showToast } = useToast();
 
@@ -332,22 +346,100 @@ export default function UnifiedNewOrderForm() {
     }));
   };
 
-  // Helper to get measurement points spec for a style
-  const getSpecPointsForStyle = (styleName: string): StyleMeasurePoint[] => {
-    if (!styleName) return DEFAULT_POINTS;
-    const spec = STYLE_MEASUREMENTS[styleName];
-    if (spec && spec.points.length > 0) return spec.points;
-    const customMatch = currentShop?.customStyles?.find((cs) => cs.name === styleName);
-    if (customMatch && customMatch.measurementFields && customMatch.measurementFields.length > 0) {
-      return customMatch.measurementFields.map((f) => ({
-        key: f.id,
-        label: f.label,
-        hint: '',
-        gx: 0,
-        gy: 0,
-      }));
+  // Helper to get measurement points spec for a style with smart sleeve/length adaptation and extra points
+  const getSpecPointsForStyle = (
+    styleName: string,
+    sleeveVariant: 'long' | 'short' | 'three_quarter' = 'long',
+    bottomVariant: 'full' | 'short' = 'full',
+    extraPointKeys: string[] = []
+  ): StyleMeasurePoint[] => {
+    let basePoints: StyleMeasurePoint[] = [];
+    if (!styleName) {
+      basePoints = [...DEFAULT_POINTS];
+    } else {
+      const spec = STYLE_MEASUREMENTS[styleName];
+      if (spec && spec.points.length > 0) {
+        basePoints = spec.points.map((p) => ({ ...p }));
+      } else {
+        const customMatch = currentShop?.customStyles?.find((cs) => cs.name === styleName);
+        if (customMatch && customMatch.measurementFields && customMatch.measurementFields.length > 0) {
+          basePoints = customMatch.measurementFields.map((f) => ({
+            key: f.id,
+            label: f.label,
+            hint: '',
+            gx: 0,
+            gy: 0,
+          }));
+        } else {
+          basePoints = [...DEFAULT_POINTS];
+        }
+      }
     }
-    return DEFAULT_POINTS;
+
+    // Sleeve variation adaptation
+    if (sleeveVariant === 'short') {
+      basePoints = basePoints.flatMap((pt) => {
+        if (pt.key === 'sleeveLength' || pt.key === 'threeQuarterSleeve') {
+          return [
+            { key: 'shortSleeve', label: 'Short Sleeve Length', hint: 'Shoulder seam to mid-bicep', gx: pt.gx, gy: pt.gy },
+            { key: 'roundSleeve', label: 'Arm Circumference', hint: 'Around bicep band', gx: pt.gx, gy: pt.gy + 10 },
+          ];
+        }
+        return [pt];
+      });
+    } else if (sleeveVariant === 'three_quarter') {
+      basePoints = basePoints.flatMap((pt) => {
+        if (pt.key === 'sleeveLength' || pt.key === 'shortSleeve') {
+          return [
+            { key: 'threeQuarterSleeve', label: '3/4 Sleeve Length', hint: 'Shoulder seam past elbow', gx: pt.gx, gy: pt.gy },
+            { key: 'roundElbow', label: 'Round Elbow', hint: 'Around elbow joint', gx: pt.gx, gy: pt.gy + 10 },
+          ];
+        }
+        return [pt];
+      });
+    }
+
+    // Bottoms variation adaptation
+    if (bottomVariant === 'short') {
+      basePoints = basePoints.flatMap((pt) => {
+        if (pt.key === 'trouserLength') {
+          return [
+            { key: 'shortTrouserLength', label: 'Short Trouser Length ("Nica")', hint: 'Waist to above knee', gx: pt.gx, gy: pt.gy },
+            { key: 'thigh', label: 'Thigh / Lap', hint: 'Around fullest part of thigh', gx: pt.gx, gy: pt.gy - 20 },
+          ];
+        }
+        if (pt.key === 'skirtLength') {
+          return [
+            { key: 'shortSkirtLength', label: 'Short Skirt Length', hint: 'Waist to desired skirt hem', gx: pt.gx, gy: pt.gy },
+          ];
+        }
+        return [pt];
+      });
+    }
+
+    // Deduplicate points by key
+    const seenKeys = new Set<string>();
+    const filteredBase = basePoints.filter((pt) => {
+      if (seenKeys.has(pt.key)) return false;
+      seenKeys.add(pt.key);
+      return true;
+    });
+
+    // Append user-added extra point keys
+    extraPointKeys.forEach((key) => {
+      if (!seenKeys.has(key)) {
+        seenKeys.add(key);
+        filteredBase.push({
+          key,
+          label: MEASUREMENT_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()),
+          hint: '',
+          gx: 0,
+          gy: 0,
+        });
+      }
+    });
+
+    return filteredBase;
   };
 
   // Helper to auto-load customer measurements for a style
@@ -360,8 +452,8 @@ export default function UnifiedNewOrderForm() {
     const styleProfile = styleName ? cust.styleMeasurements?.[styleName]?.measurements : undefined;
     const pastSameOrder = styleName
       ? orders
-          .filter((o) => o.customerId === cust.id && o.styleName === styleName && o.measurements)
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
+        .filter((o) => o.customerId === cust.id && o.styleName === styleName && o.measurements)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
       : undefined;
     const bodyMeasurements = cust.measurements;
 
@@ -410,7 +502,7 @@ export default function UnifiedNewOrderForm() {
     setGarments((prev) =>
       prev.map((g) => {
         const { measures, isFitLoaded, notes } = loadFitForStyle(selectedCustomer, g.styleName);
-        const spec = getSpecPointsForStyle(g.styleName);
+        const spec = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
         const filledCount = spec.filter((pt) => Boolean(measures[pt.key] && parseFloat(measures[pt.key]) > 0)).length;
         const isComplete = spec.length > 0 && filledCount === spec.length;
         return {
@@ -435,7 +527,7 @@ export default function UnifiedNewOrderForm() {
     const finalIsCustom = isCurrentlySelected ? false : isCustom;
 
     const { measures, isFitLoaded, notes } = loadFitForStyle(selectedCustomer, finalStyle);
-    const spec = getSpecPointsForStyle(finalStyle);
+    const spec = getSpecPointsForStyle(finalStyle, current?.sleeveVariant, current?.bottomVariant, current?.extraPointKeys);
     const filledCount = spec.filter((pt) => Boolean(measures[pt.key] && parseFloat(measures[pt.key]) > 0)).length;
     const isComplete = spec.length > 0 && filledCount === spec.length;
 
@@ -461,33 +553,138 @@ export default function UnifiedNewOrderForm() {
     );
   };
 
+  const handleSleeveVariantChange = (
+    garmentId: string,
+    variant: 'long' | 'short' | 'three_quarter'
+  ) => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const updated = { ...g, sleeveVariant: variant, measures: { ...g.measures } };
+        // Auto-fill from selected customer if present
+        if (selectedCustomer?.measurements) {
+          if (variant === 'short') {
+            if (selectedCustomer.measurements.shortSleeve && !updated.measures.shortSleeve) {
+              updated.measures.shortSleeve = String(selectedCustomer.measurements.shortSleeve);
+            }
+            if (selectedCustomer.measurements.roundSleeve && !updated.measures.roundSleeve) {
+              updated.measures.roundSleeve = String(selectedCustomer.measurements.roundSleeve);
+            }
+          } else if (variant === 'three_quarter') {
+            if (selectedCustomer.measurements.threeQuarterSleeve && !updated.measures.threeQuarterSleeve) {
+              updated.measures.threeQuarterSleeve = String(selectedCustomer.measurements.threeQuarterSleeve);
+            }
+            if (selectedCustomer.measurements.roundElbow && !updated.measures.roundElbow) {
+              updated.measures.roundElbow = String(selectedCustomer.measurements.roundElbow);
+            }
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleBottomVariantChange = (garmentId: string, variant: 'full' | 'short') => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const updated = { ...g, bottomVariant: variant, measures: { ...g.measures } };
+        if (selectedCustomer?.measurements) {
+          if (variant === 'short') {
+            if (selectedCustomer.measurements.shortTrouserLength && !updated.measures.shortTrouserLength) {
+              updated.measures.shortTrouserLength = String(selectedCustomer.measurements.shortTrouserLength);
+            }
+            if (selectedCustomer.measurements.thigh && !updated.measures.thigh) {
+              updated.measures.thigh = String(selectedCustomer.measurements.thigh);
+            }
+            if (selectedCustomer.measurements.shortSkirtLength && !updated.measures.shortSkirtLength) {
+              updated.measures.shortSkirtLength = String(selectedCustomer.measurements.shortSkirtLength);
+            }
+          }
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleAddExtraPoint = (garmentId: string, pointKey: string) => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const currentKeys = g.extraPointKeys || [];
+        if (currentKeys.includes(pointKey)) return g;
+        const updated = {
+          ...g,
+          extraPointKeys: [...currentKeys, pointKey],
+          measures: { ...g.measures },
+        };
+        if (selectedCustomer?.measurements && (selectedCustomer.measurements as any)[pointKey] && !updated.measures[pointKey]) {
+          updated.measures[pointKey] = String((selectedCustomer.measurements as any)[pointKey]);
+        }
+        return updated;
+      })
+    );
+  };
+
+  const handleRemoveExtraPoint = (garmentId: string, pointKey: string) => {
+    setGarments((prev) =>
+      prev.map((g) => {
+        if (g.id !== garmentId) return g;
+        const currentKeys = g.extraPointKeys || [];
+        const nextExtraKeys = currentKeys.filter((k) => k !== pointKey);
+        const nextMeasures = { ...g.measures };
+        delete nextMeasures[pointKey];
+        return {
+          ...g,
+          extraPointKeys: nextExtraKeys,
+          measures: nextMeasures,
+        };
+      })
+    );
+  };
+
   // ── Voice Tape & One-Thumb Stepper Engine ──
   const [activeMeasureFocus, setActiveMeasureFocus] = useState<{ garmentId: string; key: string } | null>(null);
   const [activeVoiceGarmentId, setActiveVoiceGarmentId] = useState<string | null>(null);
+  const activeVoiceGarmentIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    activeVoiceGarmentIdRef.current = activeVoiceGarmentId;
+  }, [activeVoiceGarmentId]);
 
   const currentVoiceGarment = garments.find((g) => g.id === (activeVoiceGarmentId || garments[0]?.id));
-  const currentVoiceSpec = currentVoiceGarment ? getSpecPointsForStyle(currentVoiceGarment.styleName) : DEFAULT_POINTS;
+  const currentVoiceSpec = currentVoiceGarment
+    ? getSpecPointsForStyle(
+      currentVoiceGarment.styleName,
+      currentVoiceGarment.sleeveVariant,
+      currentVoiceGarment.bottomVariant,
+      currentVoiceGarment.extraPointKeys
+    )
+    : DEFAULT_POINTS;
   const voiceAllowedKeys = useMemo(() => currentVoiceSpec.map((p) => p.key), [currentVoiceSpec]);
   const voiceKeyLabels = useMemo(() => Object.fromEntries(currentVoiceSpec.map((p) => [p.key, p.label])), [currentVoiceSpec]);
 
   const {
     isListening,
     isSupported: isVoiceSupported,
-    toggleListening,
+    interimTranscript,
+    errorMessage: voiceErrorMessage,
+    startListening,
+    stopListening,
     lastCapture,
     undoLastCapture,
   } = useVoiceTape({
     allowedKeys: voiceAllowedKeys,
     keyLabels: voiceKeyLabels,
     onPointCaptured: (key, val) => {
-      const gId = activeVoiceGarmentId || garments[0]?.id;
+      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
       handleMeasureChange(gId, key, val);
       setActiveMeasureFocus({ garmentId: gId, key });
       measureInputRefs.current[gId]?.[key]?.focus();
     },
     onCustomNoteCaptured: (note) => {
-      const gId = activeVoiceGarmentId || garments[0]?.id;
+      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
       setGarments((prev) =>
         prev.map((g) => {
@@ -504,7 +701,7 @@ export default function UnifiedNewOrderForm() {
     if (!activeMeasureFocus) return null;
     const g = garments.find((x) => x.id === activeMeasureFocus.garmentId);
     if (!g) return null;
-    const spec = getSpecPointsForStyle(g.styleName);
+    const spec = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
     const pt = spec.find((p) => p.key === activeMeasureFocus.key);
     if (!pt) return null;
     return {
@@ -643,7 +840,7 @@ export default function UnifiedNewOrderForm() {
 
   // Auto-sum individual garment prices if provided
   const sumOfGarmentPrices = useMemo(() => {
-    return garments.reduce((sum, g) => sum + (parseInt(g.price.replace(/,/g, '')) || 0), 0);
+    return garments.reduce((sum, g) => sum + (parseInt(String(g.price || '').replace(/,/g, ''), 10) || 0), 0);
   }, [garments]);
 
   // Polish 4: Auto-sync manualTotalBill to sumOfGarmentPrices when garment prices are entered
@@ -708,6 +905,206 @@ export default function UnifiedNewOrderForm() {
   // ── 5. Creation & WhatsApp Receipt ──
   const [submitting, setSubmitting] = useState(false);
   const [hasHitOrderLimit, setHasHitOrderLimit] = useState(false);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const DRAFT_STORAGE_KEY = 'mtb_new_order_draft';
+
+  const [restoredDraftInfo, setRestoredDraftInfo] = useState<{
+    customerName: string;
+    garmentCount: number;
+    savedAt: number;
+  } | null>(null);
+
+  const saveCurrentOrderDraft = () => {
+    try {
+      const draft = {
+        selectedCustomer,
+        customerSearch,
+        garments,
+        dueDate,
+        depositPaid,
+        manualTotalBill,
+        priority,
+        showInlineNewCustomer,
+        newCustomerName,
+        newCustomerPhone,
+        newCustomerGender,
+        timestamp: Date.now(),
+      };
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch { }
+  };
+
+  const handleDiscardDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch { }
+    setSelectedCustomer(null);
+    setCustomerSearch('');
+    setShowInlineNewCustomer(false);
+    setNewCustomerName('');
+    setNewCustomerPhone('');
+    setNewCustomerGender('male');
+    setGarments([
+      {
+        id: `g-${Date.now()}`,
+        styleName: '',
+        isCustomStyle: false,
+        price: '',
+        measures: {},
+        measurementNotes: '',
+        isFitLoaded: false,
+        showTweakMeasurements: true,
+        fabricImage: null,
+        styleReferenceImage: null,
+        uploadingFabric: false,
+        uploadingStyleRef: false,
+        materialSuppliedBy: 'customer',
+        fabricNotes: '',
+      },
+    ]);
+    setDueDate(getDaysFromNow(14));
+    setDepositPaid('');
+    setManualTotalBill('');
+    setPriority('normal');
+    setRestoredDraftInfo(null);
+    setHasHitOrderLimit(false);
+    showToast('Draft discarded. Ready for a new order.', 'info');
+  };
+
+  const formatTimeAgo = (timestamp: number): string => {
+    const diffSec = Math.max(1, Math.floor((Date.now() - timestamp) / 1000));
+    if (diffSec < 60) return 'just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `${diffHours}h ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays}d ago`;
+  };
+
+  // Auto-restore draft if returning from an unexpected reload or checkout redirect
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!saved) return;
+      const draft = JSON.parse(saved);
+      if (!draft || Date.now() - draft.timestamp > 48 * 60 * 60 * 1000) return;
+
+      const hasMeaningfulContent = Boolean(
+        draft.selectedCustomer ||
+        (draft.newCustomerName && draft.newCustomerName.trim()) ||
+        (Array.isArray(draft.garments) &&
+          draft.garments.some(
+            (g: any) =>
+              g.styleName ||
+              g.price ||
+              Object.keys(g.measures || {}).length > 0 ||
+              g.fabricNotes ||
+              g.fabricImage
+          )) ||
+        draft.depositPaid ||
+        draft.manualTotalBill
+      );
+
+      if (!hasMeaningfulContent) return;
+
+      if (draft.selectedCustomer) setSelectedCustomer(draft.selectedCustomer);
+      if (draft.customerSearch) setCustomerSearch(draft.customerSearch);
+      if (Array.isArray(draft.garments) && draft.garments.length > 0) setGarments(draft.garments);
+      if (draft.dueDate) setDueDate(draft.dueDate);
+      if (draft.depositPaid) setDepositPaid(draft.depositPaid);
+      if (draft.manualTotalBill) setManualTotalBill(draft.manualTotalBill);
+      if (draft.priority) setPriority(draft.priority);
+      if (draft.showInlineNewCustomer) setShowInlineNewCustomer(draft.showInlineNewCustomer);
+      if (draft.newCustomerName) setNewCustomerName(draft.newCustomerName);
+      if (draft.newCustomerPhone) setNewCustomerPhone(draft.newCustomerPhone);
+      if (draft.newCustomerGender) setNewCustomerGender(draft.newCustomerGender);
+
+      setRestoredDraftInfo({
+        customerName: draft.selectedCustomer?.fullName || draft.newCustomerName?.trim() || 'Client Draft',
+        garmentCount: Array.isArray(draft.garments) && draft.garments.length > 0 ? draft.garments.length : 1,
+        savedAt: draft.timestamp || Date.now(),
+      });
+    } catch { }
+  }, []);
+
+  // Continuous debounced auto-save so user never loses intake progress on normal days
+  useEffect(() => {
+    const isDirty = Boolean(
+      selectedCustomer ||
+      newCustomerName.trim() ||
+      newCustomerPhone.trim() ||
+      garments.some(
+        (g) =>
+          g.styleName ||
+          g.price ||
+          Object.keys(g.measures).length > 0 ||
+          g.fabricNotes ||
+          g.fabricImage
+      ) ||
+      depositPaid ||
+      manualTotalBill
+    );
+
+    if (!isDirty) return;
+
+    const timer = setTimeout(() => {
+      saveCurrentOrderDraft();
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [
+    selectedCustomer,
+    customerSearch,
+    garments,
+    dueDate,
+    depositPaid,
+    manualTotalBill,
+    priority,
+    showInlineNewCustomer,
+    newCustomerName,
+    newCustomerPhone,
+    newCustomerGender,
+  ]);
+
+  // Handle Paystack callback if user was redirected back to /orders/new
+  useEffect(() => {
+    const isPaymentSuccess = searchParams.get('payment') === 'success';
+    const isTrialSuccess = searchParams.get('trial') === 'success';
+    if (!isPaymentSuccess && !isTrialSuccess) return;
+
+    const reference = searchParams.get('reference') || searchParams.get('trxref');
+    if (!reference) return;
+
+    const confirmKey = `confirmed-order-${reference}`;
+    if (sessionStorage.getItem(confirmKey)) return;
+    sessionStorage.setItem(confirmKey, '1');
+
+    router.replace(ROUTES.orderNew);
+
+    if (isPaymentSuccess) {
+      confirmSubscriptionPayment(reference)
+        .then(() => {
+          showToast('Plan upgraded to Premium! Your order draft is restored.', 'success');
+          setHasHitOrderLimit(false);
+          refreshShop?.();
+        })
+        .catch(() => {
+          refreshShop?.();
+        });
+    } else if (isTrialSuccess) {
+      confirmFreeTrial(reference)
+        .then(() => {
+          showToast('Your 30-day free trial has started! Your order draft is restored.', 'success');
+          setHasHitOrderLimit(false);
+          refreshShop?.();
+        })
+        .catch(() => {
+          refreshShop?.();
+        });
+    }
+  }, [searchParams, router, refreshShop, showToast]);
+
   const [completedBatch, setCompletedBatch] = useState<{
     batchId: string;
     garments: {
@@ -718,6 +1115,9 @@ export default function UnifiedNewOrderForm() {
       fabricNotes: string;
       materialSuppliedBy: 'customer' | 'shop';
       fabricImage: string | null;
+      sleeveVariant?: 'long' | 'short' | 'three_quarter';
+      bottomVariant?: 'full' | 'short';
+      extraPointKeys?: string[];
     }[];
     totalBill: number;
     depositPaid: number;
@@ -729,6 +1129,23 @@ export default function UnifiedNewOrderForm() {
   const [receiptSheetOpen, setReceiptSheetOpen] = useState(false);
   const [cuttingSlipOpen, setCuttingSlipOpen] = useState(false);
   const [sharingReceiptImage, setSharingReceiptImage] = useState(false);
+  const [resolvedShopLogo, setResolvedShopLogo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!currentShop?.logoUrl) {
+      setResolvedShopLogo(getWorkshopCrestDataUrl(currentShop?.name));
+      return;
+    }
+    loadShopLogoAsDataUrl(currentShop.logoUrl).then((dataUrl) => {
+      if (active) {
+        setResolvedShopLogo(dataUrl || getWorkshopCrestDataUrl(currentShop?.name));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentShop?.logoUrl, currentShop?.name]);
 
   const handleShareReceiptImage = async () => {
     const node = document.getElementById('order-created-receipt-card');
@@ -743,21 +1160,27 @@ export default function UnifiedNewOrderForm() {
     try {
       const { toBlob } = await import('html-to-image');
       const blob = await toBlob(node, {
-        pixelRatio: 2,
+        pixelRatio: 2.5,
         backgroundColor: '#ffffff',
-        width: 380,
+        width: 420,
+        style: {
+          width: '420px',
+          maxWidth: '420px',
+          margin: '0',
+          boxSizing: 'border-box',
+          boxShadow: 'none',
+        },
       });
       if (!blob) throw new Error('Could not render receipt image');
 
-      const refId = completedBatch?.firstOrderId ? completedBatch.firstOrderId.slice(-6).toUpperCase() : 'ORDER';
+      const refId = completedBatch?.firstOrderId ? completedBatch.firstOrderId.slice(-8).toUpperCase() : 'ORDER';
       const fileName = `receipt-${refId}.png`;
       const file = new File([blob], fileName, { type: 'image/png' });
 
       if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
         try {
+          // Zero write-up: just the plain receipt image containing all order and workshop details
           await navigator.share({
-            title: `Order Receipt #${refId}`,
-            text: `Official order receipt for ${selectedCustomer?.fullName || 'Client'} from ${currentShop?.name || APP_CONFIG.name}.`,
             files: [file],
           });
           showToast('Receipt image shared!', 'success');
@@ -774,7 +1197,7 @@ export default function UnifiedNewOrderForm() {
       a.download = fileName;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Receipt image downloaded! You can attach it to WhatsApp.', 'success');
+      showToast('Receipt image downloaded!', 'success');
     } catch {
       showToast('Failed to create receipt image', 'error');
     } finally {
@@ -982,18 +1405,18 @@ export default function UnifiedNewOrderForm() {
           if (parsed !== null && parsed > 0) parsedNumericMeasures[k] = parsed;
         }
         if (Object.keys(parsedNumericMeasures).length > 0) {
-          await updateCustomerStyleProfile(activeCustomer.id, g.styleName || 'Custom Outfit', parsedNumericMeasures).catch(() => {});
-          await updateCustomerMeasurements(activeCustomer.id, parsedNumericMeasures).catch(() => {});
+          await updateCustomerStyleProfile(activeCustomer.id, g.styleName || 'Custom Outfit', parsedNumericMeasures).catch(() => { });
+          await updateCustomerMeasurements(activeCustomer.id, parsedNumericMeasures).catch(() => { });
         }
         if (g.measurementNotes.trim() && g.measurementNotes !== activeCustomer.measurementNotes) {
-          await updateCustomerProfile(activeCustomer.id, { measurementNotes: g.measurementNotes.trim() }).catch(() => {});
+          await updateCustomerProfile(activeCustomer.id, { measurementNotes: g.measurementNotes.trim() }).catch(() => { });
         }
       }
 
       if (preferredStylesChanged) {
         await updateCustomerProfile(activeCustomer.id, {
           preferredStyles: Array.from(nextPreferredStyles),
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       // Auto-sync physical fabric photos to client's stash
@@ -1015,7 +1438,7 @@ export default function UnifiedNewOrderForm() {
               uploadedAt: new Date().toISOString(),
             })),
           ];
-          await updateCustomerProfile(activeCustomer.id, { fabrics: updatedFabrics }).catch(() => {});
+          await updateCustomerProfile(activeCustomer.id, { fabrics: updatedFabrics }).catch(() => { });
         }
       }
 
@@ -1031,6 +1454,9 @@ export default function UnifiedNewOrderForm() {
           fabricNotes: g.fabricNotes,
           materialSuppliedBy: g.materialSuppliedBy,
           fabricImage: g.fabricImage,
+          sleeveVariant: g.sleeveVariant,
+          bottomVariant: g.bottomVariant,
+          extraPointKeys: g.extraPointKeys,
         })),
         totalBill: numericTotal,
         depositPaid: numericDeposit,
@@ -1042,6 +1468,10 @@ export default function UnifiedNewOrderForm() {
 
       setReceiptSheetOpen(true);
       showToast(garments.length > 1 ? `${garments.length} outfits saved!` : 'Order created successfully!', 'success');
+      try {
+        localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch { }
+      setRestoredDraftInfo(null);
     } catch (err: any) {
       const errMsg = err?.message || 'Failed to create order';
       if (
@@ -1050,6 +1480,8 @@ export default function UnifiedNewOrderForm() {
         errMsg.toLowerCase().includes('upgrade')
       ) {
         setHasHitOrderLimit(true);
+        saveCurrentOrderDraft();
+        setUpgradeModalOpen(true);
       }
       showToast(errMsg, 'error');
     } finally {
@@ -1149,6 +1581,48 @@ export default function UnifiedNewOrderForm() {
       }
     >
       <div className={styles.container}>
+        {/* Draft Restored Banner */}
+        {restoredDraftInfo && (
+          <div className={styles.draftRestoredBanner} role="status" aria-live="polite">
+            <div className={styles.draftBannerLeft}>
+              <div className={styles.draftBannerIconBadge}>
+                <Symbol name="restore" size={16} />
+              </div>
+              <div className={styles.draftBannerText}>
+                <span className={styles.draftBannerTitle}>
+                  Resumed draft: <strong>{restoredDraftInfo.customerName}</strong>
+                </span>
+                <span className={styles.draftBannerMeta}>
+                  {restoredDraftInfo.garmentCount > 1
+                    ? `${restoredDraftInfo.garmentCount} outfits`
+                    : '1 outfit'}{' '}
+                  • Saved {formatTimeAgo(restoredDraftInfo.savedAt)}
+                </span>
+              </div>
+            </div>
+            <div className={styles.draftBannerActions}>
+              <button
+                type="button"
+                className={styles.discardDraftBtn}
+                onClick={handleDiscardDraft}
+                title="Discard this draft and start a fresh order"
+              >
+                <Symbol name="delete" size={14} />
+                <span>Start Fresh</span>
+              </button>
+              <button
+                type="button"
+                className={styles.dismissDraftBannerBtn}
+                onClick={() => setRestoredDraftInfo(null)}
+                aria-label="Dismiss draft notice"
+                title="Keep working"
+              >
+                <Symbol name="close" size={15} />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ── CARD 1: CUSTOMER SELECTION ── */}
         <section className={styles.card}>
           <div className={styles.cardHeader}>
@@ -1362,8 +1836,29 @@ export default function UnifiedNewOrderForm() {
 
         {/* ── CARD 2: GARMENTS & OUTFITS (MULTI-GARMENT SUPPORT) ── */}
         {garments.map((garment, idx) => {
-          const specPoints = getSpecPointsForStyle(garment.styleName);
+          const specPoints = getSpecPointsForStyle(
+            garment.styleName,
+            garment.sleeveVariant,
+            garment.bottomVariant,
+            garment.extraPointKeys
+          );
           const isMultiple = garments.length > 1;
+
+          const lowerStyle = (garment.styleName || '').toLowerCase();
+          const baseSpec = STYLE_MEASUREMENTS[garment.styleName]?.points || DEFAULT_POINTS;
+          const hasSleeveSupport = baseSpec.some((p) => p.key === 'sleeveLength' || p.key === 'shortSleeve' || p.key === 'threeQuarterSleeve') ||
+            lowerStyle.includes('senator') || lowerStyle.includes('shirt') || lowerStyle.includes('kaftan') || lowerStyle.includes('suit') || lowerStyle.includes('blouse') || lowerStyle.includes('agbada') || lowerStyle.includes('dress') || lowerStyle.includes('boubou') || garment.isCustomStyle;
+
+          const hasTrouserSupport = baseSpec.some((p) => p.key === 'trouserLength' || p.key === 'shortTrouserLength') ||
+            lowerStyle.includes('trouser') || lowerStyle.includes('senator') || lowerStyle.includes('suit') || lowerStyle.includes('kaftan') || lowerStyle.includes('two piece') || lowerStyle.includes('pant');
+
+          const hasSkirtSupport = baseSpec.some((p) => p.key === 'skirtLength' || p.key === 'shortSkirtLength') ||
+            lowerStyle.includes('skirt');
+
+          const genderKey = selectedCustomer?.gender === 'female' ? 'female' : 'male';
+          const allPoolPoints = FULL_BODY_MEASUREMENTS[genderKey].points;
+          const activePointKeys = new Set(specPoints.map((p) => p.key));
+          const extraAvailablePoints = allPoolPoints.filter((p) => !activePointKeys.has(p.key));
 
           return (
             <div key={garment.id} className={styles.garmentSectionWrap}>
@@ -1625,26 +2120,129 @@ export default function UnifiedNewOrderForm() {
                       )}
 
                       <VoiceTapeHUD
-                        isListening={isListening && activeVoiceGarmentId === garment.id}
+                        isListening={isListening && (activeVoiceGarmentId || garments[0]?.id) === garment.id}
                         onToggleListening={() => {
-                          setActiveVoiceGarmentId(garment.id);
-                          toggleListening();
+                          const currentActiveId = activeVoiceGarmentId || garments[0]?.id;
+                          if (isListening && currentActiveId === garment.id) {
+                            stopListening();
+                          } else {
+                            setActiveVoiceGarmentId(garment.id);
+                            activeVoiceGarmentIdRef.current = garment.id;
+                            if (!isListening) {
+                              startListening();
+                            }
+                          }
                         }}
-                        lastCapture={activeVoiceGarmentId === garment.id ? lastCapture : null}
+                        lastCapture={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? lastCapture : null}
                         onUndoLastCapture={undoLastCapture}
                         activePoint={activeMeasureFocus?.garmentId === garment.id ? activePointObj : null}
                         onNudgeActive={handleNudgeActive}
                         onNextActive={handleNextActive}
                         isSupported={isVoiceSupported}
+                        interimTranscript={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? interimTranscript : undefined}
+                        errorMessage={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? voiceErrorMessage : null}
                       />
 
+                      {/* Smart Style Variation Pill Bars */}
+                      {(hasSleeveSupport || hasTrouserSupport || hasSkirtSupport) && (
+                        <div className={styles.variantBar}>
+                          {hasSleeveSupport && (
+                            <div className={styles.variantGroup}>
+                              <span className={styles.variantLabel}>Sleeve:</span>
+                              <div className={styles.variantPills}>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${(!garment.sleeveVariant || garment.sleeveVariant === 'long') ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleSleeveVariantChange(garment.id, 'long')}
+                                >
+                                  Long
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.sleeveVariant === 'short' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleSleeveVariantChange(garment.id, 'short')}
+                                >
+                                  Short
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.sleeveVariant === 'three_quarter' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleSleeveVariantChange(garment.id, 'three_quarter')}
+                                >
+                                  3/4
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {hasTrouserSupport && (
+                            <div className={styles.variantGroup}>
+                              <span className={styles.variantLabel}>Bottom:</span>
+                              <div className={styles.variantPills}>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'full')}
+                                >
+                                  Full Trouser
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'short')}
+                                >
+                                  Shorts / &quot;Nica&quot;
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {hasSkirtSupport && !hasTrouserSupport && (
+                            <div className={styles.variantGroup}>
+                              <span className={styles.variantLabel}>Length:</span>
+                              <div className={styles.variantPills}>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${(!garment.bottomVariant || garment.bottomVariant === 'full') ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'full')}
+                                >
+                                  Full Skirt
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`${styles.variantPill} ${garment.bottomVariant === 'short' ? styles.variantPillActive : ''}`}
+                                  onClick={() => handleBottomVariantChange(garment.id, 'short')}
+                                >
+                                  Short Skirt
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <div className={styles.measureGrid}>
-                        {specPoints.map((pt, ptIdx) => (
-                          <div key={pt.key} className={styles.measureInputWrap}>
-                            <label htmlFor={`m-${garment.id}-${pt.key}`} className={styles.measureLabel}>
-                              {pt.label}
-                            </label>
-                            <div className={styles.measureField}>
+                        {specPoints.map((pt, ptIdx) => {
+                          const isExtra = garment.extraPointKeys?.includes(pt.key);
+                          return (
+                            <div key={pt.key} className={styles.measureInputWrap}>
+                              <div className={styles.measureLabelWrap}>
+                                <label htmlFor={`m-${garment.id}-${pt.key}`} className={styles.measureLabel}>
+                                  {pt.label}
+                                </label>
+                                {isExtra && (
+                                  <button
+                                    type="button"
+                                    className={styles.removePointBtn}
+                                    title={`Remove ${pt.label}`}
+                                    aria-label={`Remove ${pt.label}`}
+                                    onClick={() => handleRemoveExtraPoint(garment.id, pt.key)}
+                                  >
+                                    <Symbol name="close" size={13} />
+                                  </button>
+                                )}
+                              </div>
+                              <div className={styles.measureField}>
                               <input
                                 id={`m-${garment.id}-${pt.key}`}
                                 ref={(el) => {
@@ -1679,8 +2277,38 @@ export default function UnifiedNewOrderForm() {
                               <span className={styles.inchSymbol}>IN</span>
                             </div>
                           </div>
-                        ))}
+                        );
+                      })}
                       </div>
+
+                      {/* + Add a measurement point */}
+                      {extraAvailablePoints.length > 0 && (
+                        <div className={styles.addPointWrap}>
+                          <label htmlFor={`add-point-${garment.id}`} className={styles.addPointLabel}>
+                            <Symbol name="add" size={14} />
+                            <span>Add extra measurement</span>
+                          </label>
+                          <select
+                            id={`add-point-${garment.id}`}
+                            className={styles.addPointSelect}
+                            value=""
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleAddExtraPoint(garment.id, e.target.value);
+                              }
+                            }}
+                          >
+                            <option value="" disabled>
+                              + Add measurement point (Cap size, Knee, Lap...)
+                            </option>
+                            {extraAvailablePoints.map((p) => (
+                              <option key={p.key} value={p.key}>
+                                {p.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div className={styles.notesWrap}>
                         <label htmlFor={`notes-${garment.id}`} className={styles.label}>Fitting &amp; Style Notes (Optional)</label>
@@ -2055,8 +2683,8 @@ export default function UnifiedNewOrderForm() {
                   ordersDueOnDate === 0
                     ? styles.workloadGood
                     : ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
-                    ? styles.workloadHeavy
-                    : styles.workloadNormal
+                      ? styles.workloadHeavy
+                      : styles.workloadNormal
                 }
               >
                 <Symbol
@@ -2064,19 +2692,18 @@ export default function UnifiedNewOrderForm() {
                     ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
                       ? 'warning'
                       : ordersDueOnDate === 0
-                      ? 'check_circle'
-                      : 'schedule'
+                        ? 'check_circle'
+                        : 'schedule'
                   }
                   size={16}
                 />
                 <span>
                   {ordersDueOnDate === 0
                     ? 'No other orders due on this day (Great date!)'
-                    : `${ordersDueOnDate} active ${ordersDueOnDate === 1 ? 'order' : 'orders'} already due on this day${
-                        ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
-                          ? ` — shop daily capacity (${currentShop?.dailyCapacity || 5}) reached!`
-                          : ''
-                      }`}
+                    : `${ordersDueOnDate} active ${ordersDueOnDate === 1 ? 'order' : 'orders'} already due on this day${ordersDueOnDate >= (currentShop?.dailyCapacity || 5)
+                      ? ` — shop daily capacity (${currentShop?.dailyCapacity || 5}) reached!`
+                      : ''
+                    }`}
                 </span>
               </div>
             )}
@@ -2144,7 +2771,10 @@ export default function UnifiedNewOrderForm() {
               <button
                 type="button"
                 className={`${styles.createOrderBtn} ${styles.upgradeCtaBtn}`}
-                onClick={() => router.push(ROUTES.settingsBilling)}
+                onClick={() => {
+                  saveCurrentOrderDraft();
+                  setUpgradeModalOpen(true);
+                }}
               >
                 <span>Upgrade</span>
                 <Symbol name="arrow_forward" size={15} />
@@ -2197,105 +2827,183 @@ export default function UnifiedNewOrderForm() {
             </p>
 
             <div className={styles.receiptSummaryCard} id="order-created-receipt-card">
-              <div className={styles.receiptBrandRow}>
-                <div className={styles.receiptBrandInfo}>
-                  {currentShop?.logoUrl && (
+              {/* Top Scalloped Perforation */}
+              <div className={styles.receiptPerforationTop} aria-hidden="true">
+                {Array.from({ length: 22 }).map((_, i) => (
+                  <span key={i} className={styles.perforationHoleTop} />
+                ))}
+              </div>
+
+              <div className={styles.receiptCardBody}>
+                {/* Header: Workshop Brand (Left) and Receipt Ref (Right) */}
+                <div className={styles.receiptHeaderRow}>
+                  <div className={styles.receiptShopBrandWrap}>
                     <img
-                      src={currentShop.logoUrl}
-                      alt={currentShop?.name || 'Studio Logo'}
+                      src={resolvedShopLogo || getWorkshopCrestDataUrl(currentShop?.name)}
+                      alt={currentShop?.name || 'Workshop Logo'}
                       className={styles.receiptShopLogo}
-                      crossOrigin="anonymous"
+                      onError={(e) => {
+                        e.currentTarget.src = getWorkshopCrestDataUrl(currentShop?.name);
+                      }}
                     />
-                  )}
-                  <div className={styles.receiptBrandText}>
-                    <span className={styles.receiptShopName}>{currentShop?.name || APP_CONFIG.name}</span>
-                    {currentShop?.phone && (
-                      <span className={styles.receiptShopPhone}>{formatPhone(currentShop.phone)}</span>
-                    )}
+                    <div className={styles.receiptShopBrandMeta}>
+                      <span className={styles.receiptShopName}>{currentShop?.name || APP_CONFIG.name}</span>
+                      <span className={styles.receiptShopSub}>
+                        {currentShop?.phone ? formatPhone(currentShop.phone) : 'Bespoke Tailoring Workshop'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className={styles.receiptMetaCol}>
+                    <span className={styles.receiptMetaTitle}>Order Receipt</span>
+                    <span className={styles.receiptMetaRef}>#{completedBatch.firstOrderId.slice(-8).toUpperCase()}</span>
                   </div>
                 </div>
-                <div className={styles.receiptRefBadge}>
-                  <span className={styles.receiptRefLabel}>Receipt</span>
-                  <span className={styles.receiptRefId}>#{completedBatch.firstOrderId.slice(-6).toUpperCase()}</span>
+
+                {/* Big Centered Hero Amount Section (OPay style) */}
+                <div className={styles.receiptHeroAmountSection}>
+                  <span className={styles.receiptHeroAmount}>
+                    {currencySymbol}{formatNumber(completedBatch.depositPaid > 0 ? completedBatch.depositPaid : completedBatch.totalBill)}
+                  </span>
+                  <span className={styles.receiptHeroStatus}>
+                    {completedBatch.balanceDue <= 0
+                      ? 'Payment Successful'
+                      : completedBatch.depositPaid > 0
+                        ? 'Deposit Confirmed'
+                        : 'Order Confirmed'}
+                  </span>
+                  <span className={styles.receiptHeroTimestamp}>
+                    {formatReceiptTimestamp()}
+                  </span>
                 </div>
-              </div>
 
-              <div className={styles.receiptDividerDashed} />
+                <div className={styles.receiptDividerDashed} />
 
-              <div className={styles.receiptRow}>
-                <span className={styles.receiptMuted}>Customer</span>
-                <span className={styles.receiptBold}>{selectedCustomer.fullName}</span>
-              </div>
-              {selectedCustomer.whatsappNumber && (
-                <div className={styles.receiptRow}>
-                  <span className={styles.receiptMuted}>Phone</span>
-                  <span className={styles.receiptBold}>{formatPhone(selectedCustomer.whatsappNumber)}</span>
-                </div>
-              )}
-
-              <div className={styles.receiptDividerDashed} />
-
-              {completedBatch.garments.length > 1 ? (
-                <div className={styles.receiptGarmentsList}>
-                  <span className={styles.receiptMuted}>Outfits:</span>
-                  {completedBatch.garments.map((g, i) => (
-                    <div key={i} className={styles.receiptGarmentSubRow}>
-                      <span>{i + 1}. {g.styleName}</span>
-                      <span className={styles.receiptBold}>{currencySymbol}{formatNumber(g.price)}</span>
+                {/* Full-Width Key-Value Table (OPay style) */}
+                <div className={styles.receiptDetailsTable}>
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Customer Details</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailPrimary}>{selectedCustomer.fullName}</span>
+                      {selectedCustomer.whatsappNumber && (
+                        <span className={styles.receiptDetailSecondary}>
+                          WhatsApp | {formatPhone(selectedCustomer.whatsappNumber)}
+                        </span>
+                      )}
                     </div>
-                  ))}
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Workshop Details</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailPrimary}>{currentShop?.name || APP_CONFIG.name}</span>
+                      <span className={styles.receiptDetailSecondary}>
+                        {currentShop?.phone ? formatPhone(currentShop.phone) : 'Tailoring Workshop'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Garment / Style</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailPrimary}>
+                        {completedBatch.garments.length > 1
+                          ? `${completedBatch.garments.length} Bespoke Outfits`
+                          : completedBatch.garments[0]?.styleName}
+                      </span>
+                      <span className={styles.receiptDetailSecondary}>
+                        {completedBatch.garments.length > 1
+                          ? completedBatch.garments.map((g) => g.styleName).join(' · ')
+                          : 'Bespoke Custom Tailoring'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Total Bill</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailPrimary}>
+                        {currencySymbol}{formatNumber(completedBatch.totalBill)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Deposit Paid</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailEmerald}>
+                        {currencySymbol}{formatNumber(completedBatch.depositPaid)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Balance Due</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={completedBatch.balanceDue <= 0 ? styles.receiptDetailEmerald : styles.receiptDetailDue}>
+                        {completedBatch.balanceDue <= 0
+                          ? '₦0.00 · Settled'
+                          : `${currencySymbol}${formatNumber(completedBatch.balanceDue)}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Estimated Delivery</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailPrimary}>
+                        {formatSafeDate(completedBatch.dueDate)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className={styles.receiptDetailItem}>
+                    <span className={styles.receiptDetailLabel}>Order Reference</span>
+                    <div className={styles.receiptDetailValueWrap}>
+                      <span className={styles.receiptDetailMono}>
+                        MTB-{completedBatch.firstOrderId.slice(-8).toUpperCase()}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              ) : (
-                <div className={styles.receiptRow}>
-                  <span className={styles.receiptMuted}>Garment</span>
-                  <span className={styles.receiptBold}>{completedBatch.garments[0]?.styleName}</span>
+
+                <div className={styles.receiptDividerDashed} />
+
+                {/* Dual Branding & Trust Endorsement (OPay-inspired trust footer) */}
+                <div className={styles.receiptTrustEndorsement}>
+                  <div className={styles.receiptEndorsementHeader}>
+                    <div className={styles.receiptPlatformBrand}>
+                      <svg className={styles.receiptPlatformLogo} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect width="24" height="24" rx="6" fill="#4F46E5" />
+                        <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.9" />
+                        <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.9" />
+                        <circle cx="12" cy="12" r="2.2" fill="#10B981" />
+                      </svg>
+                      <span className={styles.receiptPlatformName}>MyStitchBook</span>
+                    </div>
+                    <div className={styles.receiptVerifiedBadge}>
+                      <Symbol name="verified" size={13} className={styles.receiptVerifiedCheck} />
+                      <span>Verified Bespoke Receipt</span>
+                    </div>
+                  </div>
+
+                  <p className={styles.receiptTrustCopy}>
+                    Official bespoke order & payment receipt issued by {currentShop?.name || 'the workshop'} via MyStitchBook. Recorded with digital stitch specifications and verified payment history.
+                  </p>
+
+                  <div className={styles.receiptTrackingBar}>
+                    <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
+                    <span className={styles.receiptTrackingUrl}>
+                      Live tracking: mystitchbook.com/track/{completedBatch.firstOrderId.slice(-8).toUpperCase()}
+                    </span>
+                  </div>
                 </div>
-              )}
-
-              <div className={styles.receiptDividerDashed} />
-
-              <div className={styles.receiptRow}>
-                <span className={styles.receiptMuted}>Total Bill</span>
-                <span className={styles.receiptBold}>
-                  {currencySymbol}{formatNumber(completedBatch.totalBill)}
-                </span>
-              </div>
-              <div className={styles.receiptRow}>
-                <span className={styles.receiptMuted}>Deposit Paid</span>
-                <span className={styles.receiptBold}>
-                  {currencySymbol}{formatNumber(completedBatch.depositPaid)}
-                </span>
-              </div>
-              <div className={styles.receiptRow}>
-                <span className={styles.receiptMuted}>Balance Due</span>
-                <span className={styles.receiptHighlight}>
-                  {currencySymbol}{formatNumber(completedBatch.balanceDue)}
-                </span>
-              </div>
-              <div className={styles.receiptRow}>
-                <span className={styles.receiptMuted}>Ready By</span>
-                <span className={styles.receiptBold}>
-                  {formatSafeDate(completedBatch.dueDate)}
-                </span>
               </div>
 
-              {/* Seamless digital tracking preview link directly on the receipt card */}
-              <a
-                href={ROUTES.receipt(completedBatch.firstOrderId)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.receiptTrackingPreview}
-              >
-                <div className={styles.receiptTrackingLeft}>
-                  <Symbol name="qr_code_2" size={16} />
-                  <span>View Online Receipt</span>
-                </div>
-                <span className={styles.receiptTrackingHint}>Live tracking & details →</span>
-              </a>
-
-              <div className={styles.receiptCardFooter}>
-                <Symbol name="verified" size={13} className={styles.receiptFooterCheck} />
-                <span>Verified by {APP_CONFIG.name} · Digital Tracking Enabled</span>
+              {/* Bottom Scalloped Perforation */}
+              <div className={styles.receiptPerforationBottom} aria-hidden="true">
+                {Array.from({ length: 22 }).map((_, i) => (
+                  <span key={i} className={styles.perforationHoleBottom} />
+                ))}
               </div>
             </div>
 
@@ -2401,7 +3109,7 @@ export default function UnifiedNewOrderForm() {
               </div>
 
               {completedBatch.garments.map((g, idx) => {
-                const specPoints = getSpecPointsForStyle(g.styleName);
+                const specPoints = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
                 return (
                   <div key={idx} className={styles.slipGarmentBlock}>
                     <div className={styles.slipGarmentHeader}>
@@ -2444,6 +3152,13 @@ export default function UnifiedNewOrderForm() {
           </div>
         )}
       </BottomSheet>
+
+      <UpgradeModal
+        isOpen={upgradeModalOpen}
+        onClose={() => setUpgradeModalOpen(false)}
+        onBeforeRedirect={saveCurrentOrderDraft}
+        returnPath="/orders/new?payment=success"
+      />
     </PageLayout>
   );
 }

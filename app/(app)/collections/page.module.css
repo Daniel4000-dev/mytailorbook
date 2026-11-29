@@ -671,18 +671,21 @@
 .sheetActionsRow {
   display: flex;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 14px;
+  width: 100%;
 }
 
 .cancelSheetBtn {
   flex: 1;
-  height: 44px !important;
+  min-width: 90px;
+  height: 48px !important;
   border-radius: var(--sf-radius-md) !important;
 }
 
 .confirmPayBtn {
   flex: 2;
-  height: 44px !important;
+  min-width: 150px;
+  height: 48px !important;
   border-radius: var(--sf-radius-md) !important;
   font-weight: 600 !important;
 }
@@ -717,6 +720,20 @@
   .formRow {
     flex-direction: column;
     gap: 12px;
+  }
+
+  .sheetActionsRow {
+    flex-direction: column-reverse;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .cancelSheetBtn,
+  .confirmPayBtn {
+    width: 100% !important;
+    flex: none !important;
+    height: 48px !important;
+    font-size: 15px !important;
   }
 }
 

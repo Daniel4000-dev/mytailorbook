@@ -85,6 +85,16 @@
   background: rgba(217, 119, 6, 0.1);
 }
 
+.craftBadgeOwner {
+  color: #059669;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.craftBadgeManager {
+  color: #0284C7;
+  background: rgba(2, 132, 199, 0.12);
+}
+
 .selectInput {
   width: 100%;
   padding: 12px;
@@ -196,4 +206,75 @@
   font-size: var(--sf-text-xs);
   margin-top: 4px;
   padding-left: 4px;
+}
+
+.guideBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--sf-bg-surface-elevated, #F8FAFC);
+  border: 1px solid var(--sf-border-light, #E2E8F0);
+  border-radius: var(--sf-radius-lg, 12px);
+  padding: 14px 16px;
+}
+
+.guideBannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guideIcon {
+  color: var(--sf-accent-indigo, #4F46E5);
+  flex-shrink: 0;
+}
+
+.guideTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sf-text-primary, #0F172A);
+  margin: 0;
+}
+
+.guideSubtitle {
+  font-size: 12px;
+  color: var(--sf-text-secondary, #64748B);
+  margin: 2px 0 0;
+}
+
+.guideBtn {
+  flex-shrink: 0;
+  background: var(--sf-bg-surface, #FFFFFF);
+  border: 1px solid var(--sf-border-light, #CBD5E1);
+  color: var(--sf-text-primary, #0F172A);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: var(--sf-radius-md, 8px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.guideBtn:hover {
+  background: var(--sf-bg-surface-hover, #F1F5F9);
+}
+
+.learnMoreLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  color: var(--sf-accent-indigo, #4F46E5);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 0;
+  text-align: left;
+}
+
+.learnMoreLink:hover {
+  text-decoration: underline;
 }

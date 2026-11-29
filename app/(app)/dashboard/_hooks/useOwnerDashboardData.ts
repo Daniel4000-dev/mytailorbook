@@ -31,7 +31,36 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
     });
   };
 
-  const collected = useMemo(() => orders.reduce((sum, o) => sum + o.depositPaid, 0), [orders]);
+  // Monthly collections: strictly resets on the 1st of each calendar month.
+  // Historical and all-time figures remain fully accessible on the Reports (/reports) page.
+  const monthlyCollected = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    let total = 0;
+    for (const order of orders) {
+      if (order.payments && order.payments.length > 0) {
+        for (const p of order.payments) {
+          const d = new Date(p.timestamp);
+          if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+            total += Number(p.amount) || 0;
+          }
+        }
+      } else {
+        const d = new Date(order.createdAt || now);
+        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
+          total += Number(order.depositPaid) || 0;
+        }
+      }
+    }
+    return total;
+  }, [orders]);
+
+  const lifetimeCollected = useMemo(() => orders.reduce((sum, o) => sum + (o.depositPaid || 0), 0), [orders]);
+
+  // Primary collected figure on dashboard reflects the active calendar month
+  const collected = monthlyCollected;
 
   const monthlyRevenue = useMemo(() => {
     const now = new Date();
@@ -120,6 +149,8 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
     toggleHideCollected,
     toggleHideProjected,
     collected,
+    monthlyCollected,
+    lifetimeCollected,
     monthlyRevenue,
     projected,
     urgentCount,

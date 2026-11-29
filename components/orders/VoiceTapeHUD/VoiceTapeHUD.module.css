@@ -90,6 +90,17 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  transition: color 0.15s ease;
+}
+
+.interimSub {
+  color: var(--sf-accent-indigo, #4f46e5);
+  font-weight: 600;
+}
+
+.errorSub {
+  color: var(--sf-error, #dc2626);
+  font-weight: 600;
 }
 
 .voiceCapturePill {

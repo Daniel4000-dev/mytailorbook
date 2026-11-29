@@ -6,7 +6,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # Mandatory AI Engineering & Testing Protocol
 
-This repository enforces strict operational rules for ALL AI assistants (Antigravity, Cursor, GitHub Copilot, Claude Code, and other LLM agents) working on the MyTailorBook codebase.
+This repository enforces strict operational rules for ALL AI assistants (Antigravity, Cursor, GitHub Copilot, Claude Code, and other LLM agents) working on the MyStitchBook codebase.
 
 ## 1. Mandatory Component Mount & Integration Testing for All Features and Fixes
 
@@ -22,7 +22,7 @@ Whenever you build a new feature, fix a bug, or modify any user interface compon
 
 ## 2. Complete Application Architecture & Bespoke Verification Catalog
 
-All alterations, features, and bug fixes across MyTailorBook must verify compatibility across the entire operational ecosystem. The application is organized across 10 functional domains and 62 distinct routes:
+All alterations, features, and bug fixes across MyStitchBook must verify compatibility across the entire operational ecosystem. The application is organized across 10 functional domains and 62 distinct routes:
 
 ### Complete Route Catalog (62 Routes)
 1. **Tailoring Workshop Core (8 routes):**

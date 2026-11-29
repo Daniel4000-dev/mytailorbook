@@ -320,16 +320,53 @@ export function formatMeasurementsSummary(params: {
   }
 
   const entries = Object.entries(measurements)
-    .filter(([_, val]) => val !== undefined && val !== null && val !== '')
+    .filter(([, val]) => val !== undefined && val !== null && val !== '')
     .map(([key, val]) => {
       const label = labels[key] || key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1');
-      return `• ${label}: ${val}"`;
+      return { key, label, val };
     });
 
   lines.push('');
   if (entries.length > 0) {
-    lines.push('*Measurements:*');
-    lines.push(...entries);
+    // Categorize for clean readability
+    const topKeys = new Set(['headCircumference', 'capHeight', 'neck', 'shoulder', 'chest', 'bust', 'underBust', 'shoulderToBustPoint', 'nippleToNipple', 'stomach', 'waist', 'hips']);
+    const armKeys = new Set(['armhole', 'bicep', 'roundSleeve', 'roundElbow', 'shortSleeve', 'threeQuarterSleeve', 'sleeveLength', 'wrist', 'armLength']);
+    const bottomKeys = new Set(['trouserLength', 'shortTrouserLength', 'skirtLength', 'shortSkirtLength', 'thigh', 'thighCircumference', 'thighLength', 'knee', 'kneeLength', 'kneeCircumference', 'calf', 'ankle', 'trouserBottom', 'crotch', 'inseam', 'outseam']);
+    const lengthKeys = new Set(['shirtLength', 'dressLength', 'gownLength', 'napeToWaist', 'halfLength', 'frontLength', 'backLength', 'shoulderToWaist', 'shoulderToHips']);
+
+    const topItems = entries.filter((e) => topKeys.has(e.key));
+    const armItems = entries.filter((e) => armKeys.has(e.key));
+    const bottomItems = entries.filter((e) => bottomKeys.has(e.key));
+    const lengthItems = entries.filter((e) => lengthKeys.has(e.key));
+    const otherItems = entries.filter((e) => !topKeys.has(e.key) && !armKeys.has(e.key) && !bottomKeys.has(e.key) && !lengthKeys.has(e.key));
+
+    if (topItems.length > 0) {
+      lines.push('*[Top & Body]*');
+      topItems.forEach((item) => lines.push(`• ${item.label}: ${item.val}"`));
+      lines.push('');
+    }
+    if (armItems.length > 0) {
+      lines.push('*[Arms & Sleeves]*');
+      armItems.forEach((item) => lines.push(`• ${item.label}: ${item.val}"`));
+      lines.push('');
+    }
+    if (bottomItems.length > 0) {
+      lines.push('*[Trousers & Skirt]*');
+      bottomItems.forEach((item) => lines.push(`• ${item.label}: ${item.val}"`));
+      lines.push('');
+    }
+    if (lengthItems.length > 0) {
+      lines.push('*[Lengths]*');
+      lengthItems.forEach((item) => lines.push(`• ${item.label}: ${item.val}"`));
+      lines.push('');
+    }
+    if (otherItems.length > 0) {
+      lines.push('*[Other Points]*');
+      otherItems.forEach((item) => lines.push(`• ${item.label}: ${item.val}"`));
+      lines.push('');
+    }
+    // Remove trailing blank if any
+    if (lines[lines.length - 1] === '') lines.pop();
   } else {
     lines.push('_No measurements recorded yet_');
   }
@@ -341,6 +378,49 @@ export function formatMeasurementsSummary(params: {
 
   lines.push('');
   lines.push(`— via ${APP_CONFIG.name}`);
+
+  return lines.join('\n');
+}
+
+/**
+ * Formats a clean, numbered blank measurement questionnaire for tailors
+ * to send to their customers on WhatsApp or SMS so customers can reply with their numbers.
+ */
+export function formatBlankMeasurementsTemplate(params: {
+  customerName?: string;
+  gender?: 'male' | 'female';
+  shopName?: string;
+}): string {
+  const { customerName, gender = 'male', shopName } = params;
+  const isFemale = gender === 'female';
+
+  const lines: string[] = [
+    `Hello${customerName ? ` ${customerName}` : ''}! Please reply with your measurements below:`,
+    '',
+    '*TOP & SHIRT:*',
+    '1. Neck: ___',
+    '2. Shoulder (bone to bone across back): ___',
+    isFemale ? '3. Bust (around fullest part): ___' : '3. Chest (around fullest part): ___',
+    ...(isFemale ? ['4. Under-Bust: ___', '5. Shoulder to Bust Point: ___'] : ['4. Stomach: ___']),
+    '6. Short Sleeve Length: ___',
+    '7. Long Sleeve Length: ___',
+    '8. Round Sleeve (Bicep): ___',
+    isFemale ? '9. Top / Dress Length: ___' : '9. Shirt / Top Length: ___',
+    '',
+    isFemale ? '*TROUSER / SKIRT:*' : '*TROUSER:*',
+    '10. Waist (where you wear your belt/band): ___',
+    '11. Hips (seat): ___',
+    '12. Lap / Thigh Circumference: ___',
+    '13. Knee Circumference: ___',
+    '14. Waist to Knee: ___',
+    isFemale ? '15. Trouser / Skirt Length: ___' : '15. Trouser Length: ___',
+    '16. Ankle / Leg Opening: ___',
+    '',
+    '*HEADWEAR (Optional):*',
+    '17. Cap / Hat Size (around forehead): ___',
+    '',
+    shopName ? `— Sent from ${shopName} via ${APP_CONFIG.name}` : `— via ${APP_CONFIG.name}`,
+  ];
 
   return lines.join('\n');
 }

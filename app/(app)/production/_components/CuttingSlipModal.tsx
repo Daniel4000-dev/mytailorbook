@@ -9,7 +9,8 @@ import { MEASUREMENT_LABELS } from '@/lib/constants';
 import { getWhatsAppLink, getTelLink, formatPhone } from '@/lib/formatters';
 import { APP_CONFIG } from '@/lib/config';
 import { useToast } from '@/contexts/ToastContext';
-import type { Order, Customer } from '@/lib/types';
+import type { Order, Customer, BundleChecklist } from '@/lib/types';
+import { parseEmbellishmentData } from '../[orderId]/_components/OrderEmbellishmentTracker';
 import styles from './CuttingSlipModal.module.css';
 
 interface CuttingSlipModalProps {
@@ -17,9 +18,16 @@ interface CuttingSlipModalProps {
   onClose: () => void;
   order: Order | null;
   customer: Customer | null;
+  onUpdateBundleChecklist?: (updatedBundle: BundleChecklist) => void;
 }
 
-export default function CuttingSlipModal({ isOpen, onClose, order, customer }: CuttingSlipModalProps) {
+export default function CuttingSlipModal({
+  isOpen,
+  onClose,
+  order,
+  customer,
+  onUpdateBundleChecklist,
+}: CuttingSlipModalProps) {
   const { showToast } = useToast();
   const [isCopied, setIsCopied] = useState(false);
 
@@ -52,6 +60,31 @@ export default function CuttingSlipModal({ isOpen, onClose, order, customer }: C
   const yardageMatch = order.orderDetails?.match(/(\d+(?:\.\d+)?)\s*(?:yds?|yards?)/i);
   const yardage = yardageMatch ? `${yardageMatch[1]} yds` : null;
 
+  // Specialty Craft info
+  const craftTask = order.craftTask && order.craftTask.required ? order.craftTask : null;
+  const legacyCraft = !craftTask && order.orderDetails ? parseEmbellishmentData(order.orderDetails) : null;
+  const hasCraft = Boolean(craftTask || legacyCraft);
+  const craftTiming = craftTask ? craftTask.timing : (legacyCraft?.timing === 'After Sewing' ? 'after_assembly' : 'before_assembly');
+  const craftType = craftTask?.type
+    ? craftTask.type.charAt(0).toUpperCase() + craftTask.type.slice(1)
+    : legacyCraft?.type || 'Specialty Craft';
+  const craftPerformer = craftTask?.assignedStaffName || craftTask?.vendorName || legacyCraft?.artisan || 'Artisan';
+  const craftNotes = craftTask?.notes || legacyCraft?.notes || null;
+
+  // Bundle Checklist
+  const bundle = order.bundleChecklist || {};
+  const bundleCompletedCount = [bundle.fabricCut, bundle.liningCut, bundle.interfacingFused, bundle.trimmingsPrepared].filter(Boolean).length;
+
+  const handleToggleBundle = (key: keyof BundleChecklist) => {
+    const updated: BundleChecklist = {
+      ...bundle,
+      [key]: !bundle[key],
+    };
+    if (onUpdateBundleChecklist) {
+      onUpdateBundleChecklist(updated);
+    }
+  };
+
   const photo = order.images?.[0]?.url || null;
   const isClientFabric = order.materialSuppliedBy === 'customer';
   const isShopFabric = order.materialSuppliedBy === 'shop';
@@ -61,6 +94,7 @@ export default function CuttingSlipModal({ isOpen, onClose, order, customer }: C
 
   const customerName = customer?.fullName || order.customerName || 'Walk-in Client';
   const customerPhone = customer?.whatsappNumber;
+  const postureNotes = customer?.measurementNotes || (typeof order.measurements?.notes === 'string' ? order.measurements.notes : null);
 
   const handlePrint = () => {
     window.print();
@@ -87,9 +121,17 @@ export default function CuttingSlipModal({ isOpen, onClose, order, customer }: C
       })()}` : null,
       hasPriority ? `Priority: ${isRush ? 'RUSH DELIVERY' : 'URGENT WORKSHOP'}` : null,
       order.assignedToName ? `Assigned Tailor: ${order.assignedToName}` : null,
+      hasCraft ? `\n--- SPECIALTY CRAFT & EMBROIDERY ---\n• Type: ${craftType}\n• Timing: ${craftTiming === 'before_assembly' ? 'BEFORE SEWING (Flat Panels) - DO NOT JOIN SEAMS UNTIL RETURNED' : 'AFTER SEWING (Assembled Garment)'}\n• Assigned: ${craftPerformer}${craftTask?.threadOrColorCode ? `\n• Thread Code: ${craftTask.threadOrColorCode}` : ''}${craftNotes ? `\n• Motif Notes: ${craftNotes}` : ''}` : null,
+      postureNotes ? `\n--- CLIENT POSTURE & FIT NOTES ---\n• ${postureNotes}` : null,
       ``,
       `--- CUTTING MEASUREMENTS ---`,
       ...measurementEntries.map(([key, val]) => `• ${MEASUREMENT_LABELS[key] || key}: ${val}"`),
+      ``,
+      `--- CUTTING BUNDLE CHECKLIST ---`,
+      `[${bundle.fabricCut ? 'X' : ' '}] Cloth Cut`,
+      `[${bundle.liningCut ? 'X' : ' '}] Lining Cut`,
+      `[${bundle.interfacingFused ? 'X' : ' '}] Interfacing / Canvas Fused`,
+      `[${bundle.trimmingsPrepared ? 'X' : ' '}] Trimmings & Zippers Prepared`,
       cleanOrderDetails ? `\n--- TAILOR NOTES & CUTTING SPEC ---\n${cleanOrderDetails}` : null,
       `===============================`,
       `${APP_CONFIG.name} Workshop OS`,
@@ -224,6 +266,17 @@ export default function CuttingSlipModal({ isOpen, onClose, order, customer }: C
           )}
         </div>
 
+        {/* Posture & Client Anatomy Considerations */}
+        {postureNotes && (
+          <div className={styles.postureCard}>
+            <div className={styles.postureLabel}>
+              <Symbol name="person" size={14} />
+              <span>Posture &amp; Fit Notes</span>
+            </div>
+            <p className={styles.postureText}>{postureNotes}</p>
+          </div>
+        )}
+
         {/* Fabric Swatch & Specifications */}
         {(photo || fabricNote || yardage) && (
           <div className={styles.fabricCard}>
@@ -279,6 +332,35 @@ export default function CuttingSlipModal({ isOpen, onClose, order, customer }: C
           </div>
         )}
 
+        {/* Specialty Craft & Embroidery Alert Banner */}
+        {hasCraft && (
+          <div className={styles.craftBanner}>
+            <div className={styles.craftBannerHeader}>
+              <div className={styles.craftBannerTitleRow}>
+                <Symbol name="palette" size={15} />
+                <span>Specialty Craft Work Required</span>
+              </div>
+              <span
+                className={`${styles.craftTimingPill} ${
+                  craftTiming === 'after_assembly' ? styles.craftTimingPillAfter : ''
+                }`}
+              >
+                <Symbol name="schedule" size={11} />
+                <span>
+                  {craftTiming === 'before_assembly'
+                    ? 'Before Sewing (Flat Panels)'
+                    : 'After Sewing (Assembled Garment)'}
+                </span>
+              </span>
+            </div>
+            <p className={styles.craftBannerDetails}>
+              <strong>{craftType}</strong> • Assigned: <strong>{craftPerformer}</strong>
+              {craftTask?.threadOrColorCode ? ` • Thread: ${craftTask.threadOrColorCode}` : ''}
+              {craftNotes ? ` • Notes: ${craftNotes}` : ''}
+            </p>
+          </div>
+        )}
+
         {/* Measurements Grid */}
         <div className={styles.measureSection}>
           <div className={styles.measureSectionHeader}>
@@ -304,6 +386,59 @@ export default function CuttingSlipModal({ isOpen, onClose, order, customer }: C
               ))}
             </div>
           )}
+        </div>
+
+        {/* Cutting Bundle Checklist */}
+        <div className={styles.bundleSection}>
+          <div className={styles.bundleHeaderRow}>
+            <span className={styles.bundleTitle}>Cutting Bundle Checklist</span>
+            <span className={styles.bundleProgress}>{bundleCompletedCount} of 4 Ready</span>
+          </div>
+          <div className={styles.bundleGrid}>
+            <button
+              type="button"
+              className={`${styles.bundleCheckItem} ${bundle.fabricCut ? styles.bundleCheckItemChecked : ''}`}
+              onClick={() => handleToggleBundle('fabricCut')}
+            >
+              <span className={styles.bundleCheckbox}>
+                {bundle.fabricCut ? <Symbol name="check" size={13} /> : null}
+              </span>
+              <span>1. Cloth Cut</span>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.bundleCheckItem} ${bundle.liningCut ? styles.bundleCheckItemChecked : ''}`}
+              onClick={() => handleToggleBundle('liningCut')}
+            >
+              <span className={styles.bundleCheckbox}>
+                {bundle.liningCut ? <Symbol name="check" size={13} /> : null}
+              </span>
+              <span>2. Lining Cut</span>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.bundleCheckItem} ${bundle.interfacingFused ? styles.bundleCheckItemChecked : ''}`}
+              onClick={() => handleToggleBundle('interfacingFused')}
+            >
+              <span className={styles.bundleCheckbox}>
+                {bundle.interfacingFused ? <Symbol name="check" size={13} /> : null}
+              </span>
+              <span>3. Interfacing Fused</span>
+            </button>
+
+            <button
+              type="button"
+              className={`${styles.bundleCheckItem} ${bundle.trimmingsPrepared ? styles.bundleCheckItemChecked : ''}`}
+              onClick={() => handleToggleBundle('trimmingsPrepared')}
+            >
+              <span className={styles.bundleCheckbox}>
+                {bundle.trimmingsPrepared ? <Symbol name="check" size={13} /> : null}
+              </span>
+              <span>4. Trimmings Ready</span>
+            </button>
+          </div>
         </div>
 
         {/* Tailor Notes & Instructions */}

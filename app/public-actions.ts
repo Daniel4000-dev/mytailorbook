@@ -568,6 +568,7 @@ export interface PortfolioOutfit {
   materials?: string | null;
   category?: string | null;
   startingPrice?: number | null;
+  isVerifiedCommission?: boolean;
 }
 
 export interface PortfolioTestimonial {
@@ -662,14 +663,19 @@ export const getPublicShopPortfolio = cache(async (slug: string): Promise<Public
     const outfitIds = outfitRows.map((o) => o.id);
     const { data: photoRows } = await admin
       .from('portfolio_outfit_photos')
-      .select('outfit_id, kind, angle, sort_order, portfolio_photos!inner(image_url)')
+      .select('outfit_id, kind, angle, sort_order, portfolio_photos!inner(image_url, source)')
       .in('outfit_id', outfitIds)
       .order('sort_order', { ascending: true });
 
     const displayByOutfit = new Map<string, PortfolioOutfitPhoto[]>();
     const storyByOutfit = new Map<string, string[]>();
+    const verifiedOutfitSet = new Set<string>();
     for (const row of photoRows || []) {
-      const url = (row.portfolio_photos as unknown as { image_url: string }).image_url;
+      const p = row.portfolio_photos as unknown as { image_url: string; source?: string };
+      if (p.source === 'auto') {
+        verifiedOutfitSet.add(row.outfit_id);
+      }
+      const url = p.image_url;
       if (row.kind === 'display') {
         const list = displayByOutfit.get(row.outfit_id) ?? [];
         list.push({ url, angle: row.angle });
@@ -682,14 +688,50 @@ export const getPublicShopPortfolio = cache(async (slug: string): Promise<Public
     }
 
     outfits = outfitRows
-      .map((o) => ({
-        id: o.id,
-        title: o.title,
-        displayPhotos: displayByOutfit.get(o.id) ?? [],
-        storyModeEnabled: o.story_mode_enabled,
-        storyCaption: o.story_caption,
-        storyPhotos: storyByOutfit.get(o.id) ?? [],
-      }))
+      .map((o) => {
+        let caption = o.story_caption;
+        let category: string | null = null;
+        let startingPrice: number | null = null;
+        let materials: string | null = null;
+
+        if (o.story_caption && o.story_caption.startsWith('{') && o.story_caption.endsWith('}')) {
+          try {
+            const parsed = JSON.parse(o.story_caption);
+            caption = parsed.caption || null;
+            category = parsed.category || null;
+            startingPrice = parsed.startingPrice ? Number(parsed.startingPrice) : null;
+            materials = parsed.materials || null;
+          } catch {
+            caption = o.story_caption;
+          }
+        }
+
+        // Infer category from title if not set explicitly
+        if (!category && o.title) {
+          const lower = o.title.toLowerCase();
+          if (lower.includes('senator')) category = 'Senator';
+          else if (lower.includes('agbada')) category = 'Agbada';
+          else if (lower.includes('kaftan') || lower.includes('caftan')) category = 'Kaftan';
+          else if (lower.includes('suit') || lower.includes('tuxedo')) category = 'Bespoke Suit';
+          else if (lower.includes('piece') || lower.includes('2-piece') || lower.includes('two piece')) category = 'Two-Piece';
+          else if (lower.includes('boubou') || lower.includes('bubu')) category = 'Boubou';
+          else if (lower.includes('safari')) category = 'Safari';
+          else if (lower.includes('blouse') || lower.includes('skirt') || lower.includes('dress') || lower.includes('gown')) category = 'Womenswear';
+        }
+
+        return {
+          id: o.id,
+          title: o.title,
+          displayPhotos: displayByOutfit.get(o.id) ?? [],
+          storyModeEnabled: o.story_mode_enabled,
+          storyCaption: caption,
+          storyPhotos: storyByOutfit.get(o.id) ?? [],
+          materials,
+          category,
+          startingPrice,
+          isVerifiedCommission: verifiedOutfitSet.has(o.id),
+        };
+      })
       // An outfit with zero display photos (e.g. its only photo was
       // deleted from the pool after publishing) has nothing to show —
       // drop it rather than render an empty gallery tile.

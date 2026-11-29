@@ -14,6 +14,8 @@ interface VoiceTapeHUDProps {
   onNudgeActive?: (delta: number) => void;
   onNextActive?: () => void;
   isSupported?: boolean;
+  interimTranscript?: string;
+  errorMessage?: string | null;
 }
 
 export default function VoiceTapeHUD({
@@ -25,6 +27,8 @@ export default function VoiceTapeHUD({
   onNudgeActive,
   onNextActive,
   isSupported = true,
+  interimTranscript,
+  errorMessage,
 }: VoiceTapeHUDProps) {
   const handleNudge = (delta: number) => {
     triggerHaptic('light');
@@ -56,14 +60,26 @@ export default function VoiceTapeHUD({
 
           <div className={styles.voiceInfo}>
             <span className={styles.voiceTitle}>
-              {isListening ? '🎙️ Voice Tape Active' : 'Hands-Free Voice Tape'}
+              {isListening ? 'Voice Tape Active' : 'Hands-Free Voice Tape'}
             </span>
-            <span className={styles.voiceSub}>
-              {isListening
-                ? 'Speak e.g. "Chest 42, Lap 26 and half"'
-                : isSupported
-                  ? 'Tap to speak measurements while holding tape'
-                  : 'Voice not supported on this browser (use dial)'}
+            <span
+              className={`${styles.voiceSub} ${
+                errorMessage
+                  ? styles.errorSub
+                  : interimTranscript
+                    ? styles.interimSub
+                    : ''
+              }`}
+            >
+              {errorMessage
+                ? errorMessage
+                : isListening
+                  ? interimTranscript
+                    ? `Listening: "${interimTranscript}"`
+                    : 'Speak e.g. "Chest 42, Lap 26 and half"'
+                  : isSupported
+                    ? 'Tap to speak measurements while holding tape'
+                    : 'Voice not supported on this browser (use dial)'}
             </span>
           </div>
         </div>

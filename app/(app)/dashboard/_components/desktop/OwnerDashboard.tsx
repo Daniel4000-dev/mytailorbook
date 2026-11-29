@@ -132,7 +132,7 @@ export default function OwnerDashboard({
           </div>
           <div className={styles.heroPrimaryStat}>
             <div className={styles.heroPrimaryLabelRow}>
-              <span className={styles.heroPrimaryLabel}>Total Collected</span>
+              <span className={styles.heroPrimaryLabel}>Collected This Month</span>
               <button
                 type="button"
                 onClick={(e) => {

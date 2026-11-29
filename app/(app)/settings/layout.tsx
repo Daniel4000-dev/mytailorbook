@@ -29,7 +29,7 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isDesktop = useIsDesktop();
   const { currentShop } = useData();
-  const { logout } = useAuth();
+  const { logout, isOwner } = useAuth();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
 
@@ -40,13 +40,14 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
   const mode = currentShop?.businessMode || 'bespoke';
   const visibleItems = NAV_ITEMS.filter(item => {
     if (item.rtwOnly && mode === 'bespoke') return false;
+    if (!isOwner && item.href !== '/settings/account') return false;
     return true;
   });
 
   return (
     <div className={styles.shell}>
       <nav className={styles.nav}>
-        <span className={styles.navTitle}>Settings</span>
+        <span className={styles.navTitle}>{isOwner ? 'Settings' : 'Account & Profile'}</span>
         {visibleItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
           return (
@@ -61,14 +62,16 @@ export default function SettingsLayout({ children }: { children: ReactNode }) {
           );
         })}
         <div className={styles.navFooter}>
-          <button
-            type="button"
-            className={styles.inviteBtn}
-            onClick={() => setInviteModalOpen(true)}
-          >
-            <Symbol name="group_add" size={20} className={styles.inviteIcon} />
-            <span>Invite Colleagues</span>
-          </button>
+          {isOwner && (
+            <button
+              type="button"
+              className={styles.inviteBtn}
+              onClick={() => setInviteModalOpen(true)}
+            >
+              <Symbol name="group_add" size={20} className={styles.inviteIcon} />
+              <span>Invite Colleagues</span>
+            </button>
+          )}
           <button
             type="button"
             className={styles.logoutBtn}

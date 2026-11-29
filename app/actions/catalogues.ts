@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { StyleCatalogue, StyleCataloguePhoto } from '@/lib/types';
 import { getOrgSubscriptionStatus, isPremiumSubscription, isPausedSubscription } from '@/lib/subscription';
 import { revalidatePath } from 'next/cache';
@@ -141,8 +142,8 @@ export async function getPublicCataloguesAction(slug: string): Promise<StyleCata
     if (!slug || !slug.trim()) return [];
     const cleanParam = slug.trim();
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanParam);
-    const supabase = await createClient();
-    const { data: shopRow, error: shopErr } = await supabase
+    const admin = createAdminClient();
+    const { data: shopRow, error: shopErr } = await admin
       .from('shops')
       .select('id')
       .eq(isUuid ? 'id' : 'slug', cleanParam)
@@ -150,7 +151,45 @@ export async function getPublicCataloguesAction(slug: string): Promise<StyleCata
 
     if (shopErr || !shopRow) return [];
 
-    return getCataloguesAction(shopRow.id);
+    const { data: catRows, error: catError } = await admin
+      .from('style_catalogues')
+      .select('*')
+      .eq('shop_id', shopRow.id)
+      .order('created_at', { ascending: true });
+
+    if (catError || !catRows || catRows.length === 0) return [];
+
+    const catIds = catRows.map((c) => c.id);
+
+    const { data: photoRows, error: photoError } = await admin
+      .from('style_catalogue_photos')
+      .select('*')
+      .in('catalogue_id', catIds)
+      .order('created_at', { ascending: false });
+
+    if (photoError) {
+      console.warn('style_catalogue_photos query warning:', photoError.message);
+    }
+
+    const photosByCat = new Map<string, StyleCataloguePhoto[]>();
+    for (const row of photoRows || []) {
+      const list = photosByCat.get(row.catalogue_id) ?? [];
+      list.push({
+        id: row.id,
+        catalogueId: row.catalogue_id,
+        imageUrl: row.image_url,
+        createdAt: row.created_at,
+      });
+      photosByCat.set(row.catalogue_id, list);
+    }
+
+    return catRows.map((row) => ({
+      id: row.id,
+      shopId: row.shop_id,
+      title: row.title,
+      createdAt: row.created_at,
+      photos: photosByCat.get(row.id) ?? [],
+    }));
   } catch (err: any) {
     console.warn('Failed to fetch public catalogues:', err?.message);
     return [];

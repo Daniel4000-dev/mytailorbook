@@ -634,7 +634,7 @@ export default function AffiliatesClient({ initialAffiliates, domain }: Affiliat
                           className={styles.dossierLink}
                           target="_blank"
                         >
-                          <span>Open Dossier</span>
+                          <span>View Details</span>
                           <Symbol name="arrow_forward" size={12} />
                         </Link>
                       </div>

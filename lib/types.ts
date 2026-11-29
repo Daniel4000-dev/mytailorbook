@@ -216,11 +216,26 @@ export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
   apprentice: 'Apprentice / Trainee',
   finisher: 'Finisher / Presser',
   embroiderer: 'Embroiderer',
-  general: 'Shop Staff',
+  general: 'Workshop Staff',
 };
+
+/**
+ * Returns a human-friendly role title honoring administrative roles
+ * (Owner, Branch Manager, Accountant) over generic staff defaults.
+ */
+export function getStaffDisplayRole(staff: { role?: Role; craftRole?: AtelierCraftRole }): string {
+  if (staff.role === 'OrgAdmin') return 'Owner';
+  if (staff.role === 'BranchManager') return 'Branch Manager';
+  if (staff.role === 'Accountant') return 'Accountant';
+  if (staff.craftRole && CRAFT_ROLE_LABELS[staff.craftRole]) {
+    return CRAFT_ROLE_LABELS[staff.craftRole];
+  }
+  return 'Workshop Staff';
+}
 
 export interface User {
   uid: string;
+  id?: string;
   name: string;
   email: string;
   role: Role;
@@ -247,6 +262,10 @@ export interface Measurements {
   bicep?: number;
   armLength?: number;
   sleeveLength?: number;
+  shortSleeve?: number;
+  threeQuarterSleeve?: number;
+  roundSleeve?: number;
+  roundElbow?: number;
   wrist?: number;
   crossFront?: number;
   crossBack?: number;
@@ -262,13 +281,23 @@ export interface Measurements {
   dressLength?: number;
   gownLength?: number;
   trouserLength?: number;
+  shortTrouserLength?: number;
+  skirtLength?: number;
+  shortSkirtLength?: number;
   inseam?: number;
   outseam?: number;
   thigh?: number;
+  thighCircumference?: number;
+  thighLength?: number;
   knee?: number;
+  kneeLength?: number;
+  kneeCircumference?: number;
   calf?: number;
   ankle?: number;
+  trouserBottom?: number;
   crotch?: number;
+  headCircumference?: number;
+  capHeight?: number;
   /** Shoe heel height offset in inches for evening gowns or wide trousers */
   heelHeight?: number;
   notes?: string;
@@ -429,6 +458,38 @@ export interface InventoryItem {
   updatedAt: string;
 }
 
+export type CraftTaskType = 'embroidery' | 'beading' | 'stoning' | 'monogram' | 'pleating' | 'other';
+export type CraftTaskTiming = 'before_assembly' | 'after_assembly';
+export type CraftTaskStatus = 'pending' | 'in_progress' | 'completed';
+
+export interface CraftTask {
+  required: boolean;
+  type?: CraftTaskType;
+  customType?: string;
+  timing?: CraftTaskTiming;
+  status?: CraftTaskStatus;
+  description?: string;
+  notes?: string;
+  threadOrColorCode?: string;
+  assignedType?: 'in_house' | 'external_vendor';
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  vendorName?: string;
+  vendorPhone?: string;
+  sentDate?: string;
+  expectedReturnDate?: string;
+  completedAt?: string;
+}
+
+export interface BundleChecklist {
+  clothCut?: boolean;
+  fabricCut?: boolean;
+  liningCut?: boolean;
+  interfacingCut?: boolean;
+  interfacingFused?: boolean;
+  trimmingsPrepared?: boolean;
+}
+
 export interface Order {
   id: string;
   shopId: string;
@@ -475,6 +536,10 @@ export interface Order {
   remnantsReturned?: boolean;
   /** Multi-artisan specialization handoff assignments for shared assembly */
   artisanAssignments?: { role: AtelierCraftRole; staffId: string; staffName: string }[];
+  /** Specialty craft task tracking (embroidery, beading, stoning, monogram) */
+  craftTask?: CraftTask;
+  /** Cutter bundle preparation checklist */
+  bundleChecklist?: BundleChecklist;
   /** Flag for emergency rescue triage from a botched outside tailor */
   isRescueJob?: boolean;
   /** Flag for orders requiring a muslin/calico toile mockup fitting prior to luxury fabric cut */

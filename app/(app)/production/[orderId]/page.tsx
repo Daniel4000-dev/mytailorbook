@@ -42,7 +42,7 @@ import HandoverPaymentSheet from './_components/HandoverPaymentSheet';
 import OrderExpenses from './_components/OrderExpenses';
 import OrderPayments from './_components/OrderPayments';
 import OrderMaterials from './_components/OrderMaterials';
-import OrderEmbellishmentTracker from './_components/OrderEmbellishmentTracker';
+import CraftTaskCard from '../_components/CraftTaskCard';
 import CuttingSlipModal from '../_components/CuttingSlipModal';
 import ScheduleFittingPromptModal from '../_components/ScheduleFittingPromptModal';
 import { createCalendarEvent } from '@/app/actions/calendar';
@@ -1327,12 +1327,17 @@ export default function OrderDetailPage() {
                 )}
               </section>
 
-              {/* Artisan Embellishment & Beading Tracker */}
-              <OrderEmbellishmentTracker
+              {/* Specialty Craft & Embroidery Tracker */}
+              <CraftTaskCard
                 order={order}
-                onUpdateOrderDetails={async (newDetails) => {
-                  await updateOrder(order.id, { orderDetails: newDetails });
-                  showToast('Embellishment spec updated', 'success');
+                staffMembers={staffMembers}
+                onUpdate={async (craftTask, updatedDetails) => {
+                  const updates: Partial<Order> = { craftTask: craftTask || undefined };
+                  if (updatedDetails !== undefined) {
+                    updates.orderDetails = updatedDetails;
+                  }
+                  await updateOrder(order.id, updates);
+                  showToast('Craft details updated', 'success');
                 }}
                 currency={currentShop?.currency}
               />
@@ -2034,6 +2039,9 @@ export default function OrderDetailPage() {
         onClose={() => setCuttingSlipOpen(false)}
         order={order}
         customer={customer}
+        onUpdateBundleChecklist={(updatedBundle) => {
+          updateOrder(order.id, { bundleChecklist: updatedBundle });
+        }}
       />
 
       <ScheduleFittingPromptModal

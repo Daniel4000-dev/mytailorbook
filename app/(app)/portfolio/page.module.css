@@ -14,13 +14,14 @@
   background: var(--sf-glass-fallback-bg);
   border: var(--sf-glass-border);
   border-radius: var(--sf-radius-full, 9999px);
-  padding: 8px 16px;
+  padding: 8px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   box-shadow: var(--sf-glass-shadow-floating);
   transition: all 0.2s ease;
+  box-sizing: border-box;
 }
 
 @supports (backdrop-filter: blur(10px)) or (-webkit-backdrop-filter: blur(10px)) {
@@ -50,12 +51,15 @@
 .barLeftGroup {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
 }
 
 .backBtn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -92,7 +96,8 @@
 .barActions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .barActionBtn {
@@ -107,14 +112,28 @@
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .barActionBtn:hover {
   background: var(--sf-bg-surface-hover);
   color: var(--sf-text-primary);
   border-color: var(--sf-border);
+}
+
+.barActionWhatsApp {
+  color: #10b981;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.barActionWhatsApp:hover {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border-color: #10b981;
 }
 
 .barActionPrimary {
@@ -128,10 +147,8 @@
   color: #FFFFFF;
 }
 
-@media (max-width: 640px) {
-  .barTagText {
-    display: none;
-  }
+.actionBtnLabel {
+  display: inline;
 }
 
 .status {
@@ -143,3 +160,441 @@
   text-align: center;
   color: var(--sf-text-secondary);
 }
+
+/* ── Unified Tab Navigation & Management Styles ── */
+.tabNav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--sf-bg-surface-elevated, rgba(255, 255, 255, 0.08));
+  padding: 3px;
+  border-radius: var(--sf-radius-full);
+  border: 1px solid var(--sf-border-light);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.tabNav::-webkit-scrollbar {
+  display: none;
+}
+
+.tabBtn {
+  background: transparent;
+  border: none;
+  border-radius: var(--sf-radius-full);
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--sf-text-secondary);
+  cursor: pointer;
+  transition: all var(--sf-transition-fast);
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tabBtnActive {
+  background: var(--sf-bg-primary, #ffffff);
+  color: var(--sf-text-primary, #000000);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.tabCount {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.tabLabelFull {
+  display: inline;
+}
+
+.tabLabelShort {
+  display: none;
+}
+
+.previewWrap {
+  padding-top: calc(72px + env(safe-area-inset-top, 0px));
+}
+
+.previewModeBanner {
+  max-width: 1200px;
+  margin: 0 auto 12px;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--sf-bg-surface-elevated, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--sf-border-light);
+  border-radius: var(--sf-radius-full);
+  font-size: 12px;
+}
+
+.previewBannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.liveIndicatorDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10B981;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.previewBannerText {
+  font-weight: 600;
+  color: var(--sf-text-secondary);
+}
+
+.previewBannerRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.previewBannerAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--sf-radius-full);
+  background: transparent;
+  border: 1px solid var(--sf-border-light);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.previewBannerAction:hover {
+  background: var(--sf-bg-surface-hover);
+  border-color: var(--sf-border);
+}
+
+.manageContainer {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: calc(80px + env(safe-area-inset-top, 0px)) var(--sf-space-md) var(--sf-space-2xl);
+}
+
+.manageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sf-space-md);
+  margin-bottom: var(--sf-space-lg);
+}
+
+.manageTitle {
+  font-size: var(--sf-text-xl);
+  font-weight: var(--sf-weight-bold);
+  color: var(--sf-text-primary);
+  margin: 0;
+}
+
+.manageSubtitle {
+  font-size: var(--sf-text-xs);
+  color: var(--sf-text-secondary);
+  margin-top: 2px;
+}
+
+.primaryActionBtn {
+  background: var(--sf-accent-emerald, #4338CA);
+  color: var(--sf-text-on-accent, #ffffff);
+  border: none;
+  border-radius: var(--sf-radius-full);
+  padding: 8px 18px;
+  font-size: var(--sf-text-xs);
+  font-weight: var(--sf-weight-semibold);
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all var(--sf-transition-fast);
+}
+
+.primaryActionBtn:hover {
+  background: var(--sf-accent-emerald-dark, #312E81);
+}
+
+.outfitsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--sf-space-md);
+}
+
+.outfitCard {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--sf-radius-md);
+  overflow: hidden;
+  background: var(--sf-bg-surface-elevated);
+  border: 1px solid var(--sf-border-light);
+  cursor: pointer;
+  transition: transform var(--sf-transition-fast), box-shadow var(--sf-transition-fast);
+}
+
+.outfitCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.12);
+}
+
+.outfitCard img {
+  object-fit: cover;
+}
+
+.outfitCardFooter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sf-space-xs);
+  padding: var(--sf-space-sm) var(--sf-space-md);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
+}
+
+.outfitCardTitle {
+  color: #ffffff;
+  font-size: var(--sf-text-xs);
+  font-weight: var(--sf-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.outfitStoryBadge {
+  background: var(--sf-accent-emerald, #4338CA);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: var(--sf-radius-full);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.deleteCardBtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  color: #ffffff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--sf-transition-fast);
+  z-index: 2;
+}
+
+.deleteCardBtn:hover {
+  background: rgba(220, 38, 38, 0.9);
+}
+
+.poolGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--sf-space-sm);
+}
+
+.poolCard {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: var(--sf-radius-sm);
+  overflow: hidden;
+  background: var(--sf-bg-surface-elevated);
+  border: 1px solid var(--sf-border-light);
+}
+
+.poolCard img {
+  object-fit: cover;
+}
+
+.usedBadge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--sf-radius-full);
+}
+
+.storyForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sf-space-md);
+  max-width: 600px;
+}
+
+.emptyStateWrap {
+  padding: var(--sf-space-2xl) var(--sf-space-md);
+  text-align: center;
+  background: var(--sf-bg-surface-elevated);
+  border-radius: var(--sf-radius-lg);
+  border: 1px dashed var(--sf-border);
+}
+
+.emptyStateTitle {
+  font-size: var(--sf-text-base);
+  font-weight: var(--sf-weight-semibold);
+  color: var(--sf-text-primary);
+  margin: var(--sf-space-sm) 0 4px;
+}
+
+.emptyStateSubtitle {
+  font-size: var(--sf-text-xs);
+  color: var(--sf-text-secondary);
+  max-width: 400px;
+  margin: 0 auto var(--sf-space-md);
+}
+
+/* ── Responsive Adaptations for Mobile & Tablet ── */
+@media (max-width: 768px) {
+  .topFloatingBar {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    width: calc(100% - 20px);
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .backBtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tabBtn {
+    padding: 5px 9px;
+    font-size: 11px;
+  }
+
+  .manageContainer {
+    padding-top: calc(72px + env(safe-area-inset-top, 0px));
+    padding-left: var(--sf-space-sm);
+    padding-right: var(--sf-space-sm);
+  }
+}
+
+@media (max-width: 640px) {
+  .topFloatingBar {
+    width: calc(100% - 16px);
+    padding: 5px 6px;
+    gap: 6px;
+  }
+
+  .barLeftGroup {
+    gap: 5px;
+  }
+
+  .tabLabelFull {
+    display: none;
+  }
+
+  .tabLabelShort {
+    display: inline;
+  }
+
+  .tabBtn {
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+
+  /* Compact icon-only buttons on mobile screens */
+  .actionBtnLabel {
+    display: none;
+  }
+
+  .barActionBtn {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: var(--sf-radius-full);
+  }
+
+  .manageHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sf-space-sm);
+  }
+
+  .manageTitle {
+    font-size: var(--sf-text-lg);
+  }
+
+  .manageSubtitle {
+    font-size: 11.5px;
+  }
+
+  .primaryActionBtn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .outfitsGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--sf-space-sm);
+  }
+
+  .poolGrid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+}
+
+@media (max-width: 380px) {
+  .topFloatingBar {
+    width: calc(100% - 12px);
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .backBtn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .tabBtn {
+    padding: 4px 5px;
+    font-size: 10px;
+    gap: 2px;
+  }
+
+  .barActionBtn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .outfitsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .poolGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+

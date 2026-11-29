@@ -19,6 +19,144 @@
   }
 }
 
+/* ── Draft Restored Banner ── */
+.draftRestoredBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(147, 51, 234, 0.07) 100%);
+  border: 1px solid rgba(79, 70, 229, 0.22);
+  border-radius: 16px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  animation: fadeIn 0.2s ease-out;
+}
+
+:global([data-theme='dark']) .draftRestoredBanner {
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.16) 0%, rgba(147, 51, 234, 0.14) 100%);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+.draftBannerLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.draftBannerIconBadge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(79, 70, 229, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4F46E5;
+  flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .draftBannerIconBadge {
+  background: rgba(99, 102, 241, 0.25);
+  color: #A5B4FC;
+}
+
+.draftBannerText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.draftBannerTitle {
+  font-size: 13px;
+  color: var(--sf-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.draftBannerTitle strong {
+  font-weight: 700;
+  color: var(--sf-text-primary);
+}
+
+.draftBannerMeta {
+  font-size: 11.5px;
+  color: var(--sf-text-tertiary);
+}
+
+.draftBannerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.discardDraftBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--sf-radius-full);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.08);
+  color: #DC2626;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+:global([data-theme='dark']) .discardDraftBtn {
+  color: #F87171;
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.discardDraftBtn:hover {
+  background: #DC2626;
+  color: #FFFFFF;
+}
+
+.dismissDraftBannerBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--sf-radius-full);
+  border: none;
+  background: transparent;
+  color: var(--sf-text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dismissDraftBannerBtn:hover {
+  color: var(--sf-text-primary);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+:global([data-theme='dark']) .dismissDraftBannerBtn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@media (max-width: 540px) {
+  .draftRestoredBanner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .draftBannerActions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
 /* ── Card Styles (Sculpted Workshop Planes) ── */
 .card {
   position: relative;
@@ -760,6 +898,145 @@
   cursor: pointer;
 }
 
+/* Smart Sleeve & Length Variant Selector */
+.variantBar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  background: var(--sf-bg-surface-secondary, rgba(120, 120, 128, 0.06));
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+  border-radius: var(--sf-radius-md, 10px);
+}
+
+.variantGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.variantLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sf-text-secondary);
+  min-width: 55px;
+}
+
+.variantPills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.variantPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: var(--sf-radius-full, 9999px);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.12));
+  background: var(--sf-bg-surface, #ffffff);
+  color: var(--sf-text-secondary, #64748b);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.variantPill:hover {
+  background: var(--sf-bg-subtle, #f8fafc);
+  color: var(--sf-text-primary, #0f172a);
+  border-color: var(--sf-border-medium, rgba(0, 0, 0, 0.2));
+}
+
+.variantPill:active {
+  transform: scale(0.96);
+}
+
+.variantCheckIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.variantPillActive {
+  background: var(--sf-brand-indigo, #4338ca) !important;
+  color: #ffffff !important;
+  border-color: var(--sf-brand-indigo, #4338ca) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px var(--sf-brand-indigo-glow, rgba(67, 56, 202, 0.28)) !important;
+}
+
+/* Extra Measurement Point Selector - Single Responsive Container */
+.addPointWrap {
+  margin-top: 14px;
+  width: 100%;
+}
+
+.addPointSelectContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: var(--sf-bg-surface, #ffffff);
+  border: 1.5px dashed var(--sf-brand-indigo, #4f46e5);
+  border-radius: var(--sf-radius-md, 10px);
+  transition: all 0.2s ease;
+}
+
+.addPointSelectContainer:hover,
+.addPointSelectContainer:focus-within {
+  background: var(--sf-bg-subtle, #f8fafc);
+  border-style: solid;
+  border-color: var(--sf-brand-indigo, #4f46e5);
+  box-shadow: 0 0 0 3px var(--sf-brand-indigo-glow, rgba(79, 70, 229, 0.12));
+}
+
+.addPointIcon {
+  position: absolute;
+  left: 12px;
+  color: var(--sf-brand-indigo, #4f46e5);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.addPointSelect {
+  width: 100%;
+  height: 42px;
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 8px 36px 8px 38px;
+  background: transparent;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sf-brand-indigo, #4f46e5);
+  cursor: pointer;
+  outline: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.addPointChevron {
+  position: absolute;
+  right: 12px;
+  color: var(--sf-brand-indigo, #4f46e5);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
 .measureGrid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -781,6 +1058,8 @@
 .measureLabelWrap {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   min-height: 20px;
 }
 
@@ -791,6 +1070,28 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1;
+}
+
+.removePointBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: var(--sf-bg-surface-tertiary, rgba(120, 120, 128, 0.12));
+  color: var(--sf-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.removePointBtn:hover {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
 }
 
 .measureField {
@@ -1453,66 +1754,74 @@
   line-height: 1.45;
 }
 
+/* ── OPay-Inspired Full-Width Bespoke Receipt ── */
 .receiptSummaryCard {
   width: 100%;
-  max-width: 380px;
+  max-width: 420px;
   margin: 0 auto 20px auto;
-  background: var(--sf-bg-surface, #FFFFFF);
-  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+  background: #FFFFFF !important;
+  color: #0F172A !important;
   border-radius: 18px;
-  padding: clamp(14px, 4vw, 20px);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  box-sizing: border-box;
+  overflow: hidden;
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
-  box-sizing: border-box;
 }
 
 :global([data-theme='dark']) .receiptSummaryCard {
-  background: var(--sf-bg-surface-secondary, #1C1C1E);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  background: #FFFFFF !important;
+  color: #0F172A !important;
 }
 
-.receiptRow {
+/* Scalloped Perforations */
+.receiptPerforationTop,
+.receiptPerforationBottom {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 13.5px;
-  gap: 8px;
+  height: 12px;
+  padding: 0 4px;
+  background: #FFFFFF;
+  overflow: hidden;
+  user-select: none;
 }
 
-.receiptMuted {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--sf-text-secondary);
+.perforationHoleTop {
+  width: 10px;
+  height: 10px;
+  background: #0F172A;
+  border-radius: 50%;
+  margin-top: -6px;
   flex-shrink: 0;
 }
 
-.receiptBold {
-  font-weight: 700;
-  color: var(--sf-text-primary);
-  text-align: right;
-  word-break: break-word;
+.perforationHoleBottom {
+  width: 10px;
+  height: 10px;
+  background: #0F172A;
+  border-radius: 50%;
+  margin-bottom: -6px;
+  flex-shrink: 0;
 }
 
-.receiptHighlight {
-  font-size: 16px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: #059669;
+.receiptCardBody {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
 }
 
-.receiptBrandRow {
+/* Header Row */
+.receiptHeaderRow {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  text-align: left;
-  padding-bottom: 4px;
   gap: 12px;
 }
 
-.receiptBrandInfo {
+.receiptShopBrandWrap {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1521,16 +1830,16 @@
 }
 
 .receiptShopLogo {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
   object-fit: cover;
-  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
-  background: #fff;
+  border: 1.5px solid #E2E8F0;
+  background: #F8FAFC;
   flex-shrink: 0;
 }
 
-.receiptBrandText {
+.receiptShopBrandMeta {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1539,22 +1848,24 @@
 
 .receiptShopName {
   font-family: var(--font-fraunces), Georgia, serif;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--sf-text-primary);
-  letter-spacing: -0.01em;
+  color: #0F172A;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.receiptShopPhone {
+.receiptShopSub {
   font-size: 11px;
   font-weight: 500;
-  color: var(--sf-text-secondary);
+  color: #64748B;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.receiptRefBadge {
+.receiptMetaCol {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1562,96 +1873,209 @@
   flex-shrink: 0;
 }
 
-.receiptRefLabel {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--sf-text-secondary);
-}
-
-.receiptRefId {
-  font-family: var(--font-mono, monospace);
+.receiptMetaTitle {
   font-size: 11.5px;
   font-weight: 700;
-  color: var(--sf-text-primary);
-  background: var(--sf-bg-surface-secondary, rgba(0, 0, 0, 0.05));
-  padding: 2px 7px;
-  border-radius: 6px;
+  color: #334155;
   letter-spacing: 0.02em;
 }
 
+.receiptMetaRef {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+  background: #F1F5F9;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+/* Centered Hero Amount Section */
+.receiptHeroAmountSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 6px 0 2px 0;
+}
+
+.receiptHeroAmount {
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #00B875;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.receiptHeroStatus {
+  margin-top: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0F172A;
+}
+
+.receiptHeroTimestamp {
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #64748B;
+}
+
+/* Dashed divider */
 .receiptDividerDashed {
   width: 100%;
-  border-bottom: 1.5px dashed var(--sf-border-light, rgba(0, 0, 0, 0.12));
+  border-bottom: 1px dashed #CBD5E1;
   margin: 2px 0;
 }
 
-:global([data-theme='dark']) .receiptDividerDashed {
-  border-bottom-color: rgba(255, 255, 255, 0.12);
-}
-
-.receiptGarmentsList {
+/* Details Table (Key-Value) */
+.receiptDetailsTable {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 12px;
 }
 
-.receiptGarmentSubRow {
+.receiptDetailItem {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  font-size: 13px;
-  color: var(--sf-text-primary);
-  gap: 8px;
+  align-items: flex-start;
+  gap: 14px;
+  font-size: 13.5px;
 }
 
-.receiptTrackingPreview {
-  margin-top: 4px;
-  padding: 8px 10px;
-  background: var(--sf-bg-surface-secondary, rgba(0, 0, 0, 0.03));
-  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.06));
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  text-decoration: none;
-  gap: 8px;
-  transition: all 0.15s ease;
-}
-
-.receiptTrackingPreview:hover {
-  background: var(--sf-brand-indigo-glow, rgba(99, 102, 241, 0.08));
-  border-color: var(--sf-brand-indigo, #6366F1);
-}
-
-.receiptTrackingLeft {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--sf-brand-indigo, #6366F1);
-}
-
-.receiptTrackingHint {
-  font-size: 10.5px;
-  color: var(--sf-text-secondary);
-}
-
-.receiptCardFooter {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding-top: 4px;
-  font-size: 10.5px;
+.receiptDetailLabel {
   font-weight: 500;
-  color: var(--sf-text-secondary);
+  color: #64748B;
+  flex-shrink: 0;
 }
 
-.receiptFooterCheck {
-  color: #10B981;
+.receiptDetailValueWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  min-width: 0;
+  gap: 2px;
+}
+
+.receiptDetailPrimary {
+  font-weight: 700;
+  color: #0F172A;
+  word-break: break-word;
+}
+
+.receiptDetailSecondary {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748B;
+  word-break: break-word;
+}
+
+.receiptDetailEmerald {
+  font-weight: 800;
+  color: #00B875;
+  font-variant-numeric: tabular-nums;
+}
+
+.receiptDetailDue {
+  font-weight: 800;
+  color: #DC2626;
+  font-variant-numeric: tabular-nums;
+}
+
+.receiptDetailMono {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: #334155;
+  letter-spacing: 0.03em;
+}
+
+/* Dual-Branding Trust Endorsement Footer */
+.receiptTrustEndorsement {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.receiptEndorsementHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.receiptPlatformBrand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.receiptPlatformLogo {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.receiptPlatformName {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #4F46E5;
+  letter-spacing: -0.01em;
+}
+
+.receiptVerifiedBadge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #059669;
+  background: #ECFDF5;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.receiptVerifiedCheck {
+  color: #059669;
+}
+
+.receiptTrustCopy {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.45;
+  color: #64748B;
+}
+
+.receiptTrackingBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-size: 10.5px;
+  color: #334155;
+}
+
+.receiptTrackingQrIcon {
+  color: #4F46E5;
+  flex-shrink: 0;
+}
+
+.receiptTrackingUrl {
+  font-family: var(--font-mono, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  color: #4338CA;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .receiptActionsGroup {
@@ -2469,6 +2893,50 @@
 :global([data-theme='dark']) .measurePill {
   background: rgba(255, 255, 255, 0.05);
   border-color: rgba(255, 255, 255, 0.08);
+}
+
+:global([data-theme='dark']) .variantBar {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+:global([data-theme='dark']) .variantPill {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--sf-text-secondary, #94a3b8);
+}
+
+:global([data-theme='dark']) .variantPill:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sf-text-primary, #f8fafc);
+}
+
+:global([data-theme='dark']) .variantPillActive {
+  background: var(--sf-brand-indigo, #6366f1) !important;
+  color: #ffffff !important;
+  border-color: var(--sf-brand-indigo, #6366f1) !important;
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.45) !important;
+}
+
+:global([data-theme='dark']) .addPointSelectContainer {
+  background: rgba(99, 102, 241, 0.06);
+  border-color: rgba(99, 102, 241, 0.35);
+}
+
+:global([data-theme='dark']) .addPointSelectContainer:hover,
+:global([data-theme='dark']) .addPointSelectContainer:focus-within {
+  background: rgba(99, 102, 241, 0.12);
+  border-color: var(--sf-brand-indigo, #818cf8);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+}
+
+:global([data-theme='dark']) .addPointIcon,
+:global([data-theme='dark']) .addPointChevron {
+  color: var(--sf-brand-indigo, #818cf8);
+}
+
+:global([data-theme='dark']) .addPointSelect {
+  color: var(--sf-brand-indigo, #818cf8);
 }
 
 :global([data-theme='dark']) .photoBox {

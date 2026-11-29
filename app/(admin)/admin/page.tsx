@@ -188,7 +188,7 @@ export default async function AdminOverviewPage({
                   return (
                     <tr key={shop.id}>
                       <td>
-                        <Link href={`/admin/organizations/${shop.id}`} className={styles.rowLink}>
+                        <Link href={`/admin/organizations/${shop.id}`} prefetch={false} className={styles.rowLink}>
                           {shop.name}
                         </Link>
                       </td>
@@ -207,7 +207,7 @@ export default async function AdminOverviewPage({
                       <td>{shop.orderCount}</td>
                       <td>{formatDate(shop.createdAt)}</td>
                       <td>
-                        <Link href={`/admin/organizations/${shop.id}`} className={styles.manageLink}>
+                        <Link href={`/admin/organizations/${shop.id}`} prefetch={false} className={styles.manageLink}>
                           <Symbol name="tune" size={12} />
                           <span>Manage & Overrides</span>
                         </Link>

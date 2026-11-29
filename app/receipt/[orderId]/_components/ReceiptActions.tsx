@@ -31,7 +31,20 @@ async function captureReceiptPng(): Promise<Blob> {
   root.setAttribute('data-theme', 'light');
   try {
     const { toBlob } = await import('html-to-image');
-    const blob = await toBlob(node, { pixelRatio: 2, backgroundColor: '#ffffff' });
+    const cardWidth = Math.min(Math.max(node.clientWidth || 400, 360), 440);
+    const blob = await toBlob(node, {
+      pixelRatio: 2.5,
+      backgroundColor: '#ffffff',
+      width: cardWidth,
+      style: {
+        width: `${cardWidth}px`,
+        maxWidth: `${cardWidth}px`,
+        margin: '0',
+        boxSizing: 'border-box',
+        boxShadow: 'none',
+        borderRadius: '0',
+      },
+    });
     if (!blob) throw new Error('Could not render receipt');
     return blob;
   } finally {

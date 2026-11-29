@@ -160,7 +160,7 @@ export default async function OrganizationsPage({
                 {rows.map((org) => (
                   <tr key={org.id}>
                     <td>
-                      <Link href={`/admin/organizations/${org.id}`} className={styles.rowLink}>
+                      <Link href={`/admin/organizations/${org.id}`} prefetch={false} className={styles.rowLink}>
                         {org.name}
                       </Link>
                     </td>

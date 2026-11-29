@@ -88,6 +88,12 @@ export default function OrderListCard({
   const isWithArtisan = embellishmentStatus?.toLowerCase().includes('artisan') || embellishmentStatus?.toLowerCase().includes('progress');
   const embellishmentType = embellishmentMatch ? embellishmentMatch[1].trim() : null;
 
+  const hasCraft = Boolean(order.craftTask?.required);
+  const craftType = order.craftTask?.type || embellishmentType || 'Craft';
+  const isCraftOutsourced = order.craftTask?.assignedType === 'external_vendor';
+  const craftStatus = order.craftTask?.status || (isWithArtisan ? 'in_progress' : null);
+  const craftVendorName = order.craftTask?.vendorName;
+
   const cleanOrderDetails = order.orderDetails
     .replace(/\[Fabric:\s*[^\]]+\]/i, '')
     .replace(/\[Embellishment:[^\]]+\]/i, '')
@@ -298,10 +304,21 @@ export default function OrderListCard({
                 <span>URGENT</span>
               </span>
             )}
-            {isWithArtisan && (
-              <span className={styles.artisanBadge} title={`With Specialist: ${embellishmentType || 'Specialist'}`}>
-                <Symbol name="diamond" size={10} fill />
-                <span>SPECIALIST ({truncateText(embellishmentType || 'BEADING', 10)})</span>
+            {(hasCraft || isWithArtisan) && (
+              <span
+                className={styles.artisanBadge}
+                title={
+                  isCraftOutsourced
+                    ? `At External Artisan: ${craftVendorName || 'Vendor'}. Expected return: ${order.craftTask?.expectedReturnDate || 'Pending'}`
+                    : `Craft Artisan: ${craftType}. Status: ${craftStatus || 'Active'}`
+                }
+              >
+                <Symbol name="palette" size={10} fill />
+                <span>
+                  {isCraftOutsourced
+                    ? `MARKET (${truncateText(craftVendorName || 'VENDOR', 10).toUpperCase()})`
+                    : `CRAFT (${truncateText(craftType, 10).toUpperCase()})`}
+                </span>
               </span>
             )}
             {order.batchId && (
@@ -407,12 +424,12 @@ export default function OrderListCard({
                 <Symbol name="texture" size={11} /> {truncateText(fabricNote, 18)}
               </span>
             )}
-            {embellishmentType && (
+            {(hasCraft || embellishmentType) && (
               <span
                 className={styles.embellishmentPill}
-                title={`Specialist Craft: ${embellishmentType} (${embellishmentStatus || 'Pending'})`}
+                title={`Craft Work: ${craftType} (${craftStatus || 'Pending'})`}
               >
-                <Symbol name="diamond" size={11} /> {truncateText(embellishmentType, 16)}
+                <Symbol name="palette" size={11} /> {truncateText(craftType, 16)}
               </span>
             )}
           </div>

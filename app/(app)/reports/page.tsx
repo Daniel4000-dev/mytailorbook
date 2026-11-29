@@ -5,9 +5,12 @@ import { useRouter } from 'next/navigation';
 import { getFinancialReport, type FinancialReport } from '@/app/actions';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { useData } from '@/contexts/DataContext';
+import { useAuth } from '@/contexts/AuthContext';
+import { getStaffDisplayRole } from '@/lib/types';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import { formatCurrency, getShopCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import DonutChart from './_components/DonutChart';
@@ -97,11 +100,25 @@ export default function ReportsPage() {
   const router = useRouter();
   const isDesktop = useIsDesktop();
   const { currentShop, orders } = useData();
+  const { user, isOwner } = useAuth();
 
   const [range, setRange] = useState<RangeKey>('month');
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
   const [report, setReport] = useState<FinancialReport | null>(null);
   const [hideFigures, setHideFigures] = useState<boolean>(false);
+
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
+  if (user && !isOwner && user.role !== 'Accountant') {
+    return (
+      <PageLayout width="narrow">
+        <PermissionDenied
+          requiredRole="owner_or_accountant"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
 
   useEffect(() => {
     let cancelled = false;

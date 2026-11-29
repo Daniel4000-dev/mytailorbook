@@ -133,7 +133,7 @@ export default function OwnerDashboard({
           </div>
           <div className={styles.heroRevenueBlock}>
             <div className={styles.heroRevenueHeader}>
-              <span className={styles.heroRevenueLabel}>Total Collected</span>
+              <span className={styles.heroRevenueLabel}>Collected This Month</span>
               <button
                 type="button"
                 onClick={(e) => {

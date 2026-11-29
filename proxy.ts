@@ -71,6 +71,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
+  // Fast-path: If an internal protected route is requested without any Supabase auth cookie,
+  // redirect immediately to /login without burning serverless CPU on a futile Supabase network round-trip.
+  if (!isPublic && !hasSupabaseAuthCookie(request)) {
+    const url = request.nextUrl.clone();
+    url.pathname = ROUTES.login;
+    url.search = '';
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
