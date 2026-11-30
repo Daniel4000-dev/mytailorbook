@@ -55,9 +55,13 @@ async function getServiceWorkerForPush(timeoutMs = 10000): Promise<ServiceWorker
   // 1. Check existing registration
   let reg = await navigator.serviceWorker.getRegistration();
 
-  // 2. If not registered yet, initiate registration
+  // 2. If not registered yet, initiate registration (cache-busted URL bypasses any prior cached 308 redirect)
   if (!reg) {
-    reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    try {
+      reg = await navigator.serviceWorker.register('/sw.js?v=3', { scope: '/' });
+    } catch {
+      reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    }
   }
 
   // 3. If already active, return immediately
@@ -177,7 +181,7 @@ export default function PushNotificationToggle() {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
     Promise.resolve().then(() => setSupported(true));
 
-    navigator.serviceWorker.register('/sw.js').then(async (registration) => {
+    navigator.serviceWorker.register('/sw.js?v=3', { scope: '/' }).then(async (registration) => {
       const existing = await registration.pushManager.getSubscription();
       if (existing) {
         setSubscribed(true);
