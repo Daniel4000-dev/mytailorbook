@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { parseVoiceTapeSpeech } from '@/lib/voiceTape';
+import { parseVoiceTapeSpeech, parseVoiceTapeSpeechMultiple } from '@/lib/voiceTape';
 import { triggerHaptic } from '@/lib/haptics';
 
 interface UseVoiceTapeOptions {
   allowedKeys?: string[];
   keyLabels?: Record<string, string>;
+  activeKey?: string | null;
   onPointCaptured: (key: string, value: string) => void;
   onCustomNoteCaptured?: (note: string) => void;
 }
@@ -14,6 +15,7 @@ interface UseVoiceTapeOptions {
 export function useVoiceTape({
   allowedKeys,
   keyLabels = {},
+  activeKey,
   onPointCaptured,
   onCustomNoteCaptured,
 }: UseVoiceTapeOptions) {
@@ -30,17 +32,22 @@ export function useVoiceTape({
 
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
+  const latestInterimRef = useRef('');
+  const lastCommittedInterimRef = useRef('');
+  const interimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const allowedKeysRef = useRef(allowedKeys);
   const keyLabelsRef = useRef(keyLabels);
+  const activeKeyRef = useRef(activeKey);
   const onPointCapturedRef = useRef(onPointCaptured);
   const onCustomNoteCapturedRef = useRef(onCustomNoteCaptured);
 
   useEffect(() => {
     allowedKeysRef.current = allowedKeys;
     keyLabelsRef.current = keyLabels;
+    activeKeyRef.current = activeKey;
     onPointCapturedRef.current = onPointCaptured;
     onCustomNoteCapturedRef.current = onCustomNoteCaptured;
-  }, [allowedKeys, keyLabels, onPointCaptured, onCustomNoteCaptured]);
+  }, [allowedKeys, keyLabels, activeKey, onPointCaptured, onCustomNoteCaptured]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -50,51 +57,94 @@ export function useVoiceTape({
     }
   }, []);
 
-  const handleSpeechResult = useCallback((transcript: string) => {
-    // First try matching with style-specific allowed keys
-    let parsed = parseVoiceTapeSpeech(transcript, allowedKeysRef.current);
-    // If not matched, try global tailor dictionary so tailor points outside default view are still captured
-    if (!parsed) {
-      parsed = parseVoiceTapeSpeech(transcript);
-    }
-    if (!parsed) return;
+  const handleSpeechResult = useCallback((transcript: string): boolean => {
+    const clean = transcript.trim();
+    if (!clean) return false;
 
-    if (parsed.matchedKey && parsed.value) {
-      const key = parsed.matchedKey;
-      const value = parsed.value;
-      const label = keyLabelsRef.current[key] || key;
-
-      triggerHaptic('success');
-      setLastCapture({ key, label, value });
-      onPointCapturedRef.current(key, value);
-      setInterimTranscript('');
-    } else if (parsed.isCustomNote && parsed.value && onCustomNoteCapturedRef.current) {
-      triggerHaptic('selection');
-      onCustomNoteCapturedRef.current(parsed.value);
-      setInterimTranscript('');
+    // 1. Try multi-point extraction with style-specific allowed keys first
+    let parsedList = parseVoiceTapeSpeechMultiple(clean, allowedKeysRef.current);
+    // 2. Fallback to global tailor dictionary if no allowed key matched
+    if (parsedList.length === 0) {
+      parsedList = parseVoiceTapeSpeechMultiple(clean);
     }
+    if (parsedList.length === 0) {
+      const single = parseVoiceTapeSpeech(clean, allowedKeysRef.current) || parseVoiceTapeSpeech(clean);
+      if (single) parsedList = [single];
+    }
+    if (parsedList.length === 0) return false;
+
+    let capturedAny = false;
+    for (const parsed of parsedList) {
+      if (parsed.matchedKey && parsed.value) {
+        const key = parsed.matchedKey;
+        const value = parsed.value;
+        const label = keyLabelsRef.current[key] || key;
+
+        triggerHaptic('success');
+        setLastCapture({ key, label, value });
+        onPointCapturedRef.current(key, value);
+        capturedAny = true;
+      } else if (!parsed.matchedKey && !parsed.isCustomNote && parsed.value) {
+        // Standalone spoken number (e.g. "42" or "38.5") -> assign to active focused field or first allowed field
+        const targetKey = activeKeyRef.current || allowedKeysRef.current?.[0];
+        if (targetKey) {
+          const value = parsed.value;
+          const label = keyLabelsRef.current[targetKey] || targetKey;
+          triggerHaptic('success');
+          setLastCapture({ key: targetKey, label, value });
+          onPointCapturedRef.current(targetKey, value);
+          capturedAny = true;
+        }
+      } else if (parsed.isCustomNote && parsed.value && onCustomNoteCapturedRef.current) {
+        triggerHaptic('selection');
+        onCustomNoteCapturedRef.current(parsed.value);
+        capturedAny = true;
+      }
+    }
+
+    if (capturedAny) {
+      setInterimTranscript('');
+      latestInterimRef.current = '';
+      setErrorMessage(null);
+    }
+    return capturedAny;
   }, []);
 
   const stopListening = useCallback(() => {
+    if (interimTimerRef.current) {
+      clearTimeout(interimTimerRef.current);
+      interimTimerRef.current = null;
+    }
+    // Commit any pending interim speech before closing microphone
+    if (latestInterimRef.current && latestInterimRef.current !== lastCommittedInterimRef.current) {
+      const pending = latestInterimRef.current;
+      lastCommittedInterimRef.current = pending;
+      handleSpeechResult(pending);
+    }
     isListeningRef.current = false;
     setIsListening(false);
     setInterimTranscript('');
+    latestInterimRef.current = '';
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.abort();
+        recognitionRef.current.stop();
       } catch {
-        // ignore
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
       }
       recognitionRef.current = null;
     }
-  }, []);
+  }, [handleSpeechResult]);
 
   const startListening = useCallback(() => {
     if (typeof window === 'undefined') return;
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
       setIsSupported(false);
-      setErrorMessage('Voice recognition is not supported on this browser.');
+      setErrorMessage('Live mic stream is unavailable on this browser. Use the dictation box below with your keyboard mic.');
       return;
     }
 
@@ -105,19 +155,23 @@ export function useVoiceTape({
         } catch {
           // ignore
         }
+        recognitionRef.current = null;
       }
 
       setErrorMessage(null);
+      latestInterimRef.current = '';
+      lastCommittedInterimRef.current = '';
+
       const rec = new SpeechRec();
       rec.continuous = true;
       rec.interimResults = true;
+      // Use device/browser English locale so iOS WebKit never rejects with language-not-supported
+      const browserLang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+      rec.lang = browserLang.startsWith('en') ? browserLang : 'en-US';
 
-      // Safe Nigerian English locale with fallback for Safari / iOS
-      try {
-        rec.lang = 'en-NG';
-      } catch {
-        rec.lang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
-      }
+      // Set listening state immediately for responsive button feedback
+      isListeningRef.current = true;
+      setIsListening(true);
 
       rec.onstart = () => {
         isListeningRef.current = true;
@@ -130,48 +184,75 @@ export function useVoiceTape({
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           const item = event.results[i];
           if (item.isFinal) {
-            const transcript = item[0]?.transcript || '';
-            handleSpeechResult(transcript);
+            const transcript = (item[0]?.transcript || '').trim();
+            if (transcript && transcript !== lastCommittedInterimRef.current) {
+              if (interimTimerRef.current) {
+                clearTimeout(interimTimerRef.current);
+                interimTimerRef.current = null;
+              }
+              lastCommittedInterimRef.current = transcript;
+              handleSpeechResult(transcript);
+            }
           } else {
             currentInterim += item[0]?.transcript || '';
           }
         }
-        if (currentInterim) {
-          setInterimTranscript(currentInterim);
+        const trimmedInterim = currentInterim.trim();
+        if (trimmedInterim) {
+          latestInterimRef.current = trimmedInterim;
+          setInterimTranscript(trimmedInterim);
+          if (interimTimerRef.current) {
+            clearTimeout(interimTimerRef.current);
+          }
+          // On iOS Safari, continuous SpeechRecognition often delays isFinal; commit valid measurements after 1s pause
+          interimTimerRef.current = setTimeout(() => {
+            if (latestInterimRef.current && latestInterimRef.current !== lastCommittedInterimRef.current) {
+              const candidate = latestInterimRef.current;
+              const captured = handleSpeechResult(candidate);
+              if (captured) {
+                lastCommittedInterimRef.current = candidate;
+              }
+            }
+          }, 1000);
         }
       };
 
       rec.onerror = (event: any) => {
-        if (event.error === 'no-speech') {
+        const errCode = event?.error;
+        if (errCode === 'no-speech') {
           // User paused while measuring - keep session alive
           return;
         }
-
-        if (event.error === 'not-allowed') {
-          isListeningRef.current = false;
-          setIsListening(false);
-          setErrorMessage('Microphone access was blocked. Please enable microphone permissions in your browser.');
+        if (errCode === 'aborted') {
           return;
         }
 
-        if (event.error === 'language-not-supported') {
-          try {
-            rec.lang = 'en-US';
-            rec.start();
-            return;
-          } catch {
-            // fallback failed
-          }
-        }
+        isListeningRef.current = false;
+        setIsListening(false);
 
-        // On other non-critical errors, don't kill unless aborted
-        if (event.error === 'aborted') {
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          setErrorMessage('Browser live mic is restricted in this mode. Tap the dictation box below and use your keyboard microphone.');
           return;
         }
+        if (errCode === 'audio-capture') {
+          setErrorMessage('No microphone was detected. You can still dictate or type in the box below.');
+          return;
+        }
+        if (errCode === 'network') {
+          setErrorMessage('Voice service connection interrupted. Tap mic to retry or use the dictation box below.');
+          return;
+        }
+        setErrorMessage('Live mic paused. Tap mic to retry or use the dictation box below.');
       };
 
       rec.onend = () => {
-        // If user didn't explicitly call stopListening, auto-restart to stay hands-free
+        // Flush any uncommitted interim transcript when recognition session ends
+        if (latestInterimRef.current && latestInterimRef.current !== lastCommittedInterimRef.current) {
+          const pending = latestInterimRef.current;
+          lastCommittedInterimRef.current = pending;
+          handleSpeechResult(pending);
+        }
+        // If user didn't explicitly call stopListening and no fatal error occurred, auto-restart
         if (isListeningRef.current) {
           try {
             rec.start();
@@ -185,12 +266,11 @@ export function useVoiceTape({
       };
 
       recognitionRef.current = rec;
-      isListeningRef.current = true;
       rec.start();
     } catch {
       isListeningRef.current = false;
       setIsListening(false);
-      setErrorMessage('Could not start voice recognition. Please try again.');
+      setErrorMessage('Could not start live microphone. Use the dictation box below with your keyboard mic.');
     }
   }, [handleSpeechResult]);
 
@@ -211,6 +291,9 @@ export function useVoiceTape({
 
   useEffect(() => {
     return () => {
+      if (interimTimerRef.current) {
+        clearTimeout(interimTimerRef.current);
+      }
       isListeningRef.current = false;
       if (recognitionRef.current) {
         try {
@@ -230,6 +313,7 @@ export function useVoiceTape({
     startListening,
     stopListening,
     toggleListening,
+    processManualTranscript: handleSpeechResult,
     lastCapture,
     undoLastCapture,
   };

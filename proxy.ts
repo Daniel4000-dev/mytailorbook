@@ -62,6 +62,26 @@ function hasSupabaseAuthCookie(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Never redirect or auth-gate the Service Worker script, static media folders, or public metadata files.
+  // Redirecting /sw.js across subdomains (e.g. app.mystitchbooks.com/sw.js -> mystitchbooks.com/sw.js)
+  // violates the W3C Service Worker specification and causes "Script https://app.mystitchbooks.com/sw.js load failed".
+  if (
+    pathname === '/sw.js' ||
+    pathname.startsWith('/swe-worker-') ||
+    pathname.startsWith('/workbox-') ||
+    pathname.startsWith('/sounds/') ||
+    pathname.startsWith('/mascots/') ||
+    pathname.startsWith('/images/') ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/models/') ||
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/robots.txt' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/llms.txt'
+  ) {
+    return NextResponse.next({ request });
+  }
+
   const domainRedirect = crossDomainRedirect(request);
   if (domainRedirect) return domainRedirect;
 
@@ -179,6 +199,6 @@ export const config = {
      *   Googlebot has no session cookie and must see the raw file, not a
      *   /login redirect)
      */
-    '/((?!_next/static|_next/image|favicon.ico|app-icon-light.ico|app-icon-dark.ico|apple-touch-icon.png|images/|icons/|models/|manifest.webmanifest|api/|google[a-z0-9]+\\.html).*)',
+    '/((?!_next/static|_next/image|sw\\.js|swe-worker-.*\\.js|workbox-.*\\.js|favicon\\.ico|app-icon-light\\.ico|app-icon-dark\\.ico|apple-touch-icon\\.png|images/|icons/|models/|mascots/|sounds/|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|llms\\.txt|api/|google[a-z0-9]+\\.html).*)',
   ],
 };

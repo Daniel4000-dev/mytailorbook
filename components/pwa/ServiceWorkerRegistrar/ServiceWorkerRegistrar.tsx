@@ -14,7 +14,7 @@ export default function ServiceWorkerRegistrar() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
+      .register('/sw.js?v=3', { scope: '/' })
       .then((reg) => {
         if (reg.waiting) {
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });

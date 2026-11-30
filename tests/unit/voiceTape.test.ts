@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest';
-import { parseSpokenNumber, parseVoiceTapeSpeech } from '@/lib/voiceTape';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import React from 'react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { parseSpokenNumber, parseVoiceTapeSpeech, parseVoiceTapeSpeechMultiple } from '@/lib/voiceTape';
+import VoiceTapeHUD from '@/components/orders/VoiceTapeHUD/VoiceTapeHUD';
+
+afterEach(() => {
+  cleanup();
+});
 
 describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
   describe('parseSpokenNumber', () => {
@@ -158,6 +165,100 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
     it('safely filters out ambient shop chatter with no numbers', () => {
       const res = parseVoiceTapeSpeech('Chinedu where is my tailor chalk');
       expect(res).toBeNull();
+    });
+
+    it('extracts multiple measurement points from a single continuous spoken phrase', () => {
+      const results = parseVoiceTapeSpeechMultiple(
+        'Chest 42, Waist 36 and half, Shoulder 18.5, Sleeve 25',
+        ['chest', 'waist', 'shoulder', 'sleeveLength']
+      );
+      expect(results).toHaveLength(4);
+      expect(results[0]).toMatchObject({ matchedKey: 'chest', value: '42' });
+      expect(results[1]).toMatchObject({ matchedKey: 'waist', value: '36.5' });
+      expect(results[2]).toMatchObject({ matchedKey: 'shoulder', value: '18.5' });
+      expect(results[3]).toMatchObject({ matchedKey: 'sleeveLength', value: '25' });
+    });
+
+    it('preserves decimals when speech recognizer appends trailing periods or unit words', () => {
+      expect(parseSpokenNumber('42.5.')).toBe(42.5);
+      expect(parseSpokenNumber('18.5 inches')).toBe(18.5);
+      const res = parseVoiceTapeSpeech('shoulder 18.5.');
+      expect(res).toEqual({
+        matchedKey: 'shoulder',
+        value: '18.5',
+        rawText: 'shoulder 18.5.',
+      });
+    });
+  });
+
+  describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
+    it('Rich Data State: toggles listening when clicking the full header bar, supports manual dictation, undo, and stepper', () => {
+      const onToggle = vi.fn();
+      const onUndo = vi.fn();
+      const onNudge = vi.fn();
+      const onNext = vi.fn();
+      const onManual = vi.fn().mockReturnValue(true);
+
+      render(
+        React.createElement(VoiceTapeHUD, {
+          isListening: true,
+          onToggleListening: onToggle,
+          lastCapture: { key: 'chest', label: 'Chest', value: '42' },
+          onUndoLastCapture: onUndo,
+          activePoint: { key: 'waist', label: 'Waist', value: '36' },
+          onNudgeActive: onNudge,
+          onNextActive: onNext,
+          isSupported: true,
+          interimTranscript: 'waist 36',
+          onManualDictation: onManual,
+        })
+      );
+
+      expect(screen.getByText('Voice Tape Active')).toBeDefined();
+      expect(screen.getByText(/Listening: "waist 36"/)).toBeDefined();
+      expect(screen.getByText(/Chest: 42/)).toBeDefined();
+
+      // Clicking the full bar triggers toggle
+      fireEvent.click(screen.getByText('Voice Tape Active'));
+      expect(onToggle).toHaveBeenCalledTimes(1);
+
+      // Typing/dictating into the dictation input and clicking Apply
+      const input = screen.getByLabelText('Voice dictation measurement input');
+      fireEvent.change(input, { target: { value: 'Chest 42, Waist 36' } });
+      fireEvent.click(screen.getByText('Apply'));
+      expect(onManual).toHaveBeenCalledWith('Chest 42, Waist 36');
+
+      // Undo and stepper controls
+      fireEvent.click(screen.getByText('Undo'));
+      expect(onUndo).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByLabelText('Increase by half inch'));
+      expect(onNudge).toHaveBeenCalledWith(0.5);
+      fireEvent.click(screen.getByLabelText('Next measurement point'));
+      expect(onNext).toHaveBeenCalledTimes(1);
+    });
+
+    it('Sparse & Edge-Case State: opens dictation box fallback when Web Speech API is restricted or unsupported', () => {
+      const onToggle = vi.fn();
+      const onManual = vi.fn().mockReturnValue(true);
+
+      render(
+        React.createElement(VoiceTapeHUD, {
+          isListening: false,
+          onToggleListening: onToggle,
+          lastCapture: null,
+          onUndoLastCapture: vi.fn(),
+          isSupported: false,
+          errorMessage: 'Browser live mic is restricted in this mode.',
+          onManualDictation: onManual,
+        })
+      );
+
+      expect(screen.getByText('Browser live mic is restricted in this mode.')).toBeDefined();
+      const input = screen.getByLabelText('Voice dictation measurement input');
+      expect(input).toBeDefined();
+      fireEvent.change(input, { target: { value: 'shoulder 19' } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onManual).toHaveBeenCalledWith('shoulder 19');
     });
   });
 });

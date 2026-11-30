@@ -84,7 +84,12 @@ const NUMBER_WORDS: Record<string, number> = {
  * into a standard clean decimal string (e.g. "42.5").
  */
 export function parseSpokenNumber(text: string): number | null {
-  const clean = text.toLowerCase().trim();
+  const clean = text
+    .toLowerCase()
+    .replace(/\b(?:inches|inch|in)\b/g, ' ')
+    .replace(/["″”’:;!?]+/g, ' ')
+    .replace(/[.,]+\s*$/, '')
+    .trim();
   if (!clean) return null;
 
   // Direct numeric match: e.g. "42", "42.5", "42,5"
@@ -98,24 +103,25 @@ export function parseSpokenNumber(text: string): number | null {
   let fractionBonus = 0;
   let baseText = clean;
 
-  if (/\b(?:and\s+three\s+quarters?|three\s+quarters?|point\s+seven\s+five|\.75)\b/.test(baseText)) {
+  if (/\b(?:and\s+three\s+quarters?|three\s+quarters?|point\s+seven\s+five|\.75|3\/4)\b/.test(baseText)) {
     fractionBonus = 0.75;
-    baseText = baseText.replace(/\b(?:and\s+three\s+quarters?|three\s+quarters?|point\s+seven\s+five|\.75)\b/g, '');
-  } else if (/\b(?:and\s+a\s+quarter|and\s+quarter|quarter|point\s+two\s+five|\.25)\b/.test(baseText)) {
+    baseText = baseText.replace(/\b(?:and\s+three\s+quarters?|three\s+quarters?|point\s+seven\s+five|\.75|3\/4)\b/g, '');
+  } else if (/\b(?:and\s+a\s+quarter|and\s+quarter|quarter|point\s+two\s+five|\.25|1\/4)\b/.test(baseText)) {
     fractionBonus = 0.25;
-    baseText = baseText.replace(/\b(?:and\s+a\s+quarter|and\s+quarter|quarter|point\s+two\s+five|\.25)\b/g, '');
-  } else if (/\b(?:and\s+a\s+half|and\s+half|half|point\s+five|point\s+5|dot\s+five|\.5)\b/.test(baseText)) {
+    baseText = baseText.replace(/\b(?:and\s+a\s+quarter|and\s+quarter|quarter|point\s+two\s+five|\.25|1\/4)\b/g, '');
+  } else if (/\b(?:and\s+a\s+half|and\s+half|half|point\s+five|point\s+5|dot\s+five|\.5|1\/2|½)\b/.test(baseText)) {
     fractionBonus = 0.5;
-    baseText = baseText.replace(/\b(?:and\s+a\s+half|and\s+half|half|point\s+five|point\s+5|dot\s+five|\.5)\b/g, '');
-  } else if (/\b(?:and\s+an?\s+eighth|one\s+eighth|eighth|\.125)\b/.test(baseText)) {
+    baseText = baseText.replace(/\b(?:and\s+a\s+half|and\s+half|half|point\s+five|point\s+5|dot\s+five|\.5|1\/2|½)\b/g, '');
+  } else if (/\b(?:and\s+an?\s+eighth|one\s+eighth|eighth|\.125|1\/8)\b/.test(baseText)) {
     fractionBonus = 0.125;
-    baseText = baseText.replace(/\b(?:and\s+an?\s+eighth|one\s+eighth|eighth|\.125)\b/g, '');
+    baseText = baseText.replace(/\b(?:and\s+an?\s+eighth|one\s+eighth|eighth|\.125|1\/8)\b/g, '');
   }
 
-  // Check if remaining baseText has numeric digits: e.g. "42" left over
-  const leftoverDigits = baseText.match(/\b\d+\b/);
+  // Check if remaining baseText has numeric digits (including decimal): e.g. "42" or "42.5" left over
+  const leftoverDigits = baseText.match(/\b(\d+(?:[.,]\d+)?)\b/);
   if (leftoverDigits) {
-    return parseInt(leftoverDigits[0], 10) + fractionBonus;
+    const parsedNum = parseFloat(leftoverDigits[1].replace(',', '.'));
+    return isFinite(parsedNum) ? parsedNum + fractionBonus : null;
   }
 
   // Evaluate word tokens: e.g. "forty two"
@@ -246,4 +252,88 @@ export function parseVoiceTapeSpeech(
 
   // Unrelated chatter or unparseable noise -> safely ignore
   return null;
+}
+
+/**
+ * Extracts multiple measurement points from a single continuous spoken or dictated phrase
+ * (e.g. "Chest 42, Waist 36 and half, Shoulder 18.5, Sleeve 25").
+ */
+export function parseVoiceTapeSpeechMultiple(
+  spokenPhrase: string,
+  allowedKeys?: string[]
+): VoiceTapeParseResult[] {
+  const trimmed = spokenPhrase.trim();
+  if (!trimmed) return [];
+
+  const lower = trimmed.toLowerCase();
+
+  // Build candidate (key, alias) pairs sorted by alias length descending so specific terms
+  // ("short sleeve", "round hand", "knee length") match before generic substrings ("sleeve", "hand", "knee").
+  const candidates: { key: string; alias: string }[] = [];
+  for (const [rawKey, aliases] of Object.entries(TAILOR_TERM_MAP)) {
+    let key = rawKey;
+    if (allowedKeys && allowedKeys.length > 0 && !allowedKeys.includes(key)) {
+      if (key === 'bust' && allowedKeys.includes('chest')) {
+        key = 'chest';
+      } else if (key === 'chest' && allowedKeys.includes('bust')) {
+        key = 'bust';
+      } else {
+        continue;
+      }
+    }
+    for (const alias of aliases) {
+      candidates.push({ key, alias });
+    }
+  }
+  candidates.sort((a, b) => b.alias.length - a.alias.length);
+
+  const hits: { key: string; alias: string; start: number; end: number }[] = [];
+  for (const { key, alias } of candidates) {
+    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`\\b${escaped}\\b`, 'gi');
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(lower)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+      const overlaps = hits.some((h) => start < h.end && end > h.start);
+      if (!overlaps) {
+        hits.push({ key, alias, start, end });
+      }
+    }
+  }
+
+  if (hits.length <= 1) {
+    const single = parseVoiceTapeSpeech(spokenPhrase, allowedKeys);
+    return single ? [single] : [];
+  }
+
+  hits.sort((a, b) => a.start - b.start);
+  const results: VoiceTapeParseResult[] = [];
+
+  for (let i = 0; i < hits.length; i++) {
+    const current = hits[i];
+    const nextStart = i + 1 < hits.length ? hits[i + 1].start : lower.length;
+    const rawSegment = lower
+      .slice(current.end, nextStart)
+      .replace(/^[\s,.:;=-]+/, '')
+      .replace(/^(?:is|at|equals?)\b\s*/i, '')
+      .replace(/[\s,.;]+$/, '')
+      .trim();
+
+    const num = parseSpokenNumber(rawSegment);
+    if (num !== null && num >= 5 && num <= 90) {
+      results.push({
+        matchedKey: current.key,
+        value: String(num % 1 === 0 ? num : Number(num.toFixed(2))),
+        rawText: `${current.alias} ${rawSegment}`.trim(),
+      });
+    }
+  }
+
+  if (results.length > 0) {
+    return results;
+  }
+
+  const fallback = parseVoiceTapeSpeech(spokenPhrase, allowedKeys);
+  return fallback ? [fallback] : [];
 }

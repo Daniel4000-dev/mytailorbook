@@ -671,17 +671,30 @@ export default function UnifiedNewOrderForm() {
     errorMessage: voiceErrorMessage,
     startListening,
     stopListening,
+    processManualTranscript,
     lastCapture,
     undoLastCapture,
   } = useVoiceTape({
     allowedKeys: voiceAllowedKeys,
     keyLabels: voiceKeyLabels,
+    activeKey:
+      activeMeasureFocus?.garmentId === (activeVoiceGarmentId || garments[0]?.id)
+        ? activeMeasureFocus.key
+        : null,
     onPointCaptured: (key, val) => {
       const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
       handleMeasureChange(gId, key, val);
-      setActiveMeasureFocus({ garmentId: gId, key });
-      measureInputRefs.current[gId]?.[key]?.focus();
+      setActiveMeasureFocus((prev) => {
+        if (prev?.garmentId === gId && prev.key === key) {
+          const idx = currentVoiceSpec.findIndex((p) => p.key === key);
+          const nextPt = idx >= 0 ? currentVoiceSpec[idx + 1] : null;
+          if (nextPt) {
+            return { garmentId: gId, key: nextPt.key };
+          }
+        }
+        return { garmentId: gId, key };
+      });
     },
     onCustomNoteCaptured: (note) => {
       const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
@@ -725,7 +738,7 @@ export default function UnifiedNewOrderForm() {
     if (!activeMeasureFocus) return;
     const g = garments.find((x) => x.id === activeMeasureFocus.garmentId);
     if (!g) return;
-    const spec = getSpecPointsForStyle(g.styleName);
+    const spec = getSpecPointsForStyle(g.styleName, g.sleeveVariant, g.bottomVariant, g.extraPointKeys);
     const idx = spec.findIndex((p) => p.key === activeMeasureFocus.key);
     const nextPt = spec[idx + 1];
     if (nextPt) {
@@ -2133,6 +2146,12 @@ export default function UnifiedNewOrderForm() {
                           } else {
                             setActiveVoiceGarmentId(garment.id);
                             activeVoiceGarmentIdRef.current = garment.id;
+                            if (!activeMeasureFocus || activeMeasureFocus.garmentId !== garment.id) {
+                              const firstEmpty = specPoints.find((p) => !garment.measures[p.key]) || specPoints[0];
+                              if (firstEmpty) {
+                                setActiveMeasureFocus({ garmentId: garment.id, key: firstEmpty.key });
+                              }
+                            }
                             if (!isListening) {
                               startListening();
                             }
@@ -2146,6 +2165,11 @@ export default function UnifiedNewOrderForm() {
                         isSupported={isVoiceSupported}
                         interimTranscript={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? interimTranscript : undefined}
                         errorMessage={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? voiceErrorMessage : null}
+                        onManualDictation={(phrase) => {
+                          setActiveVoiceGarmentId(garment.id);
+                          activeVoiceGarmentIdRef.current = garment.id;
+                          return processManualTranscript(phrase);
+                        }}
                       />
 
                       {/* Smart Style Variation Pill Bars */}
@@ -2248,42 +2272,42 @@ export default function UnifiedNewOrderForm() {
                                 )}
                               </div>
                               <div className={styles.measureField}>
-                              <input
-                                id={`m-${garment.id}-${pt.key}`}
-                                ref={(el) => {
-                                  if (!measureInputRefs.current[garment.id]) measureInputRefs.current[garment.id] = {};
-                                  measureInputRefs.current[garment.id][pt.key] = el;
-                                }}
-                                type="text"
-                                inputMode="decimal"
-                                enterKeyHint={ptIdx < specPoints.length - 1 ? 'next' : 'done'}
-                                placeholder="—"
-                                className={styles.measureInput}
-                                value={garment.measures[pt.key] || ''}
-                                onFocus={() => setActiveMeasureFocus({ garmentId: garment.id, key: pt.key })}
-                                onChange={(e) => handleMeasureChange(garment.id, pt.key, e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    const nextPoint = specPoints[ptIdx + 1];
-                                    if (nextPoint && measureInputRefs.current[garment.id]?.[nextPoint.key]) {
-                                      measureInputRefs.current[garment.id][nextPoint.key]?.focus();
-                                    } else {
-                                      const notesEl = document.getElementById(`notes-${garment.id}`);
-                                      if (notesEl) {
-                                        notesEl.focus();
+                                <input
+                                  id={`m-${garment.id}-${pt.key}`}
+                                  ref={(el) => {
+                                    if (!measureInputRefs.current[garment.id]) measureInputRefs.current[garment.id] = {};
+                                    measureInputRefs.current[garment.id][pt.key] = el;
+                                  }}
+                                  type="text"
+                                  inputMode="decimal"
+                                  enterKeyHint={ptIdx < specPoints.length - 1 ? 'next' : 'done'}
+                                  placeholder="—"
+                                  className={styles.measureInput}
+                                  value={garment.measures[pt.key] || ''}
+                                  onFocus={() => setActiveMeasureFocus({ garmentId: garment.id, key: pt.key })}
+                                  onChange={(e) => handleMeasureChange(garment.id, pt.key, e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      const nextPoint = specPoints[ptIdx + 1];
+                                      if (nextPoint && measureInputRefs.current[garment.id]?.[nextPoint.key]) {
+                                        measureInputRefs.current[garment.id][nextPoint.key]?.focus();
                                       } else {
-                                        e.currentTarget.blur();
+                                        const notesEl = document.getElementById(`notes-${garment.id}`);
+                                        if (notesEl) {
+                                          notesEl.focus();
+                                        } else {
+                                          e.currentTarget.blur();
+                                        }
                                       }
                                     }
-                                  }
-                                }}
-                              />
-                              <span className={styles.inchSymbol}>IN</span>
+                                  }}
+                                />
+                                <span className={styles.inchSymbol}>IN</span>
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
                       </div>
 
                       {/* + Add a measurement point */}
