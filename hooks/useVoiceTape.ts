@@ -144,7 +144,7 @@ export function useVoiceTape({
     const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
       setIsSupported(false);
-      setErrorMessage('Live mic stream is unavailable on this browser. Use the dictation box below with your keyboard mic.');
+      setErrorMessage('Voice input is not supported on this browser. Use the measurement fields below.');
       return;
     }
 
@@ -231,18 +231,18 @@ export function useVoiceTape({
         setIsListening(false);
 
         if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-          setErrorMessage('Browser live mic is restricted in this mode. Tap the dictation box below and use your keyboard microphone.');
+          setErrorMessage('Microphone access is blocked. Allow the microphone (and Speech Recognition on iPhone) for this app in Settings, then tap the mic again.');
           return;
         }
         if (errCode === 'audio-capture') {
-          setErrorMessage('No microphone was detected. You can still dictate or type in the box below.');
+          setErrorMessage('No microphone was detected on this device.');
           return;
         }
         if (errCode === 'network') {
-          setErrorMessage('Voice service connection interrupted. Tap mic to retry or use the dictation box below.');
+          setErrorMessage('Voice service could not connect. Check your internet and tap the mic again.');
           return;
         }
-        setErrorMessage('Live mic paused. Tap mic to retry or use the dictation box below.');
+        setErrorMessage('Voice stopped unexpectedly. Tap the mic to try again.');
       };
 
       rec.onend = () => {
@@ -270,7 +270,7 @@ export function useVoiceTape({
     } catch {
       isListeningRef.current = false;
       setIsListening(false);
-      setErrorMessage('Could not start live microphone. Use the dictation box below with your keyboard mic.');
+      setErrorMessage('Could not start the microphone. Tap the mic to try again.');
     }
   }, [handleSpeechResult]);
 

@@ -671,7 +671,6 @@ export default function UnifiedNewOrderForm() {
     errorMessage: voiceErrorMessage,
     startListening,
     stopListening,
-    processManualTranscript,
     lastCapture,
     undoLastCapture,
   } = useVoiceTape({
@@ -2165,11 +2164,6 @@ export default function UnifiedNewOrderForm() {
                         isSupported={isVoiceSupported}
                         interimTranscript={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? interimTranscript : undefined}
                         errorMessage={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? voiceErrorMessage : null}
-                        onManualDictation={(phrase) => {
-                          setActiveVoiceGarmentId(garment.id);
-                          activeVoiceGarmentIdRef.current = garment.id;
-                          return processManualTranscript(phrase);
-                        }}
                       />
 
                       {/* Smart Style Variation Pill Bars */}

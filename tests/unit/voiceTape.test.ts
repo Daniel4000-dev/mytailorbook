@@ -192,12 +192,11 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
   });
 
   describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
-    it('Rich Data State: toggles listening when clicking the full header bar, supports manual dictation, undo, and stepper', () => {
+    it('Rich Data State: tapping the mic button or the bar toggles listening; undo and stepper work', () => {
       const onToggle = vi.fn();
       const onUndo = vi.fn();
       const onNudge = vi.fn();
       const onNext = vi.fn();
-      const onManual = vi.fn().mockReturnValue(true);
 
       render(
         React.createElement(VoiceTapeHUD, {
@@ -210,7 +209,6 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
           onNextActive: onNext,
           isSupported: true,
           interimTranscript: 'waist 36',
-          onManualDictation: onManual,
         })
       );
 
@@ -218,17 +216,11 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
       expect(screen.getByText(/Listening: "waist 36"/)).toBeDefined();
       expect(screen.getByText(/Chest: 42/)).toBeDefined();
 
-      // Clicking the full bar triggers toggle
       fireEvent.click(screen.getByText('Voice Tape Active'));
       expect(onToggle).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByLabelText('Stop Voice Tape'));
+      expect(onToggle).toHaveBeenCalledTimes(2);
 
-      // Typing/dictating into the dictation input and clicking Apply
-      const input = screen.getByLabelText('Voice dictation measurement input');
-      fireEvent.change(input, { target: { value: 'Chest 42, Waist 36' } });
-      fireEvent.click(screen.getByText('Apply'));
-      expect(onManual).toHaveBeenCalledWith('Chest 42, Waist 36');
-
-      // Undo and stepper controls
       fireEvent.click(screen.getByText('Undo'));
       expect(onUndo).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByLabelText('Increase by half inch'));
@@ -237,9 +229,8 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
       expect(onNext).toHaveBeenCalledTimes(1);
     });
 
-    it('Sparse & Edge-Case State: opens dictation box fallback when Web Speech API is restricted or unsupported', () => {
+    it('Edge-Case State: shows the real error and never renders a keyboard dictation box', () => {
       const onToggle = vi.fn();
-      const onManual = vi.fn().mockReturnValue(true);
 
       render(
         React.createElement(VoiceTapeHUD, {
@@ -247,18 +238,17 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
           onToggleListening: onToggle,
           lastCapture: null,
           onUndoLastCapture: vi.fn(),
-          isSupported: false,
-          errorMessage: 'Browser live mic is restricted in this mode.',
-          onManualDictation: onManual,
+          isSupported: true,
+          errorMessage: 'Microphone access is blocked.',
         })
       );
 
-      expect(screen.getByText('Browser live mic is restricted in this mode.')).toBeDefined();
-      const input = screen.getByLabelText('Voice dictation measurement input');
-      expect(input).toBeDefined();
-      fireEvent.change(input, { target: { value: 'shoulder 19' } });
-      fireEvent.keyDown(input, { key: 'Enter' });
-      expect(onManual).toHaveBeenCalledWith('shoulder 19');
+      expect(screen.getByText('Microphone access is blocked.')).toBeDefined();
+      expect(screen.queryByLabelText('Voice dictation measurement input')).toBeNull();
+      expect(screen.queryByText('Apply')).toBeNull();
+
+      fireEvent.click(screen.getByLabelText('Start Voice Tape Dictation'));
+      expect(onToggle).toHaveBeenCalledTimes(1);
     });
   });
 });
