@@ -140,7 +140,7 @@ describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
       />
     );
 
-    expect(screen.getByText('Voice not supported on this browser (use dial)')).toBeDefined();
+    expect(screen.getByText('Voice not supported on this browser (use the fields below)')).toBeDefined();
   });
 });
 
