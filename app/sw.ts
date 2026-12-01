@@ -4,6 +4,7 @@ import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
 import {
   Serwist,
   CacheFirst,
+  NetworkFirst,
   StaleWhileRevalidate,
   ExpirationPlugin,
   CacheableResponsePlugin,
@@ -84,7 +85,10 @@ const imageRuntimeCache = [
     }),
   },
   // 4. App Shell & PWA Route Documents (Dashboard, Customers, Production, Fabrics, Settings)
-  // StaleWhileRevalidate gives instantaneous 0ms PWA launch without burning Vercel serverless CPU
+  // MUST use NetworkFirst (never StaleWhileRevalidate) for Next.js HTML documents:
+  // Serving stale HTML after a Vercel deploy causes JS chunk / Server Action hash mismatches
+  // and forces Next.js into a continuous reload loop. NetworkFirst serves fresh HTML when online
+  // and falls back to cache within 3s when offline.
   {
     matcher({ request, url }: { request: Request; url: URL }) {
       if (request.destination !== 'document') return false;
@@ -104,8 +108,9 @@ const imageRuntimeCache = [
         pathname === '/reports'
       );
     },
-    handler: new StaleWhileRevalidate({
-      cacheName: 'app-shell-documents',
+    handler: new NetworkFirst({
+      cacheName: 'app-shell-documents-v2',
+      networkTimeoutSeconds: 3,
       plugins: [
         new ExpirationPlugin({
           maxEntries: 40,
@@ -149,6 +154,14 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Purge legacy StaleWhileRevalidate HTML document cache on activation so clients
+// immediately drop any stale Next.js build HTML that could trigger reload loops.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.delete('app-shell-documents').catch(() => false)
+  );
+});
 
 // ── Web Push Notifications & App Icon Badging ──────────────────────
 
