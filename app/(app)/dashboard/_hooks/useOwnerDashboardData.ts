@@ -2,9 +2,14 @@ import { useMemo, useState } from 'react';
 
 import { useNotifications } from '@/lib/hooks/useNotifications';
 import { getClientCookie, setClientCookie } from '@/lib/client-cookies';
-import { getBalanceOwed, isOverdue } from '@/lib/types';
+import { isOverdue } from '@/lib/types';
 import type { Order } from '@/lib/types';
 import type { useData } from '@/contexts/DataContext';
+import {
+  computeOrderCashCollectedInRange,
+  computeReceivablesSummary,
+  getCalendarMonthBounds,
+} from '@/lib/finance';
 
 const ATTENTION_LIMIT = 4;
 
@@ -31,35 +36,22 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
     });
   };
 
-  // Monthly collections: strictly resets on the 1st of each calendar month.
+  // Monthly collections: true cash-basis reset on the 1st of each calendar month.
+  // Uses actual payment timestamps (payments ledger) with safe fallback for legacy orders.
   // Historical and all-time figures remain fully accessible on the Reports (/reports) page.
   const monthlyCollected = useMemo(() => {
     const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-
+    const { fromMs, toMs } = getCalendarMonthBounds(now.getFullYear(), now.getMonth());
     let total = 0;
     for (const order of orders) {
-      if (order.payments && order.payments.length > 0) {
-        for (const p of order.payments) {
-          const d = new Date(p.timestamp);
-          if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-            total += Number(p.amount) || 0;
-          }
-        }
-      } else {
-        const d = new Date(order.createdAt || now);
-        if (d.getMonth() === currentMonth && d.getFullYear() === currentYear) {
-          total += Number(order.depositPaid) || 0;
-        }
-      }
+      total += computeOrderCashCollectedInRange(order, order.payments || [], fromMs, toMs);
     }
     return total;
   }, [orders]);
 
   const lifetimeCollected = useMemo(() => orders.reduce((sum, o) => sum + (o.depositPaid || 0), 0), [orders]);
 
-  // Primary collected figure on dashboard reflects the active calendar month
+  // Primary collected figure on dashboard reflects the active calendar month (cash basis)
   const collected = monthlyCollected;
 
   const monthlyRevenue = useMemo(() => {
@@ -72,10 +64,9 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
     }).reduce((sum, o) => sum + o.totalBill, 0);
   }, [orders]);
 
-  const projected = useMemo(
-    () => orders.filter((o) => o.status !== 'Delivered').reduce((sum, o) => sum + getBalanceOwed(o), 0),
-    [orders]
-  );
+  // Always-on receivables: NEVER resets on the 1st and NEVER hides delivered-on-credit debt.
+  const receivables = useMemo(() => computeReceivablesSummary(orders), [orders]);
+  const projected = receivables.totalOutstanding;
 
   const urgentCount = useMemo(() => {
     return orders.filter((o) => {

@@ -21,6 +21,13 @@ import { validatePhoneNumber } from '@/lib/phoneValidation';
 import { resolveCanonicalStyleName } from '@/lib/constants';
 import type { Order, Customer, OrderStatus, Measurements, User, Shop, OrderComment, StylePhotoSubmission, OutreachLogEntry, PortfolioPhotoOverride, AuditLogEntry, ShopException, InventoryItem, CalendarEvent, CalendarEventType } from '@/lib/types';
 import { isOwnerLikeRole } from '@/lib/types';
+import {
+  computeOrderCashCollectedInRange,
+  computeReceivablesSummary,
+  getExpenseTimestampMs,
+  getCalendarMonthBounds,
+  isMsInRange,
+} from '@/lib/finance';
 
 // ----------------------------------------------------------------------
 // Row <-> App-type mappers
@@ -354,7 +361,7 @@ function calendarEventFromRow(row: any): CalendarEvent {
 
 export async function getShopBundle(shopId: string, orgId: string) {
   const supabase = await createClient();
-  const [shopRes, customersRes, ordersRes, profilesRes, exceptionsRes, inventoryRes, calendarRes] = await Promise.all([
+  const [shopRes, customersRes, ordersRes, profilesRes, exceptionsRes, inventoryRes, calendarRes, paymentsRes] = await Promise.all([
     supabase.from('shops').select('*').eq('id', shopId).single(),
     supabase.from('customers').select('*').eq('org_id', orgId).order('created_at', { ascending: false }).limit(SHOP_BUNDLE_ROW_LIMIT),
     supabase.from('orders').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(SHOP_BUNDLE_ROW_LIMIT),
@@ -362,6 +369,7 @@ export async function getShopBundle(shopId: string, orgId: string) {
     supabase.from('shop_exceptions').select('*').eq('shop_id', shopId),
     supabase.from('inventory').select('*').eq('shop_id', shopId),
     supabase.from('calendar_events').select('*').eq('shop_id', shopId).order('date', { ascending: true }).limit(500),
+    supabase.from('payments').select('id, order_id, amount, method, date, created_at, reference_note').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(SHOP_BUNDLE_ROW_LIMIT),
   ]);
 
   if (shopRes.error) console.error('shopRes error:', shopRes.error);
@@ -370,6 +378,25 @@ export async function getShopBundle(shopId: string, orgId: string) {
   if (profilesRes.error) console.error('profilesRes error:', profilesRes.error);
   if (inventoryRes.error) console.error('inventoryRes error:', inventoryRes.error);
   if (calendarRes.error) console.error('calendarRes error:', calendarRes.error);
+
+  const paymentsByOrderId = new Map<
+    string,
+    { id: string; amount: number; method: 'cash' | 'transfer' | 'pos'; timestamp: string; recordedBy: string; recordedByName: string; note?: string }[]
+  >();
+  for (const p of paymentsRes.data || []) {
+    if (!p.order_id) continue;
+    const list = paymentsByOrderId.get(p.order_id) || [];
+    list.push({
+      id: p.id,
+      amount: Number(p.amount) || 0,
+      method: (p.method === 'transfer' || p.method === 'pos' ? p.method : 'cash'),
+      timestamp: p.created_at || p.date,
+      recordedBy: '',
+      recordedByName: 'Workshop',
+      note: p.reference_note || undefined,
+    });
+    paymentsByOrderId.set(p.order_id, list);
+  }
 
   // If active branch is not the primary shop, inherit the org's primary subscription status
   if (shopRes.data && !shopRes.data.is_primary) {
@@ -393,7 +420,14 @@ export async function getShopBundle(shopId: string, orgId: string) {
   return {
     shop: shopRes.data ? shopFromRow(shopRes.data) : null,
     customers: (customersRes.data || []).map(customerFromRow),
-    orders: (ordersRes.data || []).map(orderFromRow),
+    orders: (ordersRes.data || []).map((row) => {
+      const mapped = orderFromRow(row);
+      const ledgerPayments = paymentsByOrderId.get(mapped.id);
+      if (ledgerPayments && ledgerPayments.length > 0) {
+        mapped.payments = ledgerPayments;
+      }
+      return mapped;
+    }),
     staffMembers: (profilesRes.data || []).map(userFromRow),
     exceptions: (exceptionsRes.data || []).map(exceptionFromRow),
     inventory: (inventoryRes.data || []).map(inventoryItemFromRow),
@@ -575,6 +609,21 @@ export async function addOrderAction(shopId: string, order: Omit<Order, 'id' | '
     .single();
   if (error) return { error: error.message };
 
+  if (insertedOrder?.id && (order.depositPaid || 0) > 0) {
+    await supabase
+      .from('payments')
+      .insert({
+        shop_id: shopId,
+        order_id: insertedOrder.id,
+        amount: order.depositPaid,
+        method: 'cash',
+        reference_note: 'Initial deposit',
+      })
+      .then(({ error: payErr }) => {
+        if (payErr) console.warn('Could not log initial deposit into payments ledger:', payErr.message);
+      });
+  }
+
   const { data: authData } = await supabase.auth.getUser();
   const actorId = authData?.user?.id ?? null;
   await logAudit({
@@ -614,9 +663,27 @@ export async function addOrderBatchAction(
   const { data: insertedOrders, error } = await supabase
     .from('orders')
     .insert(rows)
-    .select('id, customer_id, assigned_to, order_details, due_date');
+    .select('id, customer_id, assigned_to, order_details, due_date, deposit_paid');
     
   if (error) return { error: error.message };
+
+  const depositPaymentRows = (insertedOrders || [])
+    .filter((ord) => (Number(ord.deposit_paid) || 0) > 0)
+    .map((ord) => ({
+      shop_id: shopId,
+      order_id: ord.id,
+      amount: Number(ord.deposit_paid),
+      method: 'cash',
+      reference_note: 'Initial deposit',
+    }));
+  if (depositPaymentRows.length > 0) {
+    await supabase
+      .from('payments')
+      .insert(depositPaymentRows)
+      .then(({ error: payErr }) => {
+        if (payErr) console.warn('Could not log batch initial deposits into payments ledger:', payErr.message);
+      });
+  }
 
   const { data: authData } = await supabase.auth.getUser();
   const actorId = authData?.user?.id ?? null;
@@ -2082,6 +2149,10 @@ export interface FinancialReportBranch {
   isPrimary: boolean;
   collected: number;
   outstanding: number;
+  deliveredDebt?: number;
+  inProgressBalances?: number;
+  jobCostsTotal?: number;
+  overheadCostsTotal?: number;
   revenueWithCostData: number;
   costTotal: number;
   marginTotal: number;
@@ -2117,7 +2188,10 @@ export interface FinancialReport {
  *  avoids depending on current_branch_ids() correctly covering every
  *  branch in the org, which only holds once the RBAC migration (Phase 4)
  *  is applied. */
-export async function getFinancialReport(fromDate?: string): Promise<{ data?: FinancialReport; error?: string } | { error: string }> {
+export async function getFinancialReport(
+  fromDate?: string,
+  toDate?: string
+): Promise<{ data?: FinancialReport; error?: string } | { error: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
@@ -2134,11 +2208,6 @@ export async function getFinancialReport(fromDate?: string): Promise<{ data?: Fi
 
   const admin = createAdminClient();
 
-  // const premium = await isOrgPremiumByOrgId(admin, profile.org_id);
-  // if (!premium) {
-  //   return { error: 'Financial reports require a premium subscription. Upgrade from Settings to view analytics.' };
-  // }
-
   const { data: shops, error: shopsError } = await admin
     .from('shops')
     .select('id, name, is_primary')
@@ -2148,35 +2217,48 @@ export async function getFinancialReport(fromDate?: string): Promise<{ data?: Fi
   if (shopsError) return { error: shopsError.message };
   if (!shops || shops.length === 0) return { data: { branches: [], totals: emptyTotals() } };
 
-  let ordersQuery = admin
-    .from('orders')
-    .select('id, shop_id, customer_name, style_name, total_bill, deposit_paid, status, material_cost, other_costs, created_at, metadata')
-    .in('shop_id', shops.map((s) => s.id));
-  if (fromDate) ordersQuery = ordersQuery.gte('created_at', fromDate);
-  const { data: orders, error: ordersError } = await ordersQuery;
-  if (ordersError) return { error: ordersError.message };
+  const shopIds = shops.map((s) => s.id);
+  const fromMs = fromDate ? new Date(fromDate).getTime() : undefined;
+  const toMs = toDate ? new Date(toDate).getTime() : undefined;
 
-  let expensesQuery = admin
-    .from('expenses')
-    .select('id, shop_id, order_id, amount, category, date')
-    .in('shop_id', shops.map((s) => s.id));
-  if (fromDate) expensesQuery = expensesQuery.gte('date', fromDate);
-  const { data: expenses } = await expensesQuery; // don't crash if it fails, maybe table doesn't exist yet
+  // Fetch all org orders, payments, and expenses so:
+  // 1. Cash Collected uses true payment timestamps (payments ledger + unlogged legacy deposit fallback)
+  // 2. Outstanding / Money Outside NEVER resets on the 1st and NEVER drops delivered-on-credit debt
+  // 3. 6-month trend chart accurately reflects real monthly cash in vs monthly expenses
+  const [ordersRes, paymentsRes, expensesRes] = await Promise.all([
+    admin
+      .from('orders')
+      .select('id, shop_id, customer_name, style_name, total_bill, deposit_paid, status, material_cost, other_costs, created_at, metadata')
+      .in('shop_id', shopIds),
+    admin
+      .from('payments')
+      .select('id, shop_id, order_id, amount, method, date, created_at')
+      .in('shop_id', shopIds),
+    admin
+      .from('expenses')
+      .select('id, shop_id, order_id, amount, category, date')
+      .in('shop_id', shopIds),
+  ]);
 
-  const allExpenses = expenses || [];
+  if (ordersRes.error) return { error: ordersRes.error.message };
+
+  const allOrders = ordersRes.data || [];
+  const allPayments = paymentsRes.data || [];
+  const allExpenses = expensesRes.data || [];
 
   const branches: FinancialReportBranch[] = shops.map((shop) => {
-    const shopOrders = (orders || []).filter((o) => o.shop_id === shop.id);
+    const shopOrders = allOrders.filter((o) => o.shop_id === shop.id);
+    const shopPayments = allPayments.filter((p) => p.shop_id === shop.id);
     const shopExpenses = allExpenses.filter((e) => e.shop_id === shop.id);
     return {
       shopId: shop.id,
       shopName: shop.name,
       isPrimary: shop.is_primary,
-      ...rollup(shopOrders, shopExpenses),
+      ...rollup(shopOrders, shopPayments, shopExpenses, fromMs, toMs),
     };
   });
 
-  const totals = rollup(orders || [], allExpenses);
+  const totals = rollup(allOrders, allPayments, allExpenses, fromMs, toMs);
 
   return { data: { branches, totals } };
 }
@@ -2185,6 +2267,10 @@ function emptyTotals(): FinancialReport['totals'] {
   return {
     collected: 0,
     outstanding: 0,
+    deliveredDebt: 0,
+    inProgressBalances: 0,
+    jobCostsTotal: 0,
+    overheadCostsTotal: 0,
     revenueWithCostData: 0,
     costTotal: 0,
     marginTotal: 0,
@@ -2205,46 +2291,88 @@ function emptyTotals(): FinancialReport['totals'] {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function rollup(orders: any[], expenses: any[]): Omit<FinancialReportBranch, 'shopId' | 'shopName' | 'isPrimary'> {
+function rollup(
+  allOrders: any[],
+  allPayments: any[],
+  allExpenses: any[],
+  fromMs?: number,
+  toMs?: number
+): Omit<FinancialReportBranch, 'shopId' | 'shopName' | 'isPrimary'> {
   let collected = 0;
-  let outstanding = 0;
   let revenueWithCostData = 0;
   let costTotal = 0;
   let ordersWithCostCount = 0;
 
   let bespokeRevenue = 0;
   let bespokeCollected = 0;
-  let bespokeOutstanding = 0;
   let bespokeOrdersCount = 0;
   let showroomRevenue = 0;
   let showroomCollected = 0;
   let showroomUnitsSold = 0;
   let showroomOrdersCount = 0;
 
+  // Group payments by order_id for fast O(1) lookup
+  const paymentsByOrder = new Map<string, any[]>();
+  for (const p of allPayments) {
+    if (!p.order_id) continue;
+    const list = paymentsByOrder.get(p.order_id) || [];
+    list.push(p);
+    paymentsByOrder.set(p.order_id, list);
+  }
+
+  // Filter expenses strictly to the selected [fromMs, toMs) window
+  const expenses = allExpenses.filter((exp) => {
+    const expMs = getExpenseTimestampMs(exp.date);
+    return isMsInRange(expMs, fromMs, toMs);
+  });
+
   const expensesByOrder: Record<string, number> = {};
   for (const exp of expenses) {
-    costTotal += exp.amount || 0;
+    costTotal += Number(exp.amount) || 0;
     if (exp.order_id) {
-      expensesByOrder[exp.order_id] = (expensesByOrder[exp.order_id] || 0) + (exp.amount || 0);
+      expensesByOrder[exp.order_id] = (expensesByOrder[exp.order_id] || 0) + (Number(exp.amount) || 0);
     }
   }
+
+  // Always-on receivables across ALL orders (never drops delivered-on-credit debt)
+  const receivables = computeReceivablesSummary(allOrders);
+  const outstanding = receivables.totalOutstanding;
+  let bespokeOutstanding = 0;
 
   const profitByOrder: Record<string, { id: string; customerName: string; styleName: string; profit: number }> = {};
   const profitByStyle: Record<string, { profit: number; count: number }> = {};
 
-  for (const row of orders) {
-    collected += row.deposit_paid || 0;
-    if (row.status !== 'Delivered') outstanding += (row.total_bill || 0) - (row.deposit_paid || 0);
-
+  for (const row of allOrders) {
     const isPosCounter =
       row.metadata?.channel === 'pos_counter' ||
       row.metadata?.sales_channel === 'pos_counter' ||
       row.metadata?.order_type === 'rtw_counter_sale';
 
+    // 1. True cash-basis collected in [fromMs, toMs) regardless of when order was created
+    const orderCashInRange = computeOrderCashCollectedInRange(
+      row,
+      paymentsByOrder.get(row.id) || [],
+      fromMs,
+      toMs
+    );
+    collected += orderCashInRange;
+    if (isPosCounter) {
+      showroomCollected += orderCashInRange;
+    } else {
+      bespokeCollected += orderCashInRange;
+      const balance = Math.max(0, (Number(row.total_bill) || 0) - (Number(row.deposit_paid) || 0));
+      bespokeOutstanding += balance;
+    }
+
+    // 2. Bookings / order volume & order-level profitability scoped to orders created in [fromMs, toMs)
+    const createdMs = row.created_at ? new Date(row.created_at).getTime() : null;
+    if (!isMsInRange(createdMs, fromMs, toMs)) {
+      continue;
+    }
+
     if (isPosCounter) {
       showroomOrdersCount += 1;
-      showroomRevenue += row.total_bill || 0;
-      showroomCollected += row.deposit_paid || 0;
+      showroomRevenue += Number(row.total_bill) || 0;
       if (Array.isArray(row.metadata?.items)) {
         for (const item of row.metadata.items) {
           showroomUnitsSold += Number(item.quantity) || 1;
@@ -2254,26 +2382,22 @@ function rollup(orders: any[], expenses: any[]): Omit<FinancialReportBranch, 'sh
       }
     } else {
       bespokeOrdersCount += 1;
-      bespokeRevenue += row.total_bill || 0;
-      bespokeCollected += row.deposit_paid || 0;
-      if (row.status !== 'Delivered') {
-        bespokeOutstanding += (row.total_bill || 0) - (row.deposit_paid || 0);
-      }
+      bespokeRevenue += Number(row.total_bill) || 0;
     }
 
-    const oldMaterialCost = row.material_cost || 0;
-    const oldOtherCosts = row.other_costs || 0;
+    const oldMaterialCost = Number(row.material_cost) || 0;
+    const oldOtherCosts = Number(row.other_costs) || 0;
     const oldCost = oldMaterialCost + oldOtherCosts;
     const newCost = expensesByOrder[row.id] || 0;
-    const totalRowCost = oldCost + newCost; // Support both systems seamlessly
+    const totalRowCost = oldCost + newCost;
 
     if (totalRowCost > 0) {
       ordersWithCostCount += 1;
-      revenueWithCostData += row.total_bill || 0;
-      
-      const profit = (row.total_bill || 0) - totalRowCost;
+      revenueWithCostData += Number(row.total_bill) || 0;
+
+      const profit = (Number(row.total_bill) || 0) - totalRowCost;
       profitByOrder[row.id] = { id: row.id, customerName: row.customer_name, styleName: row.style_name || 'Custom', profit };
-      
+
       if (row.style_name) {
         if (!profitByStyle[row.style_name]) {
           profitByStyle[row.style_name] = { profit: 0, count: 0 };
@@ -2282,8 +2406,7 @@ function rollup(orders: any[], expenses: any[]): Omit<FinancialReportBranch, 'sh
         profitByStyle[row.style_name].count += 1;
       }
     }
-    
-    // Add legacy costs to global costTotal since they aren't in the expenses table
+
     costTotal += oldCost;
   }
 
@@ -2305,9 +2428,17 @@ function rollup(orders: any[], expenses: any[]): Omit<FinancialReportBranch, 'sh
   const expensesByCategory: Record<string, number> = { material: 0, labor: 0, outsourced: 0, logistics: 0, general: 0 };
   for (const exp of expenses) {
     if (exp.category) {
-      expensesByCategory[exp.category] = (expensesByCategory[exp.category] || 0) + (exp.amount || 0);
+      expensesByCategory[exp.category] = (expensesByCategory[exp.category] || 0) + (Number(exp.amount) || 0);
     }
   }
+
+  const jobCostsTotal =
+    (expensesByCategory.material || 0) +
+    (expensesByCategory.labor || 0) +
+    (expensesByCategory.outsourced || 0);
+  const overheadCostsTotal =
+    (expensesByCategory.general || 0) +
+    (expensesByCategory.logistics || 0);
 
   const expenseBreakdown = [
     { label: 'Materials', value: expensesByCategory.material || 0, color: '#3b82f6' },
@@ -2317,27 +2448,43 @@ function rollup(orders: any[], expenses: any[]): Omit<FinancialReportBranch, 'sh
     { label: 'General', value: expensesByCategory.general || 0, color: '#ef4444' },
   ];
 
-  // Group by month for trend data
-  const trendMap: Record<string, { revenue: number; expenses: number }> = {};
-  for (const row of orders) {
-    const month = new Date(row.created_at).toLocaleString('default', { month: 'short' });
-    if (!trendMap[month]) trendMap[month] = { revenue: 0, expenses: 0 };
-    trendMap[month].revenue += row.total_bill || 0;
-  }
-  for (const exp of expenses) {
-    const month = new Date(exp.date).toLocaleString('default', { month: 'short' });
-    if (!trendMap[month]) trendMap[month] = { revenue: 0, expenses: 0 };
-    trendMap[month].expenses += exp.amount || 0;
-  }
-  
-  const trendData = Object.entries(trendMap).map(([label, data]) => ({ label, revenue: data.revenue, expenses: data.expenses }));
+  // True chronological 6-month Cash Collected vs Shop Expenses trend
+  const anchor = toMs ? new Date(toMs - 1) : new Date();
+  const trendData: { label: string; revenue: number; expenses: number }[] = [];
+  for (let offset = 5; offset >= 0; offset--) {
+    const d = new Date(anchor.getFullYear(), anchor.getMonth() - offset, 1);
+    const { fromMs: mFrom, toMs: mTo } = getCalendarMonthBounds(d.getFullYear(), d.getMonth());
+    const monthLabel = d.toLocaleString('en-US', { month: 'short' });
 
-  const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+    let monthCollected = 0;
+    for (const row of allOrders) {
+      monthCollected += computeOrderCashCollectedInRange(
+        row,
+        paymentsByOrder.get(row.id) || [],
+        mFrom,
+        mTo
+      );
+    }
+    let monthExpenses = 0;
+    for (const exp of allExpenses) {
+      const expMs = getExpenseTimestampMs(exp.date);
+      if (isMsInRange(expMs, mFrom, mTo)) {
+        monthExpenses += Number(exp.amount) || 0;
+      }
+    }
+    trendData.push({ label: monthLabel, revenue: monthCollected, expenses: monthExpenses });
+  }
+
+  const totalExpenses = expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const netProfit = collected - totalExpenses;
 
   return {
     collected,
     outstanding,
+    deliveredDebt: receivables.deliveredDebt,
+    inProgressBalances: receivables.inProgressBalances,
+    jobCostsTotal,
+    overheadCostsTotal,
     revenueWithCostData,
     costTotal,
     marginTotal: revenueWithCostData - costTotal,

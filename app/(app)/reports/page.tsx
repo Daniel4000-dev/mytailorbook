@@ -13,6 +13,11 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import { formatCurrency, getShopCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
+import {
+  computeOrderCashCollectedInRange,
+  computeReceivablesSummary,
+  getCalendarMonthBounds,
+} from '@/lib/finance';
 import DonutChart from './_components/DonutChart';
 import TrendChart from './_components/TrendChart';
 import DebtMeter from './_components/DebtMeter';
@@ -21,20 +26,33 @@ import styles from './page.module.css';
 type RangeKey = 'month' | '30d' | 'all';
 
 const RANGE_LABELS: Record<RangeKey, string> = {
-  month: 'This Month',
+  month: 'Monthly',
   '30d': '30 Days',
   all: 'All Time',
 };
 
-function fromDateFor(range: RangeKey): string | undefined {
-  const now = new Date();
+function dateBoundsFor(range: RangeKey, selectedYear: number, selectedMonth: number): {
+  fromIso?: string;
+  toIso?: string;
+  fromMs?: number;
+  toMs?: number;
+  label: string;
+} {
   if (range === 'month') {
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    return getCalendarMonthBounds(selectedYear, selectedMonth);
   }
   if (range === '30d') {
-    return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const now = new Date();
+    const from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    return {
+      fromIso: from.toISOString(),
+      toIso: undefined,
+      fromMs: from.getTime(),
+      toMs: undefined,
+      label: 'Last 30 Days',
+    };
   }
-  return undefined;
+  return { fromIso: undefined, toIso: undefined, fromMs: undefined, toMs: undefined, label: 'All Time' };
 }
 
 const EMPTY_FINANCIAL_TOTALS: FinancialReport['totals'] = {
@@ -103,9 +121,34 @@ export default function ReportsPage() {
   const { user, isOwner } = useAuth();
 
   const [range, setRange] = useState<RangeKey>('month');
+  const [selectedMonthDate, setSelectedMonthDate] = useState<{ year: number; month: number }>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
   const [report, setReport] = useState<FinancialReport | null>(null);
   const [hideFigures, setHideFigures] = useState<boolean>(false);
+
+  const nowDate = new Date();
+  const isCurrentSelectedMonth =
+    selectedMonthDate.year === nowDate.getFullYear() &&
+    selectedMonthDate.month === nowDate.getMonth();
+
+  const shiftMonth = (delta: number) => {
+    setSelectedMonthDate((prev) => {
+      const next = new Date(prev.year, prev.month + delta, 1);
+      const currentMonthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
+      if (next.getTime() > currentMonthStart.getTime()) {
+        return { year: nowDate.getFullYear(), month: nowDate.getMonth() };
+      }
+      return { year: next.getFullYear(), month: next.getMonth() };
+    });
+  };
+
+  const activeBounds = useMemo(
+    () => dateBoundsFor(range, selectedMonthDate.year, selectedMonthDate.month),
+    [range, selectedMonthDate.year, selectedMonthDate.month]
+  );
 
   // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
   if (user && !isOwner && user.role !== 'Accountant') {
@@ -122,7 +165,7 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    getFinancialReport(fromDateFor(range))
+    getFinancialReport(activeBounds.fromIso, activeBounds.toIso)
       .then((res) => {
         if (cancelled) return;
         if (!res || 'error' in res || !res.data) {
@@ -137,51 +180,55 @@ export default function ReportsPage() {
     return () => {
       cancelled = true;
     };
-  }, [range]);
+  }, [activeBounds.fromIso, activeBounds.toIso]);
 
   const currency = getShopCurrency(currentShop);
 
   const clientFallbackTotals = useMemo<FinancialReport['totals']>(() => {
-    const cutoff = fromDateFor(range);
-    const filteredOrders = (orders || []).filter((o) => {
-      if (!cutoff) return true;
-      return (o.createdAt || '') >= cutoff;
-    });
+    const allOrders = orders || [];
+    const receivables = computeReceivablesSummary(allOrders);
 
     let collected = 0;
-    let outstanding = 0;
     let bespokeRevenue = 0;
     let bespokeCollected = 0;
-    let bespokeOutstanding = 0;
     let bespokeOrdersCount = 0;
 
-    for (const o of filteredOrders) {
-      const paid = o.depositPaid || 0;
-      const bill = o.totalBill || 0;
-      collected += paid;
-      if (o.status !== 'Delivered') {
-        outstanding += Math.max(0, bill - paid);
-        bespokeOutstanding += Math.max(0, bill - paid);
+    for (const o of allOrders) {
+      const orderCash = computeOrderCashCollectedInRange(
+        o,
+        o.payments || [],
+        activeBounds.fromMs,
+        activeBounds.toMs
+      );
+      collected += orderCash;
+      bespokeCollected += orderCash;
+
+      const createdMs = o.createdAt ? new Date(o.createdAt).getTime() : null;
+      const inBookingWindow =
+        (activeBounds.fromMs === undefined || (createdMs !== null && createdMs >= activeBounds.fromMs)) &&
+        (activeBounds.toMs === undefined || (createdMs !== null && createdMs < activeBounds.toMs));
+      if (inBookingWindow) {
+        bespokeOrdersCount += 1;
+        bespokeRevenue += o.totalBill || 0;
       }
-      bespokeOrdersCount += 1;
-      bespokeRevenue += bill;
-      bespokeCollected += paid;
     }
 
     return {
       ...EMPTY_FINANCIAL_TOTALS,
       collected,
-      outstanding,
+      outstanding: receivables.totalOutstanding,
+      deliveredDebt: receivables.deliveredDebt,
+      inProgressBalances: receivables.inProgressBalances,
       netProfit: collected,
       bespokeRevenue,
       bespokeCollected,
-      bespokeOutstanding,
+      bespokeOutstanding: receivables.totalOutstanding,
       bespokeOrdersCount,
     };
-  }, [orders, range]);
+  }, [orders, activeBounds.fromMs, activeBounds.toMs]);
 
   const activeTotals = useMemo(() => {
-    if (!report) return clientFallbackTotals;
+    if (!report || !report.totals) return clientFallbackTotals;
     if (selectedBranchId !== 'all') {
       const foundBranch = report.branches.find((b) => b.shopId === selectedBranchId);
       if (foundBranch) return foundBranch;
@@ -288,6 +335,52 @@ export default function ReportsPage() {
                   </button>
                 ))}
               </div>
+
+              {range === 'month' && (
+                <div
+                  className={styles.rangeToggle}
+                  role="group"
+                  aria-label="Select month"
+                  style={{ gap: '4px' }}
+                >
+                  <button
+                    type="button"
+                    className={styles.rangeToggleBtn}
+                    onClick={() => shiftMonth(-1)}
+                    aria-label="Previous month"
+                    title="Previous month"
+                    style={{ padding: '4px 8px' }}
+                  >
+                    <Symbol name="chevron_left" size={16} />
+                  </button>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      padding: '0 6px',
+                      color: '#ffffff',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {activeBounds.label}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.rangeToggleBtn}
+                    onClick={() => shiftMonth(1)}
+                    disabled={isCurrentSelectedMonth}
+                    aria-label="Next month"
+                    title="Next month"
+                    style={{
+                      padding: '4px 8px',
+                      opacity: isCurrentSelectedMonth ? 0.4 : 1,
+                      cursor: isCurrentSelectedMonth ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    <Symbol name="chevron_right" size={16} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -296,7 +389,7 @@ export default function ReportsPage() {
             <div className={styles.heroNetBlock}>
               <div className={styles.heroNetLabelRow}>
                 <span className={styles.heroNetLabel}>
-                  Net Profit ({RANGE_LABELS[range]})
+                  Net Profit ({activeBounds.label})
                 </span>
                 <button
                   type="button"
@@ -350,11 +443,15 @@ export default function ReportsPage() {
               className={`${styles.ledgerCell} ${styles.ledgerCellInteractive}`}
               onClick={() => router.push(ROUTES.collections)}
             >
-              <span className={styles.ledgerCellLabel}>Unpaid Balances</span>
+              <span className={styles.ledgerCellLabel}>Money Outside</span>
               <span className={styles.ledgerCellValue}>
                 {maskOrCurrency(animOutstanding)}
               </span>
-              <span className={styles.ledgerCellSub}>Client debtors</span>
+              <span className={styles.ledgerCellSub}>
+                {(activeTotals.deliveredDebt || 0) > 0
+                  ? `${maskOrCurrency(activeTotals.deliveredDebt || 0)} delivered debt`
+                  : 'All open balances'}
+              </span>
             </button>
 
             <div className={styles.ledgerCell}>
