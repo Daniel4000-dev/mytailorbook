@@ -30,7 +30,9 @@ export const FEATURE_FLAGS = {
   perStyleMeasurements: true,
   /** Master plug-and-play switch for the XP gamification engine (levels, XP ledger,
    *  and tier badges). When false (default), all XP points, levels, and tier needle badges
-   *  are detached, while Daily Streaks and Tailor Circle run completely standalone for
-   *  bespoke workshops. Flip to true to plug the XP points system back in. */
+   *  are detached, while Daily Streaks run completely standalone for bespoke workshops. */
   xpSystem: false,
+  /** Master plug-and-play switch for Tailor Circle (peer pods, co-op sync, pod badges,
+   *  and /circle route). Suspended until explicitly enabled. */
+  tailorCircle: false,
 } as const;

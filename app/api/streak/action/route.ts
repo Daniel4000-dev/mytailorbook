@@ -4,9 +4,11 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { isValidAnatomy, getMeasurementFingerprint } from '@/lib/validations/anatomy';
 import { createAtelierNotification } from '@/lib/notifications';
 import { getTierForXp, isXpSystemEnabled } from '@/lib/xp';
+import { FEATURE_FLAGS } from '@/lib/featureFlags';
 
 export async function POST(req: Request) {
   const xpEnabled = isXpSystemEnabled();
+  const circleEnabled = FEATURE_FLAGS.tailorCircle;
 
   try {
     const supabase = await createClient();
@@ -206,12 +208,13 @@ export async function POST(req: Request) {
     }
 
     // -------------------------------------------------------------
-    // 4. Atelier Circle Multi-Peer Streak & XP Check (with Diminishing Tiers & Sabbatical Rules)
+    // 4. Tailor Circle Multi-Peer Streak & XP Check (suspended when FEATURE_FLAGS.tailorCircle is false)
     // -------------------------------------------------------------
     let buddySynced = false;
-    let buddyStreakCount = shop.buddy_streak_count || 0;
+    let buddyStreakCount = circleEnabled ? (shop.buddy_streak_count || 0) : 0;
     const activeBuddyIds: string[] = [];
 
+    if (circleEnabled) {
     // Check circle_members table
     try {
       const { data: circleRows } = await admin
@@ -297,6 +300,7 @@ export async function POST(req: Request) {
           }
         }
       }
+    }
     }
 
     // -------------------------------------------------------------
@@ -499,7 +503,7 @@ export async function POST(req: Request) {
       }).catch(() => {});
     }
 
-    if (buddySynced && shop.buddy_shop_id) {
+    if (circleEnabled && buddySynced && shop.buddy_shop_id) {
       createAtelierNotification({
         shopId: shop.buddy_shop_id,
         category: 'system',
