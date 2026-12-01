@@ -1765,7 +1765,95 @@ export async function deleteOwnShopAction(): Promise<{ error?: string }> {
   }
   const shopId = requester.shop_id;
 
-  const { data: shopRow } = await admin.from('shops').select('name').eq('id', shopId).single();
+  const { data: shopRow } = await admin
+    .from('shops')
+    .select('name, subscription_status, paystack_subscription_code, paystack_customer_code')
+    .eq('id', shopId)
+    .single();
+
+  // Cancel any active Paystack recurring subscription BEFORE deleting the shop row.
+  // Otherwise Paystack keeps charging the card every month after the shop is gone,
+  // and recreating an account with the same email starts on Free while the old orphaned
+  // subscription continues billing indefinitely.
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim();
+  if (paystackSecret && (shopRow?.paystack_subscription_code || shopRow?.paystack_customer_code)) {
+    const subCodesToDisable = new Set<string>();
+    if (shopRow.paystack_subscription_code) {
+      subCodesToDisable.add(shopRow.paystack_subscription_code);
+    } else if (shopRow.paystack_customer_code && shopRow.subscription_status === 'active') {
+      // Fallback: look up any active Paystack subscription by customer code
+      try {
+        const listRes = await fetch(
+          `https://api.paystack.co/subscription?customer=${encodeURIComponent(shopRow.paystack_customer_code)}`,
+          { headers: { Authorization: `Bearer ${paystackSecret}` } }
+        );
+        const listData = await listRes.json();
+        if (listRes.ok && listData?.status && Array.isArray(listData.data)) {
+          for (const sub of listData.data) {
+            if (sub?.subscription_code && (sub.status === 'active' || sub.status === 'attention')) {
+              subCodesToDisable.add(sub.subscription_code);
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Could not list Paystack subscriptions during shop deletion:', err);
+      }
+    }
+
+    for (const subCode of subCodesToDisable) {
+      try {
+        const subRes = await fetch(`https://api.paystack.co/subscription/${encodeURIComponent(subCode)}`, {
+          headers: { Authorization: `Bearer ${paystackSecret}` },
+        });
+        const subData = await subRes.json();
+
+        // Already disabled or completed on Paystack — safe to continue deleting
+        if (subRes.ok && subData?.status && subData?.data?.status && subData.data.status !== 'active' && subData.data.status !== 'attention') {
+          continue;
+        }
+        if (subRes.status === 404) {
+          continue;
+        }
+
+        const emailToken = subData?.data?.email_token;
+        if (!subRes.ok || !subData?.status || !emailToken) {
+          console.error('Failed to fetch Paystack subscription before shop deletion:', subData);
+          return {
+            error:
+              'We could not cancel your active Paystack subscription before deleting your account. Please cancel your subscription in Settings > Billing first so you are not charged again.',
+          };
+        }
+
+        const disableRes = await fetch('https://api.paystack.co/subscription/disable', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${paystackSecret}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ code: subCode, token: emailToken }),
+        });
+        const disableData = await disableRes.json();
+        if (!disableRes.ok || !disableData?.status) {
+          // If Paystack reports it is already inactive, allow deletion to proceed
+          const msg = String(disableData?.message || '').toLowerCase();
+          if (!msg.includes('already') && !msg.includes('inactive') && !msg.includes('disabled')) {
+            console.error('Failed to disable Paystack subscription before shop deletion:', disableData);
+            return {
+              error:
+                'We could not cancel your active Paystack subscription before deleting your account. Please cancel your subscription in Settings > Billing first so you are not charged again.',
+            };
+          }
+        }
+      } catch (err) {
+        console.error('Paystack subscription cleanup error during shop deletion:', err);
+        return {
+          error:
+            'We could not reach Paystack to cancel your active subscription. Please cancel your subscription in Settings > Billing first so you are not charged again.',
+        };
+      }
+    }
+  }
+
   const { data: allProfiles } = await admin.from('profiles').select('id').eq('shop_id', shopId);
   const profileIds = (allProfiles || []).map((p) => p.id as string);
 
