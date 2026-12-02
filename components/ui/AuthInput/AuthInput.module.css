@@ -28,7 +28,7 @@
   background: transparent;
   outline: none;
   font-size: 16px;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   color: var(--sf-text-primary);
   padding-top: 2px;
   z-index: 2;
@@ -42,7 +42,7 @@
   font-size: 15px;
   font-weight: 500;
   color: var(--sf-text-tertiary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   padding: 0 6px;
   background: transparent;
   transition: all 0.2s ease;

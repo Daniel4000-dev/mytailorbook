@@ -640,7 +640,7 @@ Awarded "${data.archetype.title}" on MyStitchBook. Proud of our craft! 🧵✨`;
                 style={{ width: `${exportProgress}%` }}
               />
             </div>
-            <span style={{ fontSize: '0.82rem', fontFamily: 'monospace', color: '#f59e0b' }}>
+            <span style={{ fontSize: '0.82rem', fontFamily: 'var(--sf-font-mono)', color: '#f59e0b' }}>
               {exportProgress}% COMPLETE
             </span>
           </div>

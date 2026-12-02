@@ -381,7 +381,7 @@
   padding: 2px 7px;
   border-radius: 4px;
   font-size: 11px;
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   cursor: pointer;
   transition: background 0.15s ease;
 }

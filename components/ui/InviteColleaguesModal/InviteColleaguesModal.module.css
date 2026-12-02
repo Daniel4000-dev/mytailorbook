@@ -69,7 +69,7 @@
 }
 
 .codeValue {
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   font-size: 22px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -108,7 +108,7 @@
   background: var(--sf-bg-surface-sunken, #f8fafc);
   color: var(--sf-text-primary);
   font-size: 13px;
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   outline: none;
   min-width: 0;
   white-space: nowrap;

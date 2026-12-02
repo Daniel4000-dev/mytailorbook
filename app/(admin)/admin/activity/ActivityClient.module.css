@@ -415,7 +415,7 @@
   border: 1px solid var(--sf-border);
   border-radius: var(--sf-radius-md, 8px);
   padding: var(--sf-space-md);
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   font-size: 12px;
   color: var(--sf-text-primary);
   white-space: pre-wrap;

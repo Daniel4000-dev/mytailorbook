@@ -8,7 +8,7 @@ import ReferralCapture from '@/components/system/ReferralCapture/ReferralCapture
 import AppSWRConfig from '@/components/pwa/AppSWRConfig/AppSWRConfig';
 import NetworkMonitor from '@/components/pwa/NetworkMonitor/NetworkMonitor';
 import JsonLd from '@/components/seo/JsonLd';
-import { inter, fraunces, manrope } from '@/lib/fonts';
+import { inter, manrope } from '@/lib/fonts';
 import { APP_CONFIG } from '@/lib/config';
 import './globals.css';
 
@@ -97,7 +97,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${fraunces.variable} ${manrope.variable}`}
+      className={`${inter.variable} ${manrope.variable}`}
     >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />

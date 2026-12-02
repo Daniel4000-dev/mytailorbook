@@ -219,7 +219,7 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--sf-text-secondary, #6B7280);
-  font-family: var(--sf-font-numeric, -apple-system, sans-serif);
+  font-family: var(--sf-font-numeric);
 }
 
 :global([data-theme='dark']) .milestoneProgressText {

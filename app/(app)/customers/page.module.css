@@ -187,7 +187,7 @@
 }
 
 .kpiVal {
-  font-family: var(--sf-font-numeric, var(--sf-font-heading));
+  font-family: var(--sf-font-numeric);
   font-size: clamp(21px, 4.8vw, 25px);
   font-weight: 800;
   font-variant-numeric: tabular-nums;

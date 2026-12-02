@@ -53,14 +53,14 @@
   font-weight: 600;
   color: var(--sf-text-primary);
   margin-bottom: 12px;
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
 }
 
 .successText {
   font-size: 15px;
   line-height: 1.5;
   color: var(--sf-text-secondary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   opacity: 0.9;
 }
 
@@ -89,7 +89,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   transition: background-color var(--sf-transition-fast), transform var(--sf-transition-fast);
 }
 
@@ -115,7 +115,7 @@
   font-size: 13px;
   line-height: 1.4;
   color: var(--sf-text-secondary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   text-align: center;
 }
 
@@ -132,7 +132,7 @@
   text-align: center;
   margin-top: 10px;
   margin-bottom: 8px;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
 }
 
 .registerButton {
@@ -148,7 +148,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   transition: background-color var(--sf-transition-fast), transform var(--sf-transition-fast);
 }
 
@@ -171,7 +171,7 @@
   padding: 12px 14px;
   border-radius: var(--sf-radius-sm);
   font-size: 14px;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   margin-bottom: 16px;
   text-align: center;
 }
@@ -207,7 +207,7 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--sf-text-secondary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -232,7 +232,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   transition: background-color var(--sf-transition-fast), border-color var(--sf-transition-fast), transform var(--sf-transition-fast);
   box-sizing: border-box;
 }

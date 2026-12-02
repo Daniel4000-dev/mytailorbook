@@ -66,7 +66,7 @@
 }
 
 .monthTitle {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 21px;
   font-weight: 700;
   color: var(--sf-text-primary);
@@ -228,7 +228,7 @@
 }
 
 .bannerTitle {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 15px;
   font-weight: 700;
   color: var(--sf-text-primary);
@@ -472,7 +472,7 @@
 }
 
 .selectedDayTitle {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 19px;
   font-weight: 700;
   color: var(--sf-text-primary);
@@ -653,7 +653,7 @@
 }
 
 .agendaFeedDayName {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 18px;
   font-weight: 700;
   color: var(--sf-text-primary);

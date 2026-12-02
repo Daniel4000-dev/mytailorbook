@@ -63,7 +63,7 @@
 }
 
 .title {
-  font-family: var(--font-fraunces), var(--sf-font-heading), serif;
+  font-family: var(--sf-font-heading);
   font-size: 15px;
   font-weight: 600;
   color: var(--sf-text-primary);

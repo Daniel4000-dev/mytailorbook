@@ -102,7 +102,7 @@
   padding: 10px 14px;
   border-radius: var(--sf-radius-full);
   color: var(--sf-text-primary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   font-size: 17px;
   font-weight: 500;
   text-align: left;
@@ -182,7 +182,7 @@
   border: none;
   padding: 8px 0;
   color: var(--sf-text-primary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   font-size: 17px;
   font-weight: 500;
   cursor: pointer;
@@ -227,7 +227,7 @@
      the routes above it instead of sitting flush against the edge. */
   padding: 8px 0 8px 14px;
   color: var(--sf-text-primary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   font-size: 17px;
   font-weight: 500;
   cursor: pointer;
@@ -312,7 +312,7 @@
   }
 
   .desktopTitle {
-    font-family: var(--font-fraunces), Georgia, serif;
+    font-family: var(--sf-font-heading);
     font-size: 14px;
     font-weight: 700;
     color: var(--sf-text-secondary);
@@ -335,7 +335,7 @@
     background: none;
     border: none;
     color: var(--sf-text-primary);
-    font-family: var(--sf-font-body), sans-serif;
+    font-family: var(--sf-font-body);
     font-size: 17px;
     font-weight: 500;
     cursor: pointer;

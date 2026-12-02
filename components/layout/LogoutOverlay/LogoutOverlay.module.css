@@ -23,7 +23,7 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--sf-text-secondary);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
 }
 
 @keyframes spin {

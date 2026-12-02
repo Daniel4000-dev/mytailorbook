@@ -112,12 +112,12 @@
     width: 100% !important;
     max-width: 300px !important;
     margin: 0 auto !important;
-    font-family: 'Courier New', Courier, monospace !important;
+    font-family: var(--sf-font-mono) !important;
     font-size: 11px !important;
     box-shadow: none !important;
     border-radius: 0 !important;
   }
   .page :global(.thermal-print-mode) * {
-    font-family: 'Courier New', Courier, monospace !important;
+    font-family: var(--sf-font-mono) !important;
   }
 }

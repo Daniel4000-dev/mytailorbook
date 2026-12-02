@@ -147,7 +147,7 @@
   gap: 12px;
   box-sizing: border-box;
   color: #f1f5f9;
-  font-family: var(--sf-font-body, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  font-family: var(--sf-font-body);
 }
 
 /* Header Row: Atelier Focus */

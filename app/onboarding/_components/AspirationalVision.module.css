@@ -118,7 +118,7 @@
 .urlText {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sf-font-mono);
   color: rgba(255, 255, 255, 0.85);
   white-space: nowrap;
   overflow: hidden;
@@ -156,7 +156,7 @@
   align-items: center;
   justify-content: center;
   color: #FFFFFF;
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: clamp(20px, 3.5vw, 26px);
   font-weight: 700;
   box-shadow: 0 8px 24px rgba(79, 70, 229, 0.4);
@@ -179,7 +179,7 @@
 }
 
 .storefrontName {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: clamp(18px, 3.5vw, 22px);
   font-weight: 700;
   color: #FFFFFF;
@@ -464,7 +464,7 @@
   font-size: 12px;
   font-weight: 700;
   color: #34D399;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sf-font-mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

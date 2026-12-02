@@ -13,7 +13,7 @@
 }
 
 .sectionTitle {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-3xl);
   font-weight: 600;
@@ -74,7 +74,7 @@
 }
 
 .heroHeadline {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: clamp(2.5rem, 5.5vw, 4.1rem);
   font-weight: 600;
@@ -371,7 +371,7 @@
 }
 
 .featureTitle {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-2xl);
   font-weight: 600;
@@ -492,7 +492,7 @@
 
 .pricingCardPrice {
   display: block;
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-2xl);
   font-weight: 600;
@@ -634,7 +634,7 @@
 }
 
 .finalCtaTitle {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-3xl);
   font-weight: 600;
