@@ -27,6 +27,7 @@ import { shareStylePhoto } from '@/lib/share-outreach';
 import CustomersSkeleton from './_components/CustomersSkeleton';
 import AddCustomerSheet from './_components/AddCustomerSheet';
 import { ROUTES, getCanonicalPublicUrl } from '@/lib/routes';
+import { claimSingleFlightNavigation } from '@/lib/navigationGuard';
 import { APP_CONFIG } from '@/lib/config';
 import styles from './page.module.css';
 
@@ -1180,9 +1181,12 @@ export default function CustomersPage() {
                 <div
                   key={c.id}
                   className={styles.customerRow}
-                  onClick={() => router.push(ROUTES.customerDetail(c))}
-                  onTouchStart={() => router.prefetch(ROUTES.customerDetail(c))}
-                  onMouseEnter={() => router.prefetch(ROUTES.customerDetail(c))}
+                  onClick={() => {
+                    const target = ROUTES.customerDetail(c);
+                    if (claimSingleFlightNavigation(target, '/customers')) {
+                      router.push(target);
+                    }
+                  }}
                 >
                   <div className={styles.avatarWrap}>
                     <Avatar name={c.fullName} size="lg" shape="circle" className={styles.circleAvatar} />

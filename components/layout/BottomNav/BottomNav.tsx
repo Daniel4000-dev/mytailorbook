@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { NAV_ITEMS } from '@/lib/constants';
@@ -70,7 +70,6 @@ function NavItemContent({
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const router = useRouter();
   const { user, isOwner, loading } = useAuth();
   const { currentShop, isLoaded } = useData();
   const [isCompact, setIsCompact] = useState(false);
@@ -175,8 +174,9 @@ export default function BottomNav() {
         const isActive = optimisticPath !== null ? optimisticPath === itemPath : isCurrentRoute;
         const isProfile = item.href === '/settings';
 
-        const handleItemTouch = () => {
+        const handleItemPointerDown = () => {
           handleRestore();
+          if (isCurrentRoute) return;
           if (optimisticPath !== itemPath) {
             setOptimisticPath(itemPath);
             if (typeof window !== 'undefined' && 'vibrate' in navigator) {
@@ -185,7 +185,6 @@ export default function BottomNav() {
               } catch { }
             }
           }
-          router.prefetch(item.href);
         };
 
         return (
@@ -195,9 +194,14 @@ export default function BottomNav() {
             prefetch={true}
             className={styles.linkReset}
             aria-label={item.label}
-            onPointerDown={handleItemTouch}
-            onTouchStart={handleItemTouch}
-            onMouseEnter={() => router.prefetch(item.href)}
+            onPointerDown={handleItemPointerDown}
+            onClick={(e) => {
+              if (isCurrentRoute) {
+                e.preventDefault();
+                return;
+              }
+              handleRestore();
+            }}
           >
             <NavItemContent
               icon={item.icon}
