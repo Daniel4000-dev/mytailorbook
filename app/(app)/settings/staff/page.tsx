@@ -65,6 +65,8 @@ export default function StaffSettingsPage() {
   const [newStaffCraftRole, setNewStaffCraftRole] = useState<AtelierCraftRole>('tailor');
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState('');
+  const [createdCreds, setCreatedCreds] = useState<{ name: string; email: string; password: string } | null>(null);
+  const [credsCopied, setCredsCopied] = useState(false);
 
   const openStaffSheet = (staff: User) => {
     setActiveStaff(staff);
@@ -156,14 +158,17 @@ export default function StaffSettingsPage() {
     setAddLoading(true);
     setAddError('');
     try {
-      await addStaff(name, email, password, newStaffRole, newStaffCraftRole);
+      const trimmedName = name.trim();
+      const normalizedEmail = email.trim().toLowerCase();
+      await addStaff(trimmedName, normalizedEmail, password, newStaffRole, newStaffCraftRole);
+      setCreatedCreds({ name: trimmedName, email: normalizedEmail, password });
+      setCredsCopied(false);
       setName('');
       setEmail('');
       setPassword('');
       setNewStaffRole('Staff');
       setNewStaffCraftRole('tailor');
-      setIsAddSheetOpen(false);
-      showToast(`${name} added to team`, 'success');
+      showToast(`${trimmedName} added to team`, 'success');
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Could not add staff member';
       setAddError(errorMsg);
@@ -489,7 +494,63 @@ export default function StaffSettingsPage() {
         destructive={confirmDeactivate?.active !== false}
       />
 
-      <BottomSheet isOpen={isAddSheetOpen} onClose={() => setIsAddSheetOpen(false)} title="Register Employee">
+      <BottomSheet
+        isOpen={isAddSheetOpen}
+        onClose={() => {
+          setIsAddSheetOpen(false);
+          setCreatedCreds(null);
+          setCredsCopied(false);
+          setAddError('');
+        }}
+        title={createdCreds ? 'Team Member Added' : 'Register Employee'}
+      >
+        {createdCreds ? (
+          <div className={styles.sheetBody} data-testid="staff-created-handoff">
+            <p className={styles.hintText}>
+              Share these login details with <strong>{createdCreds.name}</strong> so they can sign in to {currentShop?.name || APP_CONFIG.name}.
+            </p>
+            <div className={styles.passwordReveal} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
+              <span style={{ fontSize: '13px' }}>Email: <strong>{createdCreds.email}</strong></span>
+              <span style={{ fontSize: '13px' }}>Temporary Password: <strong>{createdCreds.password}</strong></span>
+            </div>
+            <div className={styles.sheetActions}>
+              <Button
+                variant="secondary"
+                onClick={async () => {
+                  const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}${ROUTES.login}` : `https://${APP_CONFIG.domain}${ROUTES.login}`;
+                  const text = `Welcome to ${currentShop?.name || APP_CONFIG.name} on ${APP_CONFIG.name}!\nLogin: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.password}`;
+                  await navigator.clipboard.writeText(text);
+                  setCredsCopied(true);
+                  setTimeout(() => setCredsCopied(false), 2500);
+                }}
+              >
+                {credsCopied ? 'Copied!' : 'Copy Login Details'}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}${ROUTES.login}` : `https://${APP_CONFIG.domain}${ROUTES.login}`;
+                  const msg = encodeURIComponent(
+                    `Hello ${createdCreds.name}, your team account for ${currentShop?.name || APP_CONFIG.name} is ready.\n\nLogin here: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.password}`
+                  );
+                  window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+                }}
+              >
+                Share via WhatsApp
+              </Button>
+            </div>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setIsAddSheetOpen(false);
+                setCreatedCreds(null);
+                setCredsCopied(false);
+              }}
+            >
+              Done
+            </Button>
+          </div>
+        ) : (
         <form onSubmit={handleAddStaff} className={styles.sheetBody}>
           <Input label="Full Name" placeholder="e.g. Chioma Eze" value={name} onChange={(e) => setName(e.target.value)} required />
           <Input label="Email/Username" type="email" placeholder={`e.g. chioma@${APP_CONFIG.domain}`} value={email} onChange={(e) => setEmail(e.target.value)} required />
@@ -540,6 +601,7 @@ export default function StaffSettingsPage() {
           {addError && <p className={styles.errorText}>{addError}</p>}
           <Button type="submit" variant="primary" loading={addLoading}>Add Staff Member</Button>
         </form>
+        )}
       </BottomSheet>
 
       <BottomSheet isOpen={isUpsellOpen} onClose={() => setIsUpsellOpen(false)} title="Staff Accounts" variant="modal">

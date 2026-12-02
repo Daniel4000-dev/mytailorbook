@@ -14,6 +14,7 @@ import Button from '@/components/ui/Button/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog/ConfirmDialog';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { ExportDataButton, AccountDangerZone } from '@/components/settings/AccountDangerZone';
+import { leaveWorkshopForOwnShopAction } from '@/app/auth-actions';
 import PushNotificationToggle from '../_components/PushNotificationToggle';
 import NotificationPreferencesCard from '../_components/NotificationPreferencesCard';
 import { compressImage } from '@/lib/compressImage';
@@ -24,14 +25,38 @@ import styles from './page.module.css';
 
 export default function AccountSettingsPage() {
   const router = useRouter();
-  const { user, isOwner, updateAvatar, logout } = useAuth();
+  const { user, updateAvatar, refreshProfile, logout } = useAuth();
   const { currentShop } = useData();
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
+  const isOrgAdmin = user?.role === 'OrgAdmin';
 
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [showStartOwnShopConfirm, setShowStartOwnShopConfirm] = useState(false);
+  const [leavingWorkshop, setLeavingWorkshop] = useState(false);
+
+  const handleLeaveForOwnShop = async () => {
+    setLeavingWorkshop(true);
+    try {
+      const res = await leaveWorkshopForOwnShopAction();
+      if (res?.error) {
+        showToast(res.error, 'error');
+        setLeavingWorkshop(false);
+        return;
+      }
+      setShowStartOwnShopConfirm(false);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('mtb-swr-cache');
+      }
+      await refreshProfile();
+      router.replace(ROUTES.onboarding);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not leave workshop right now', 'error');
+      setLeavingWorkshop(false);
+    }
+  };
 
   const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
@@ -113,10 +138,34 @@ export default function AccountSettingsPage() {
           <NotificationPreferencesCard />
         </div>
 
+        {/* Non-Owner Team Member Graduation Card */}
+        {user && !isOrgAdmin && (
+          <div className={styles.groupCard}>
+            <div className={styles.rowItemWrap} style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '15px', color: 'var(--sf-text-primary)' }}>
+                <Symbol name="storefront" size={18} />
+                <span>Start Your Own Workshop</span>
+              </div>
+              <p style={{ margin: 0, fontSize: '13px', color: 'var(--sf-text-secondary)', lineHeight: 1.5 }}>
+                Ready to run your own tailoring business? Leave {currentShop?.name || 'this workshop'} and open your own shop as an admin using your same email and password.
+              </p>
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={() => setShowStartOwnShopConfirm(true)}
+                  loading={leavingWorkshop}
+                >
+                  Leave Workshop &amp; Open My Own Shop
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* WhatsApp-Style Account Management / Danger Zone Card */}
         <div className={styles.groupCard}>
           <div className={styles.rowItemWrap}>
-            <AccountDangerZone isOwner={isOwner} onClosingProfile={() => router.push(ROUTES.settings)} />
+            <AccountDangerZone isOwner={isOrgAdmin} onClosingProfile={() => router.push(ROUTES.settings)} />
           </div>
         </div>
 
@@ -140,6 +189,16 @@ export default function AccountSettingsPage() {
         title="Remove your profile picture?"
         description="Your initials will be shown instead."
         confirmLabel="Remove"
+      />
+
+      <ConfirmDialog
+        isOpen={showStartOwnShopConfirm}
+        onClose={() => setShowStartOwnShopConfirm(false)}
+        onConfirm={handleLeaveForOwnShop}
+        title="Leave this workshop and start your own?"
+        description={`You will detach from ${currentShop?.name || 'your current workshop'} and go straight to workshop setup using your same email and password. Past orders in ${currentShop?.name || 'the workshop'} stay intact.`}
+        confirmLabel={leavingWorkshop ? 'Preparing…' : 'Continue to Setup'}
+        loading={leavingWorkshop}
       />
 
       <ConfirmDialog

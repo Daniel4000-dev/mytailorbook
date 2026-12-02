@@ -230,19 +230,39 @@ export async function createStaffAccount(
     return { error: 'Adding staff requires a premium subscription. Upgrade from Settings to add team members.' };
   }
 
+  const normalizedEmail = email.trim().toLowerCase();
+
   const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email,
+    email: normalizedEmail,
     password: tempPassword,
     email_confirm: true,
+    user_metadata: { name: name.trim() },
   });
   if (authError || !authData.user) {
-    return { error: authError?.message || 'Could not create staff account' };
+    const rawMsg = authError?.message || '';
+    if (/already\s+(been\s+)?registered|already\s+exists|duplicate/i.test(rawMsg)) {
+      return {
+        error:
+          'This email is already registered on MyStitchBook. Ask them to use another email or leave their current workshop first.',
+      };
+    }
+    return { error: rawMsg || 'Could not create staff account' };
   }
 
   const { error: profileError } = await admin
     .from('profiles')
-    .insert({ id: authData.user.id, shop_id: shopId, name, role, email, craft_role: craftRole });
+    .insert({
+      id: authData.user.id,
+      shop_id: shopId,
+      name: name.trim(),
+      role,
+      email: normalizedEmail,
+      craft_role: craftRole,
+    });
   if (profileError) {
+    // Roll back the newly created auth user so we never leave an orphaned account
+    // that blocks future retries or drops the user into owner onboarding.
+    await admin.auth.admin.deleteUser(authData.user.id).catch(() => {});
     return { error: profileError.message };
   }
 
@@ -254,8 +274,73 @@ export async function createStaffAccount(
     action: 'staff.created',
     entityType: 'profile',
     entityId: authData.user.id,
-    diff: { staffName: name, email },
+    diff: { staffName: name.trim(), email: normalizedEmail, role },
   });
 
   return { userId: authData.user.id };
+}
+
+/**
+ * Allows any non-owner team member (`Staff`, `BranchManager`, or `Accountant` —
+ * whether currently active or deactivated by their former employer) to cleanly
+ * detach from their employer's workshop while keeping their exact same email,
+ * password, and auth account intact so they can immediately complete `/onboarding`
+ * and open their own workshop as an `OrgAdmin`.
+ *
+ * Historical orders and audit logs in the employer's shop remain completely intact.
+ */
+export async function leaveWorkshopForOwnShopAction(): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data: { user: caller }, error: authErr } = await supabase.auth.getUser();
+  if (authErr || !caller) {
+    return { error: 'Not signed in' };
+  }
+
+  const admin = createAdminClient();
+  const { data: profile, error: profileErr } = await admin
+    .from('profiles')
+    .select('id, shop_id, org_id, name, role')
+    .eq('id', caller.id)
+    .single();
+
+  if (profileErr || !profile) {
+    // Already detached — ready for onboarding.
+    return {};
+  }
+
+  if (profile.role === 'OrgAdmin') {
+    return {
+      error:
+        'Shop owners cannot leave their own workshop. To close your workshop, use Delete My Shop in Account Settings.',
+    };
+  }
+
+  await logAudit({
+    shopId: profile.shop_id,
+    actorId: caller.id,
+    actorName: profile.name || 'Team Member',
+    action: 'staff.left_for_own_shop',
+    entityType: 'profile',
+    entityId: caller.id,
+    diff: { staffName: profile.name, previousRole: profile.role },
+  });
+
+  if (profile.name) {
+    await admin.auth.admin
+      .updateUserById(caller.id, {
+        user_metadata: { ...(caller.user_metadata || {}), name: profile.name },
+      })
+      .catch(() => {});
+  }
+
+  const { error: deleteErr } = await admin
+    .from('profiles')
+    .delete()
+    .eq('id', caller.id);
+
+  if (deleteErr) {
+    return { error: deleteErr.message || 'Could not detach from current workshop' };
+  }
+
+  return {};
 }

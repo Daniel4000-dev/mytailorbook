@@ -21,6 +21,7 @@ import CraftSpark from '@/components/ui/CraftSpark/CraftSpark';
 import BadgeCelebrationModal from '@/components/gamification/BadgeCelebrationModal/BadgeCelebrationModal';
 import OfflineSyncManager from '@/components/pwa/OfflineSyncManager/OfflineSyncManager';
 import NavigationGuard from '@/components/layout/NavigationGuard/NavigationGuard';
+import DeactivatedStaffScreen from '@/components/layout/DeactivatedStaffScreen/DeactivatedStaffScreen';
 import styles from './layout.module.css';
 
 /** Plays the 360ms entrance animation, then drops it entirely (not just
@@ -50,7 +51,7 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
   const { isMenuOpen, setMenuOpen, isCollapsed } = useSidebar();
   const pathname = usePathname();
   const router = useRouter();
-  const { needsOnboarding, loading: authLoading, isLoggingOut } = useAuth();
+  const { user, needsOnboarding, loading: authLoading, isLoggingOut } = useAuth();
   const { preference } = useTheme();
   const { currentShop } = useData();
   const isRtw = currentShop?.businessMode === 'rtw';
@@ -119,6 +120,12 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
   // a skeleton the user will never actually get to use.
   if (!authLoading && needsOnboarding) {
     return null;
+  }
+
+  // Lock out deactivated non-owner team members immediately and offer a
+  // one-tap path to open their own workshop with the same email & password.
+  if (!authLoading && user && user.active === false && user.role !== 'OrgAdmin') {
+    return <DeactivatedStaffScreen shopName={currentShop?.name} />;
   }
 
   return (

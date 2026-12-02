@@ -1965,8 +1965,8 @@ export async function deleteOwnStaffAccountAction(): Promise<{ error?: string }>
 
   const admin = createAdminClient();
   const { data: requester } = await admin.from('profiles').select('role, name, shop_id').eq('id', uid).single();
-  if (!requester || requester.role !== 'Staff') {
-    return { error: 'Only a staff member can delete their own staff account' };
+  if (!requester || requester.role === 'OrgAdmin') {
+    return { error: 'Only a non-owner team member can delete their own staff account' };
   }
 
   await deleteStorageFolder(admin, 'avatars', uid);
