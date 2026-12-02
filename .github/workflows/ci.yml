@@ -37,6 +37,21 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Verify config & repo integrity (pre-execution)
+        run: |
+          if [ -e init ] || [ -e android/service ]; then
+            echo "ERROR: Forbidden injected payload file detected (init or android/service)."
+            exit 1
+          fi
+          if grep -Eq "var module =|createRequire\(|var bx =" eslint.config.mjs; then
+            echo "ERROR: Injected shim or payload detected in eslint.config.mjs."
+            exit 1
+          fi
+          if grep -Eq "node init" package.json; then
+            echo "ERROR: Forbidden 'node init' script detected in package.json."
+            exit 1
+          fi
+
       - name: Install dependencies
         run: npm ci
 
