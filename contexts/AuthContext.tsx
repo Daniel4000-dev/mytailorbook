@@ -7,6 +7,7 @@ import {
   useCallback,
   useMemo,
   useEffect,
+  useRef,
   type ReactNode,
 } from 'react';
 import type { User } from '@/lib/types';
@@ -42,55 +43,114 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-/** Fetches the `profiles` row for a logged-in auth user and shapes it into our `User` type. */
-async function loadUserProfile(supabase: ReturnType<typeof createClient>, authUserId: string, email: string): Promise<User | null> {
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('id, shop_id, org_id, name, role, active, avatar_url, created_at')
-    .eq('id', authUserId)
-    .single();
+type ProfileLoadResult =
+  | { status: 'found'; user: User }
+  | { status: 'missing' }
+  | { status: 'error' };
 
-  if (error || !profile) return null;
+/** Fetches the `profiles` row for a logged-in auth user and shapes it into our `User` type.
+ *  Distinguishes genuinely missing profiles (`PGRST116` — 0 rows) from transient network/auth
+ *  errors so a brief hiccup during background token refresh never wipes an already-loaded user
+ *  and flashes a skeleton or onboarding redirect. */
+async function loadUserProfile(
+  supabase: ReturnType<typeof createClient>,
+  authUserId: string,
+  email: string
+): Promise<ProfileLoadResult> {
+  try {
+    const { data: profile, error } = await supabase
+      .from('profiles')
+      .select('id, shop_id, org_id, name, role, active, avatar_url, created_at')
+      .eq('id', authUserId)
+      .single();
 
-  return {
-    uid: profile.id,
-    name: profile.name,
-    email,
-    role: profile.role,
-    shopId: profile.shop_id,
-    orgId: profile.org_id,
-    active: profile.active,
-    avatarUrl: profile.avatar_url || undefined,
-    createdAt: profile.created_at,
-  };
+    if (error) {
+      if (error.code === 'PGRST116') {
+        return { status: 'missing' };
+      }
+      return { status: 'error' };
+    }
+    if (!profile) return { status: 'missing' };
+
+    return {
+      status: 'found',
+      user: {
+        uid: profile.id,
+        name: profile.name,
+        email,
+        role: profile.role,
+        shopId: profile.shop_id,
+        orgId: profile.org_id,
+        active: profile.active,
+        avatarUrl: profile.avatar_url || undefined,
+        createdAt: profile.created_at,
+      },
+    };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+function isSameUser(a: User | null, b: User): boolean {
+  if (!a) return false;
+  return (
+    a.uid === b.uid &&
+    a.name === b.name &&
+    a.email === b.email &&
+    a.role === b.role &&
+    a.shopId === b.shopId &&
+    a.orgId === b.orgId &&
+    a.active === b.active &&
+    a.avatarUrl === b.avatarUrl &&
+    a.createdAt === b.createdAt
+  );
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const userRef = useRef<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [googleUserInfo, setGoogleUserInfo] = useState<{ name: string; email: string; isGoogleAccount: boolean } | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   const syncFromSession = useCallback(
-    async (session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session']) => {
+    async (
+      session: Awaited<ReturnType<typeof supabase.auth.getSession>>['data']['session'],
+      event?: string
+    ) => {
       if (!session?.user) {
+        userRef.current = null;
         setUser(null);
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         return;
       }
-      const profile = await loadUserProfile(supabase, session.user.id, session.user.email!);
-      if (profile) {
-        setUser(profile);
+
+      // A routine JWT refresh (`TOKEN_REFRESHED`) for the already-loaded user
+      // never changes their profile row — skip re-querying `profiles` so background
+      // token rotation cannot cause transient loading flickers or unnecessary renders.
+      if (event === 'TOKEN_REFRESHED' && userRef.current?.uid === session.user.id) {
+        return;
+      }
+
+      const result = await loadUserProfile(supabase, session.user.id, session.user.email!);
+      if (result.status === 'found') {
+        userRef.current = result.user;
+        setUser((prev) => (isSameUser(prev, result.user) ? prev : result.user));
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         // A real session with a profile means we're logged in, not logging
         // out — clears the overlay for the next time this user lands in (app).
         setIsLoggingOut(false);
-      } else {
+      } else if (result.status === 'missing') {
         // Authenticated with Supabase, but no shop/profile exists yet.
+        userRef.current = null;
         setUser(null);
         setNeedsOnboarding(true);
         setGoogleUserInfo({
@@ -99,6 +159,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           isGoogleAccount: session.user.app_metadata?.provider === 'google',
         });
       }
+      // If `result.status === 'error'`, keep the existing `user` in memory so
+      // a transient network hiccup never unmounts the dashboard into a skeleton.
     },
     [supabase]
   );
@@ -106,10 +168,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // On mount, and whenever Supabase's own auth state changes (login/logout
   // in another tab, token refresh, etc.), sync our `user` to match.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => syncFromSession(session).finally(() => setLoading(false)));
+    supabase.auth.getSession().then(({ data: { session } }) => syncFromSession(session, 'INITIAL_SESSION').finally(() => setLoading(false)));
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      syncFromSession(session);
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      syncFromSession(session, event);
     });
 
     return () => listener.subscription.unsubscribe();
