@@ -154,11 +154,12 @@
    --sf-font-heading: var(--font-inter), -apple-system, sans-serif;
    --sf-font-body: var(--font-inter), -apple-system, sans-serif;
    /* Rounder, softer terminals than Inter's numerals — used specifically
-     for money/stat figures (Overview Analytics, Team Snapshot, etc.),
-     the OPay-style "glanceable balance" numeral look. Kept as its own
-     separately-validated choice, independent of the heading/body switch
-     above. */
+     for money/stat figures (Dashboard balances, Reports, Reconciliation,
+     Order pricing & measurements). */
    --sf-font-numeric: var(--font-manrope), var(--font-inter), -apple-system, sans-serif;
+   /* Dedicated monospace strictly for reference codes, printable cutting slips,
+     invite codes, and admin telemetry logs. */
+   --sf-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
    --sf-text-2xs: 0.625rem;
    /* 10px */

@@ -60,7 +60,7 @@
 }
 
 .slugChip {
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   font-size: 11px;
   color: var(--sf-text-secondary);
   background: var(--sf-bg-secondary);

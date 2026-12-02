@@ -185,7 +185,7 @@
 }
 
 .filterCardCount {
-  font-family: var(--sf-font-numeric), sans-serif;
+  font-family: var(--sf-font-numeric);
   font-size: 12px;
   font-weight: 700;
   color: var(--sf-text-secondary);

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import styles from './CraftSpark.module.css';
 
 export interface CraftSparkDetail {
@@ -79,7 +80,7 @@ export default function CraftSpark() {
           <span>{spark.streakCurrent || 1}d Streak</span>
         </div>
 
-        {spark.buddySynced && (
+        {FEATURE_FLAGS.tailorCircle && spark.buddySynced && (
           <>
             <span className={styles.divider}>·</span>
             <div className={styles.podBadge}>

@@ -8,13 +8,11 @@
 @import '../styles/tokens.css';
 
 :root {
-  /* Legacy aliases — screens not yet rebuilt for the new design still
-     reference these; they now resolve to the current families. All three
-     now point to Inter, including --font-cinzel (its old serif value is
-     gone along with the rest of the serif system — see tokens.css). */
-  --font-outfit: 'Inter', sans-serif;
-  --font-inter: 'Inter', sans-serif;
-  --font-cinzel: 'Inter', -apple-system, sans-serif;
+  /* Legacy aliases resolve cleanly to our self-hosted Inter brand font.
+     NOTE: Do NOT redefine --font-inter here — Next.js sets --font-inter on <html>
+     via next/font/google so self-hosted Inter loads reliably across all devices. */
+  --font-outfit: var(--sf-font-body);
+  --font-cinzel: var(--sf-font-heading);
 }
 
 /* ── Reset ─────────────────────────────────────────────────── */

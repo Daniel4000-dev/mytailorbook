@@ -159,7 +159,7 @@ export default function InviteColleaguesModal({
             <Symbol name="group_add" size={16} />
           </div>
           <p className={styles.hintText}>
-            When colleagues register using your invite link, they will appear in your network. You can then connect with them directly in Tailor Circle to hold each other accountable to daily sewing streaks.
+            When colleagues register using your invite link, they will be linked to your referral network so you can track every workshop you bring on board.
           </p>
         </div>
       </div>

@@ -94,7 +94,7 @@
 
 .heroTitle {
   margin: 0;
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--sf-font-heading);
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -127,7 +127,7 @@
   font-size: 13.5px;
   font-weight: 800;
   letter-spacing: -0.01em;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -160,7 +160,7 @@
   border-radius: var(--sf-radius-full);
   font-size: 13px;
   font-weight: 700;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -185,7 +185,7 @@
   border-radius: var(--sf-radius-full);
   font-size: 13px;
   font-weight: 700;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -232,7 +232,7 @@
   border-radius: var(--sf-radius-full);
   font-size: 13px;
   font-weight: 600;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   color: var(--sf-text-secondary);
   cursor: pointer;
   display: inline-flex;

@@ -76,7 +76,7 @@
 }
 
 .affiliateChip {
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   font-size: 11px;
   background: rgba(99, 102, 241, 0.1);
   color: #4f46e5;
@@ -320,7 +320,7 @@
 
 /* ── Audit Trail ── */
 .auditDiff {
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-mono);
   font-size: 11px;
   color: var(--sf-text-secondary);
   background: var(--sf-bg-secondary);

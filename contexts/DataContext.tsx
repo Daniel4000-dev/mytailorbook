@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -131,7 +132,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const { data: branchesData, mutate: mutateBranches } = useSWR(
     orgId ? (['org-branches', orgId] as const) : null,
     ([, id]) => getOrgBranches(id),
-    { dedupingInterval: 60_000, revalidateOnFocus: false }
+    { dedupingInterval: 60_000, revalidateOnFocus: false, keepPreviousData: true }
   );
   const branches = useMemo(() => {
     if (!branchesData) return [];
@@ -190,8 +191,22 @@ export function DataProvider({ children }: { children: ReactNode }) {
       dedupingInterval: 60_000,
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
+      keepPreviousData: true,
     }
   );
+
+  // Retain last-known-good bundle across silent background revalidations or
+  // momentary key transitions so the UI never flashes back to a loading skeleton
+  // once initial data has rendered. Cleared immediately on sign-out (`!user`).
+  const lastGoodBundleRef = useRef<ShopBundle | null>(null);
+  const staffMembersRef = useRef<User[]>([]);
+  if (!user) {
+    lastGoodBundleRef.current = null;
+    staffMembersRef.current = [];
+  } else if (data) {
+    lastGoodBundleRef.current = data;
+    staffMembersRef.current = data.staffMembers;
+  }
 
   // Push-based invalidation: any change to the active branch's orders/
   // profiles, or the org's customers (from this device or another),
@@ -209,12 +224,43 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }, 350);
     };
 
+    // `/api/heartbeat` updates `profiles.last_active_at` every 15 minutes.
+    // Ignore heartbeat-only `profiles` UPDATE events when no UI-visible profile
+    // field changed, so idle dashboards never trigger spurious full-bundle refetches.
+    const handleProfileChange = (payload: {
+      eventType?: string;
+      new?: Record<string, unknown>;
+    }) => {
+      if (payload?.eventType === 'UPDATE' && payload.new && typeof payload.new.id === 'string') {
+        const existing = staffMembersRef.current.find((m) => m.uid === payload.new!.id);
+        if (existing) {
+          const nextName = (payload.new.name as string | undefined) ?? existing.name;
+          const nextRole = (payload.new.role as string | undefined) ?? existing.role;
+          const nextActive =
+            typeof payload.new.active === 'boolean' ? payload.new.active : existing.active;
+          const nextAvatar = (payload.new.avatar_url as string | null | undefined) || undefined;
+          const nextCraftRole = (payload.new.craft_role as string | null | undefined) || undefined;
+
+          if (
+            existing.name === nextName &&
+            existing.role === nextRole &&
+            existing.active === nextActive &&
+            existing.avatarUrl === nextAvatar &&
+            existing.craftRole === nextCraftRole
+          ) {
+            return;
+          }
+        }
+      }
+      debouncedMutate();
+    };
+
     const supabase = createClient();
     const channel = supabase
       .channel(`shop-sync-${activeBranchId}-${orgId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `shop_id=eq.${activeBranchId}` }, debouncedMutate)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'customers', filter: `org_id=eq.${orgId}` }, debouncedMutate)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `shop_id=eq.${activeBranchId}` }, debouncedMutate)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `shop_id=eq.${activeBranchId}` }, handleProfileChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory', filter: `shop_id=eq.${activeBranchId}` }, debouncedMutate)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events', filter: `shop_id=eq.${activeBranchId}` }, debouncedMutate)
       // Picks up the Paystack webhook flipping subscription_status once a
@@ -250,7 +296,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const isDemoMode = false;
   const toggleDemoMode = useCallback((_enabled?: boolean) => {}, []);
 
-  const bundle = data ?? EMPTY_BUNDLE;
+  const resolvedBundle = user ? (data ?? lastGoodBundleRef.current) : null;
+  const bundle = resolvedBundle ?? EMPTY_BUNDLE;
   const orders = bundle.orders;
   const customers = bundle.customers;
   const staffMembers = bundle.staffMembers;
@@ -258,9 +305,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const currentShop = bundle.shop;
   const inventory = bundle.inventory || [];
   const calendarEvents = bundle.calendarEvents || [];
-  // Only true once we've never had data for this shop — a background
-  // revalidation (isValidating) keeps showing the last-known-good data.
-  const isLoaded = isDemoMode ? true : !!data;
+  // Only false before we've ever loaded data for this signed-in session —
+  // background revalidations keep showing the last-known-good data silently.
+  const isLoaded = isDemoMode ? true : !!resolvedBundle;
 
   // Permanently stamp this browser/device with the current shop ID (`mtb_shop_devices`)
   // across the parent domain (10-year max-age, never cleared on logout) and record the

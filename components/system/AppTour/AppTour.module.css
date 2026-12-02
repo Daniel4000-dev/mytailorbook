@@ -90,7 +90,7 @@
   color: var(--sf-text-tertiary);
   font-size: var(--sf-text-sm);
   font-weight: var(--sf-weight-semibold);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   cursor: pointer;
   padding: 6px 8px;
 }
@@ -113,7 +113,7 @@
   padding: 8px 18px;
   font-size: var(--sf-text-sm);
   font-weight: var(--sf-weight-bold);
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   cursor: pointer;
 }
 

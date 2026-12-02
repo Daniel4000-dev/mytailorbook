@@ -80,7 +80,7 @@
 }
 
 .title {
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--sf-font-heading);
   font-size: var(--sf-text-xl);
   font-weight: 700;
   color: var(--sf-text-primary);

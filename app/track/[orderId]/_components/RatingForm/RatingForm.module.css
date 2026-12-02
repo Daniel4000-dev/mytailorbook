@@ -129,7 +129,7 @@
 }
 
 .doneTitle {
-  font-family: var(--font-fraunces), var(--sf-font-heading), serif;
+  font-family: var(--sf-font-heading);
   font-size: 17px;
   font-weight: 700;
   color: var(--sf-text-primary);

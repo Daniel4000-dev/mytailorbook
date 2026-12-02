@@ -41,7 +41,7 @@ export default function AdminError({
             border: '1px solid var(--border-color, #e2e8f0)',
             borderRadius: '8px',
             padding: '1rem',
-            fontFamily: 'monospace',
+            fontFamily: 'var(--sf-font-mono)',
             fontSize: '0.82rem',
             color: '#b91c1c',
             whiteSpace: 'pre-wrap',

@@ -118,7 +118,7 @@
 }
 
 .mainCountNumeral {
-  font-family: var(--sf-font-numeric, var(--sf-font-body));
+  font-family: var(--sf-font-numeric);
   font-size: 36px;
   font-weight: 800;
   letter-spacing: -0.03em;

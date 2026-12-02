@@ -215,7 +215,7 @@
 
 .cardTitle {
   margin: 0;
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--sf-font-heading);
   font-size: 20px;
   font-weight: 700;
   color: var(--sf-text-primary);
@@ -430,7 +430,7 @@
 
 .selectedClientName {
   margin: 0;
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--sf-font-heading);
   font-size: 18px;
   font-weight: 700;
   color: var(--sf-text-primary);
@@ -1109,7 +1109,7 @@
   border-radius: 12px;
   font-size: 16px;
   font-weight: 600;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-family: var(--sf-font-body);
   font-variant-numeric: tabular-nums;
   color: var(--sf-text-primary);
   outline: none;
@@ -1427,7 +1427,7 @@
 }
 
 .balanceValue {
-  font-family: var(--sf-font-numeric), sans-serif;
+  font-family: var(--sf-font-numeric);
   font-size: clamp(22px, 5.5vw, 28px);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -1642,7 +1642,7 @@
 }
 
 .dockTotal {
-  font-family: var(--sf-font-numeric), sans-serif;
+  font-family: var(--sf-font-numeric);
   font-size: 22px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -1740,7 +1740,7 @@
 
 .receiptTitle {
   margin: 0;
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--sf-font-heading);
   font-size: 24px;
   font-weight: 700;
   color: var(--sf-text-primary);
@@ -1847,7 +1847,7 @@
 }
 
 .receiptShopName {
-  font-family: var(--font-fraunces), Georgia, serif;
+  font-family: var(--sf-font-heading);
   font-size: 15px;
   font-weight: 700;
   color: #0F172A;
@@ -1881,7 +1881,7 @@
 }
 
 .receiptMetaRef {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sf-font-numeric);
   font-size: 11px;
   font-weight: 700;
   color: #64748B;
@@ -1986,7 +1986,7 @@
 }
 
 .receiptDetailMono {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sf-font-numeric);
   font-size: 12px;
   font-weight: 700;
   color: #334155;
@@ -2069,7 +2069,7 @@
 }
 
 .receiptTrackingUrl {
-  font-family: var(--font-mono, monospace);
+  font-family: var(--sf-font-numeric);
   font-size: 10px;
   font-weight: 600;
   color: #4338CA;

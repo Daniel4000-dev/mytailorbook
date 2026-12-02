@@ -27,7 +27,7 @@
   box-shadow: var(--sf-shadow-lg);
   font-size: 13px;
   font-weight: 600;
-  font-family: var(--sf-font-body), sans-serif;
+  font-family: var(--sf-font-body);
   animation: toastIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 

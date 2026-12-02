@@ -72,7 +72,7 @@ export const PLAN_TIERS: Record<PlanTierType, PlanTierConfig> = {
       'Cutting table & Kanban sewing stages',
       'Client fitting appointments & alteration verdicts',
       'WhatsApp tracking link with live photo journey',
-      'Tailor Circle & streak accountability',
+      'Daily workshop streak tracking',
     ],
   },
   rtw: {

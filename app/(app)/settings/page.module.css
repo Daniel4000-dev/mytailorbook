@@ -173,7 +173,7 @@
 }
 
 .monogramInitial {
-  font-family: var(--sf-font-heading, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 26px;
   font-weight: 700;
   color: var(--sf-accent-emerald-dark, #065F46);

@@ -1,21 +1,13 @@
-import { Inter, Fraunces, Manrope } from 'next/font/google';
+import { Inter, Manrope } from 'next/font/google';
 
-/** Self-hosted via next/font/google — no more third-party round-trip to
- *  fonts.googleapis.com before text can render. Exposed as CSS variables
- *  (not the default className approach) so styles/tokens.css and every
- *  component that already references these by name can keep working
- *  after swapping `var(--font-inter)` etc. in for the literal font-family
- *  strings, instead of rewriting every consumer to use next/font's
- *  generated className. */
+/** Self-hosted via next/font/google — no third-party round-trip to
+ *  fonts.googleapis.com before text can render.
+ *  Brand Typography System:
+ *  - Inter (--font-inter): Primary UI & marketing font (headings + body)
+ *  - Manrope (--font-manrope): Numeric / money balance & KPI font */
 export const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
-  display: 'swap',
-});
-
-export const fraunces = Fraunces({
-  subsets: ['latin'],
-  variable: '--font-fraunces',
   display: 'swap',
 });
 

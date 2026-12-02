@@ -74,7 +74,7 @@
   color: #DC2626;
   font-size: 18px;
   font-weight: 800;
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-numeric);
   letter-spacing: -0.02em;
 }
 
@@ -191,7 +191,7 @@
 .splitStatusAmount {
   font-size: 14px;
   font-weight: 700;
-  font-family: var(--sf-font-mono, monospace);
+  font-family: var(--sf-font-numeric);
   color: var(--sf-text-primary);
 }
 

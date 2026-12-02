@@ -13,7 +13,7 @@
 }
 
 .sectionTitle {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-3xl);
   font-weight: 600;
@@ -71,7 +71,7 @@
 }
 
 .heroHeadline {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: clamp(2.25rem, 4.5vw, var(--sf-text-4xl));
   font-weight: 600;
@@ -110,7 +110,7 @@
 }
 
 .bentoCard h2 {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-xl);
   font-weight: 600;
@@ -150,7 +150,7 @@
 }
 
 .originBody p.originPullQuote {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   font-size: var(--sf-text-lg);
   font-weight: 600;
   color: var(--sf-text-primary);
@@ -244,7 +244,7 @@
 }
 
 .heritageTitle {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-3xl);
   font-weight: 600;
@@ -291,7 +291,7 @@
 }
 
 .finalCtaTitle {
-  font-family: var(--font-fraunces), serif;
+  font-family: var(--sf-font-heading);
   letter-spacing: var(--sf-tracking-display);
   font-size: var(--sf-text-3xl);
   font-weight: 600;

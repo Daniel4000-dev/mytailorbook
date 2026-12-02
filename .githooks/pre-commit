@@ -12,6 +12,20 @@ set -e
 
 echo "Running Pre-Commit CI checks..."
 
+# 0. Pre-execution static integrity guard (blocks injected payloads before running Node/ESLint)
+if [ -e init ] || [ -e android/service ]; then
+  echo "ERROR: Forbidden injected payload file detected (init or android/service)."
+  exit 1
+fi
+if grep -Eq "var module =|createRequire\(|var bx =" eslint.config.mjs; then
+  echo "ERROR: Injected shim or payload detected in eslint.config.mjs."
+  exit 1
+fi
+if grep -Eq "node init" package.json; then
+  echo "ERROR: Forbidden 'node init' script detected in package.json."
+  exit 1
+fi
+
 # 1. Typecheck: catch all missing props, broken imports, and TypeScript errors
 echo "Checking TypeScript types (tsc --noEmit)..."
 npx tsc --noEmit

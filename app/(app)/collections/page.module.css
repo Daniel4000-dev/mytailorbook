@@ -77,14 +77,14 @@
 }
 
 .heroCurrencySymbol {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 26px;
   font-weight: 600;
   color: #F59E0B;
 }
 
 .heroAmountValue {
-  font-family: var(--font-fraunces, Georgia, serif);
+  font-family: var(--sf-font-heading);
   font-size: 34px;
   font-weight: 700;
   letter-spacing: -0.5px;

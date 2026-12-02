@@ -850,7 +850,7 @@ export default function StudioSettingsPage() {
 
           <p className={styles.sheetHelp}>
             {activeField === 'name' && 'Shown on receipts, invoices, and your public customer portal.'}
-            {activeField === 'username' && 'Your unique handle used by tailor colleagues to find and connect with you on Tailor Circle, and for your public studio lookbook.'}
+            {activeField === 'username' && 'Your unique handle for your public studio lookbook and client link.'}
             {activeField === 'about' && 'Appears under your studio name on lookbooks and client quotes.'}
             {activeField === 'phone' && 'Used for client communications and invoice headers.'}
             {activeField === 'address' && 'Included on printable cutting slips and client receipts.'}

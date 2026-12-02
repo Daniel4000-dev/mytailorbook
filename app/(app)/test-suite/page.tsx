@@ -169,7 +169,7 @@ export default function TestSuitePage() {
   }
 
   return (
-    <div style={{ padding: '40px', maxWidth: '800px', margin: '0 auto', fontFamily: 'system-ui' }}>
+    <div style={{ padding: '40px', maxWidth: '800px', margin: '0 auto', fontFamily: 'var(--sf-font-body)' }}>
       <h1 style={{ fontSize: '24px', marginBottom: '20px' }}>Master E2E Verification Suite</h1>
       <button 
         onClick={runTest} 
@@ -178,7 +178,7 @@ export default function TestSuitePage() {
       >
         {isRunning ? 'Running Master Suite...' : 'Run Master Suite'}
       </button>
-      <div style={{ backgroundColor: '#111', color: '#0f0', padding: '20px', borderRadius: '8px', fontFamily: 'monospace', minHeight: '300px' }}>
+      <div style={{ backgroundColor: '#111', color: '#0f0', padding: '20px', borderRadius: '8px', fontFamily: 'var(--sf-font-mono)', minHeight: '300px' }}>
         {logs.length === 0 ? <div style={{color: '#666'}}>Awaiting command...</div> : null}
         {logs.map((l, i) => <div key={i} style={{ marginBottom: '8px' }}>{l}</div>)}
       </div>
