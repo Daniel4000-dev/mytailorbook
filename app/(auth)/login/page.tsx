@@ -7,8 +7,9 @@ import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { isAuthRetryableFetchError, isAuthApiError } from '@supabase/supabase-js';
 import { useAuth } from '@/contexts/AuthContext';
+import { createClient } from '@/lib/supabase/client';
+import { mapLoginError } from '@/lib/authErrors';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
 import { loginSchema, type LoginInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
@@ -22,6 +23,9 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [apiError, setApiError] = useState('');
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendNotice, setResendNotice] = useState('');
 
   const {
     register,
@@ -54,20 +58,45 @@ export default function LoginPage() {
 
   const onSubmit = async (data: LoginInput) => {
     setApiError('');
+    setResendNotice('');
+    setUnconfirmedEmail(null);
     setSubmitting(true);
     try {
-      await login(data.email, data.password);
+      await login(data.email.trim(), data.password);
       router.push(ROUTES.dashboard);
     } catch (err) {
-      if (isAuthRetryableFetchError(err)) {
-        setApiError('Could not reach the server — check your connection and try again.');
-      } else if (isAuthApiError(err) && err.code === 'invalid_credentials') {
-        setApiError('Invalid email or password');
-      } else {
-        setApiError('Something went wrong — please try again.');
+      const mapped = mapLoginError(err);
+      setApiError(mapped.message);
+      if (mapped.needsEmailConfirmation) {
+        setUnconfirmedEmail(data.email.trim());
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!unconfirmedEmail || resendingEmail) return;
+    setResendingEmail(true);
+    setResendNotice('');
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: unconfirmedEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.onboarding)}`,
+        },
+      });
+      if (error) {
+        setResendNotice(error.message || 'Could not resend confirmation email right now.');
+      } else {
+        setResendNotice(`Confirmation email resent to ${unconfirmedEmail}. Check your inbox.`);
+      }
+    } catch {
+      setResendNotice('Could not resend confirmation email — please check your connection.');
+    } finally {
+      setResendingEmail(false);
     }
   };
 
@@ -102,7 +131,37 @@ export default function LoginPage() {
           handleSubmit(onSubmit)(e);
         }}
       >
-        {apiError && <div className={styles.errorBanner}>{apiError}</div>}
+        {apiError && (
+          <div className={styles.errorBanner} role="alert">
+            <div>{apiError}</div>
+            {unconfirmedEmail && (
+              <div style={{ marginTop: '8px' }}>
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={resendingEmail}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: 'inherit',
+                    textDecoration: 'underline',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: resendingEmail ? 'default' : 'pointer',
+                  }}
+                >
+                  {resendingEmail ? 'Sending confirmation link...' : 'Resend confirmation email'}
+                </button>
+                {resendNotice && (
+                  <div style={{ marginTop: '4px', fontSize: '12px', opacity: 0.9 }}>
+                    {resendNotice}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Email Field */}
         <div>
