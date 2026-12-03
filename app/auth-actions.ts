@@ -7,6 +7,7 @@ import { logAudit } from '@/lib/audit';
 import { isOrgPremium } from '@/lib/subscription';
 import { isOwnerLikeRole, type AtelierCraftRole } from '@/lib/types';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 
 /**
  * Runs for every first-time sign-in, Google or email — neither gives us a
@@ -35,8 +36,8 @@ import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
  *  already-inserted profile as success — instead of one succeeding and
  *  the other crashing on a duplicate-key error the user can't interpret. */
 export async function completeOnboarding(
-  shopName: string, 
-  goal?: string, 
+  shopName: string,
+  goal?: string,
   nameOverride?: string,
   businessMode?: string,
   weeklyCapacity?: string,
@@ -107,7 +108,7 @@ export async function completeOnboarding(
       .select()
       .single();
     if (shopError || !shop) {
-      return { error: shopError?.message || 'Could not create your shop — please try again' };
+      return { error: formatUserFriendlyError(shopError, 'Could not create your shop — please try again.') };
     }
     shopId = shop.id;
     orgId = shop.org_id;
@@ -132,7 +133,7 @@ export async function completeOnboarding(
     if (profileError.code === '23505') {
       return {};
     }
-    return { error: profileError.message };
+    return { error: formatUserFriendlyError(profileError, 'Could not finish setting up your profile — please try again.') };
   }
 
   await attributeReferral(admin, orgId);
@@ -246,7 +247,7 @@ export async function createStaffAccount(
           'This email is already registered on MyStitchBook. Ask them to use another email or leave their current workshop first.',
       };
     }
-    return { error: rawMsg || 'Could not create staff account' };
+    return { error: formatUserFriendlyError(authError, 'Could not create staff account. Please try again.') };
   }
 
   const { error: profileError } = await admin
@@ -262,8 +263,8 @@ export async function createStaffAccount(
   if (profileError) {
     // Roll back the newly created auth user so we never leave an orphaned account
     // that blocks future retries or drops the user into owner onboarding.
-    await admin.auth.admin.deleteUser(authData.user.id).catch(() => {});
-    return { error: profileError.message };
+    await admin.auth.admin.deleteUser(authData.user.id).catch(() => { });
+    return { error: formatUserFriendlyError(profileError, 'Could not save staff profile. Please try again.') };
   }
 
   const { data: actorProfile } = await admin.from('profiles').select('name').eq('id', caller.id).single();
@@ -330,7 +331,7 @@ export async function leaveWorkshopForOwnShopAction(): Promise<{ error?: string 
       .updateUserById(caller.id, {
         user_metadata: { ...(caller.user_metadata || {}), name: profile.name },
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   const { error: deleteErr } = await admin
@@ -339,7 +340,7 @@ export async function leaveWorkshopForOwnShopAction(): Promise<{ error?: string 
     .eq('id', caller.id);
 
   if (deleteErr) {
-    return { error: deleteErr.message || 'Could not detach from current workshop' };
+    return { error: formatUserFriendlyError(deleteErr, 'Could not detach from current workshop. Please try again.') };
   }
 
   return {};

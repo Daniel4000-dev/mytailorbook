@@ -7,6 +7,7 @@ import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
 import { resetPasswordSchema, type ResetPasswordInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
@@ -45,10 +46,10 @@ export default function ForgotPasswordPage() {
     setApiError('');
     setSubmitting(true);
     try {
-      await resetPassword(data.email);
+      await resetPassword(data.email.trim());
       setSent(true);
-    } catch {
-      setApiError('Could not send reset link');
+    } catch (err) {
+      setApiError(formatUserFriendlyError(err, 'Could not send reset link. Please try again.'));
     } finally {
       setSubmitting(false);
     }

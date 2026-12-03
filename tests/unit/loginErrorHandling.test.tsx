@@ -118,7 +118,7 @@ describe('LoginPage intuitive error mapping & resend confirmation flow', () => {
 
   it('Edge-Case State: maps rate limit, captcha, disabled account, and unknown errors cleanly', () => {
     expect(mapLoginError({ code: 'over_request_rate_limit' }).message).toContain(
-      'Too many login attempts'
+      'Too many attempts'
     );
     expect(mapLoginError({ code: 'captcha_failed' }).message).toContain(
       'Security verification failed'
@@ -129,3 +129,4 @@ describe('LoginPage intuitive error mapping & resend confirmation flow', () => {
     expect(mapLoginError(null).message).toContain('Could not sign you in right now');
   });
 });
+

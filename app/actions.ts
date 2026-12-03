@@ -8,6 +8,7 @@ import { checkOrderQuota, isOrgPremiumByOrgId } from '@/lib/subscription';
 import { createAtelierNotification } from '@/lib/notifications';
 import { toOrderSlug } from '@/lib/slugs';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 
 const STAGE_BADGE_ICON: Record<OrderStatus, string> = {
   Documented: 'assignment',
@@ -295,6 +296,7 @@ function shopFromRow(row: any): Shop {
     paystackSubscriptionCode: row.paystack_subscription_code || undefined,
     subscriptionPlan: row.subscription_plan || undefined,
     subscriptionStatus: row.subscription_status || 'free',
+    currentPeriodEnd: row.current_period_end || undefined,
     graceExpiresAt: row.grace_expires_at || undefined,
     trialEndsAt: row.trial_ends_at || undefined,
     trialUsedAt: row.trial_used_at || undefined,
@@ -302,7 +304,7 @@ function shopFromRow(row: any): Shop {
     streakCurrent: row.streak_current || 0,
     streakBest: row.streak_best || 0,
     streakFreezes: row.streak_freezes || 0,
-    workDays: row.work_days || [1,2,3,4,5,6],
+    workDays: row.work_days || [1, 2, 3, 4, 5, 6],
     vacationMode: row.vacation_mode || false,
     xp: row.xp || 0,
     gems: row.gems || 0,
@@ -498,7 +500,7 @@ export async function getCustomersPage({
   }
 
   const { data, error } = await query;
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   const rows = data || [];
   const hasMore = rows.length > limit;
@@ -521,7 +523,7 @@ export async function getOrgBranches(orgId: string): Promise<Shop[] | { error: s
     .eq('org_id', orgId)
     .order('is_primary', { ascending: false })
     .order('created_at', { ascending: true });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(shopFromRow);
 }
 
@@ -555,7 +557,7 @@ export async function addBranchAction(
     .insert({ name, phone, address, owner_id: user.id, org_id: profile.org_id, is_primary: false })
     .select()
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return { shop: shopFromRow(data) };
 }
 
@@ -566,7 +568,7 @@ async function getOrders(shopId: string): Promise<Order[] | { error: string }> {
     .select('*')
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(orderFromRow);
 }
 
@@ -579,14 +581,14 @@ async function getCustomers(orgId: string): Promise<Customer[] | { error: string
     .select('*')
     .eq('org_id', orgId)
     .order('created_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(customerFromRow);
 }
 
 export async function getStaff(shopId: string): Promise<User[] | { error: string }> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('profiles').select('*').eq('shop_id', shopId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(userFromRow);
 }
 
@@ -607,7 +609,7 @@ export async function addOrderAction(shopId: string, order: Omit<Order, 'id' | '
     .insert(orderToRow(shopId, order))
     .select('id')
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   if (insertedOrder?.id && (order.depositPaid || 0) > 0) {
     await supabase
@@ -659,13 +661,13 @@ export async function addOrderBatchAction(
 
   const batchId = garments.length > 1 ? crypto.randomUUID() : undefined;
   const rows = garments.map((garment) => orderToRow(shopId, { ...garment, batchId }));
-  
+
   const { data: insertedOrders, error } = await supabase
     .from('orders')
     .insert(rows)
     .select('id, customer_id, assigned_to, order_details, due_date, deposit_paid');
-    
-  if (error) return { error: error.message };
+
+  if (error) return { error: formatUserFriendlyError(error) };
 
   const depositPaymentRows = (insertedOrders || [])
     .filter((ord) => (Number(ord.deposit_paid) || 0) > 0)
@@ -703,11 +705,11 @@ export async function addOrderBatchAction(
     for (const order of insertedOrders) {
       if (order.due_date) {
         const dueDateObj = new Date(order.due_date);
-        
+
         // 3 days before -> Cutting
         const cutDate = new Date(dueDateObj);
         cutDate.setDate(cutDate.getDate() - 3);
-        
+
         // 2 days before -> Sewing
         const sewDate = new Date(dueDateObj);
         sewDate.setDate(sewDate.getDate() - 2);
@@ -773,13 +775,13 @@ export async function updateOrderStatusAction(
     .from('orders')
     .update({ status: newStatus, status_history: newHistory, updated_at: new Date().toISOString() })
     .eq('id', orderId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   if (newStatus === 'Delivered' && current.is_internal_batch && current.batch_sizes) {
     const styleName = current.style_name || 'Unknown Garment';
     // batch_sizes is { size: string, quantity: number }[]
     const sizes = Array.isArray(current.batch_sizes) ? current.batch_sizes : [];
-    
+
     for (const bs of sizes) {
       if (!bs.size || !bs.quantity) continue;
       // Find existing
@@ -790,7 +792,7 @@ export async function updateOrderStatusAction(
         .eq('name', styleName)
         .eq('size', bs.size)
         .single();
-        
+
       if (existing) {
         await supabase.from('finished_goods').update({ quantity: existing.quantity + bs.quantity }).eq('id', existing.id);
       } else {
@@ -823,7 +825,7 @@ export async function updateOrderStatusAction(
     actionLabel: 'View Order',
     actionHref: `/production/${toOrderSlug({ id: orderId, customerName: current.customer_name })}`,
     orderId,
-  }).catch(() => {});
+  }).catch(() => { });
 
   return getOrders(shopId);
 }
@@ -834,7 +836,7 @@ export async function updateOrderAction(orderId: string, updates: Partial<Order>
     .from('orders')
     .update({ ...orderToRow('', updates), updated_at: new Date().toISOString() })
     .eq('id', orderId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   const { data: authData } = await supabase.auth.getUser();
   const actorId = authData?.user?.id ?? null;
@@ -872,7 +874,7 @@ export async function updateOrderAction(orderId: string, updates: Partial<Order>
         actionLabel: 'View Receipt',
         actionHref: `/production/${toOrderSlug({ id: orderId, customerName: orderRow?.customer_name })}`,
         orderId,
-      }).catch(() => {});
+      }).catch(() => { });
     }
   } else {
     await logAudit({
@@ -897,7 +899,7 @@ export async function getBatchOrdersAction(batchId: string, excludeOrderId: stri
     .select('*')
     .eq('batch_id', batchId)
     .neq('id', excludeOrderId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(orderFromRow);
 }
 
@@ -908,7 +910,7 @@ export async function getOrderCommentsAction(orderId: string): Promise<OrderComm
     .select('*')
     .eq('order_id', orderId)
     .order('created_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(orderCommentFromRow);
 }
 
@@ -952,7 +954,7 @@ export async function addCustomerAction(
     })
     .select()
     .single();
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   const { data: authData } = await supabase.auth.getUser();
   const actorId = authData?.user?.id ?? null;
@@ -972,14 +974,14 @@ export async function addCustomerAction(
 
 export async function updateCustomerMeasurementsAction(customerId: string, measurements: Measurements, orgId: string) {
   const supabase = await createClient();
-  
+
   // 1. Fetch current measurements and history
   const { data: current, error: fetchError } = await supabase
     .from('customers')
     .select('shop_id, full_name, measurements, measurements_updated_at, measurements_history')
     .eq('id', customerId)
     .single();
-    
+
   if (fetchError) return { error: fetchError.message };
 
   // 2. Add current to history if it exists, has actual data, and is a different session (> 10 mins)
@@ -995,13 +997,13 @@ export async function updateCustomerMeasurementsAction(customerId: string, measu
   }
 
   // 3. Update with new measurements and history
-  const { error } = await supabase.from('customers').update({ 
+  const { error } = await supabase.from('customers').update({
     measurements,
     measurements_updated_at: now.toISOString(),
     measurements_history: history
   }).eq('id', customerId);
-  
-  if (error) return { error: error.message };
+
+  if (error) return { error: formatUserFriendlyError(error) };
 
   if (current.shop_id) {
     const { data: authData } = await supabase.auth.getUser();
@@ -1077,7 +1079,7 @@ export async function updateCustomerStyleProfileAction(
     .from('customers')
     .update({ style_measurements: updated, preferred_styles: nextPreferred })
     .eq('id', customerId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return getCustomers(orgId);
 }
 
@@ -1093,7 +1095,7 @@ export async function deleteCustomerStyleProfileAction(customerId: string, style
   const existing = { ...((current?.style_measurements as Record<string, unknown>) || {}) };
   delete existing[styleName];
   const { error } = await supabase.from('customers').update({ style_measurements: existing }).eq('id', customerId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return getCustomers(orgId);
 }
 
@@ -1130,7 +1132,7 @@ export async function updateCustomerProfileAction(
 
   if (Object.keys(row).length === 0) return null;
   const { error } = await supabase.from('customers').update(row).eq('id', customerId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return getCustomers(orgId);
 }
 
@@ -1149,7 +1151,7 @@ export async function updateStaffAction(uid: string, updates: Partial<User>, sho
   if (updates.payrollAmount !== undefined) row.payroll_amount = updates.payrollAmount;
   if (updates.craftRole !== undefined) row.craft_role = updates.craftRole;
   const { error } = await supabase.from('profiles').update(row).eq('id', uid);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return getStaff(shopId);
 }
 
@@ -1241,7 +1243,7 @@ export async function updateShopAction(shopId: string, updates: Partial<Shop>) {
     data = retry.data;
     error = retry.error;
   }
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return shopFromRow(data);
 }
 
@@ -1275,19 +1277,19 @@ export async function upsertCustomStyleAction(
     idx === -1
       ? [...existing, { name, photoUrl, measurementFields, gender, basePrice }]
       : existing.map((s, i) =>
-          i === idx
-            ? {
-                ...s,
-                photoUrl: photoUrl ?? s.photoUrl,
-                measurementFields: measurementFields ?? s.measurementFields,
-                gender: gender !== undefined ? gender : s.gender,
-                basePrice: basePrice !== undefined ? basePrice : s.basePrice,
-              }
-            : s
-        );
+        i === idx
+          ? {
+            ...s,
+            photoUrl: photoUrl ?? s.photoUrl,
+            measurementFields: measurementFields ?? s.measurementFields,
+            gender: gender !== undefined ? gender : s.gender,
+            basePrice: basePrice !== undefined ? basePrice : s.basePrice,
+          }
+          : s
+      );
 
   const { data, error } = await supabase.from('shops').update({ custom_styles: next }).eq('id', shopId).select().single();
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return shopFromRow(data);
 }
 
@@ -1378,7 +1380,7 @@ export async function resetStaffPasswordAction(
 
   const password = newPassword || Math.random().toString(36).slice(-10) + 'A1!';
   const { error } = await admin.auth.admin.updateUserById(staffUid, { password });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   await logAudit({
     shopId: ownerProfile.shop_id,
@@ -1418,7 +1420,7 @@ export async function getPortfolioPhotoOverridesAction(shopId: string): Promise<
     .from('portfolio_photo_overrides')
     .select('*')
     .eq('shop_id', shopId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(portfolioPhotoOverrideFromRow);
 }
 
@@ -1440,7 +1442,7 @@ export async function setPortfolioPhotoOverrideAction(
   const { error } = await supabase
     .from('portfolio_photo_overrides')
     .upsert(row, { onConflict: 'shop_id,photo_url' });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   if (updates.consentConfirmed) {
     const { data: authData } = await supabase.auth.getUser();
@@ -1504,8 +1506,8 @@ export async function createStylePhotoSubmissionAction(
     })
     .select()
     .single();
-  if (error) return { error: error.message };
-  
+  if (error) return { error: formatUserFriendlyError(error) };
+
   createAtelierNotification({
     shopId,
     excludeActorId: uploadedBy,
@@ -1520,7 +1522,7 @@ export async function createStylePhotoSubmissionAction(
     thumbnailUrl: photoUrl,
     actionLabel: 'Review',
     actionHref: `/styles/${encodeURIComponent(styleName)}`,
-  }).catch(() => {});
+  }).catch(() => { });
 
   return stylePhotoSubmissionFromRow(data);
 }
@@ -1539,7 +1541,7 @@ export async function getStylePhotoSubmissionsAction(
     .eq('shop_id', shopId)
     .eq('style_name', styleName)
     .order('created_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   const all = (data || []).map(stylePhotoSubmissionFromRow);
   return {
     pending: all.filter((s) => s.status === 'pending'),
@@ -1565,7 +1567,7 @@ export async function getPendingStylePhotoSubmissions(): Promise<StylePhotoSubmi
     .eq('org_id', profile.org_id)
     .eq('status', 'pending')
     .order('created_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(stylePhotoSubmissionFromRow);
 }
 
@@ -1578,7 +1580,7 @@ export async function getPendingStyleCountsAction(shopId: string): Promise<Recor
     .select('style_name')
     .eq('shop_id', shopId)
     .eq('status', 'pending');
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   const counts: Record<string, number> = {};
   (data || []).forEach((row) => {
     counts[row.style_name] = (counts[row.style_name] || 0) + 1;
@@ -1598,7 +1600,7 @@ export async function getApprovedStyleNamesAction(shopId: string): Promise<strin
     .select('style_name')
     .eq('shop_id', shopId)
     .eq('status', 'saved');
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return Array.from(new Set((data || []).map((row) => row.style_name)));
 }
 
@@ -1608,13 +1610,13 @@ export async function approveStylePhotoSubmissionAction(id: string, savedBy: str
     .from('style_photo_submissions')
     .update({ status: 'saved', saved_by: savedBy, saved_at: new Date().toISOString() })
     .eq('id', id);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 }
 
 export async function discardStylePhotoSubmissionAction(id: string, storagePath: string): Promise<void | { error: string }> {
   const supabase = await createClient();
   const { error } = await supabase.from('style_photo_submissions').delete().eq('id', id);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   await supabase.storage.from('style-photos').remove([storagePath]);
 }
 
@@ -1644,7 +1646,7 @@ export async function getOutreachLogAction(shopId: string, styleName: string): P
     .eq('shop_id', shopId)
     .eq('style_name', styleName)
     .order('contacted_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(outreachLogEntryFromRow);
 }
 
@@ -1661,7 +1663,7 @@ export async function logOutreachContactAction(
     style_name: styleName,
     contacted_by: contactedBy,
   });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 }
 
 // ----------------------------------------------------------------------
@@ -1688,7 +1690,7 @@ export async function getPortfolioCurationPhotosAction(shopId: string): Promise<
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false })
     .limit(300);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   const { data: overrideRows } = await supabase
     .from('portfolio_photo_overrides')
@@ -1755,7 +1757,7 @@ export async function getOrderRatingsAction(shopId: string): Promise<OrderRating
     .select('*')
     .eq('shop_id', shopId)
     .order('submitted_at', { ascending: false });
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(orderRatingFromRow);
 }
 
@@ -1768,7 +1770,7 @@ export async function setOrderRatingModerationAction(
   if (updates.approved !== undefined) row.approved = updates.approved;
   if (updates.featured !== undefined) row.featured = updates.featured;
   const { error } = await supabase.from('order_ratings').update(row).eq('id', ratingId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 }
 
 // ----------------------------------------------------------------------
@@ -1982,7 +1984,7 @@ export async function deleteOwnStaffAccountAction(): Promise<{ error?: string }>
   });
 
   const { error } = await admin.auth.admin.deleteUser(uid);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return {};
 }
 
@@ -2018,7 +2020,7 @@ export async function deleteOrderAction(orderId: string): Promise<{ error?: stri
   });
 
   const { error } = await admin.from('orders').delete().eq('id', orderId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return {};
 }
 
@@ -2067,7 +2069,7 @@ export async function deleteCustomerAction(customerId: string): Promise<{ error?
   }
 
   const { error } = await admin.from('customers').delete().eq('id', customerId);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return { deletedOrderCount: orderIds.length };
 }
 
@@ -2131,7 +2133,7 @@ export async function getAuditLogAction(shopId: string): Promise<AuditLogEntry[]
     .eq('shop_id', shopId)
     .order('created_at', { ascending: false })
     .limit(100);
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map((row) => ({
     id: String(row.id),
     actorName: row.actor_name,
@@ -2240,7 +2242,7 @@ export async function getFinancialReport(
       .in('shop_id', shopIds),
   ]);
 
-  if (ordersRes.error) return { error: ordersRes.error.message };
+  if (ordersRes.error) return { error: formatUserFriendlyError(ordersRes.error) };
 
   const allOrders = ordersRes.data || [];
   const allPayments = paymentsRes.data || [];
@@ -2689,7 +2691,7 @@ export async function getInventoryAction(shopId: string): Promise<InventoryItem[
     .eq('shop_id', shopId)
     .order('item_name', { ascending: true });
 
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
   return (data || []).map(inventoryItemFromRow);
 }
 
@@ -2710,7 +2712,7 @@ export async function addInventoryItemAction(shopId: string, payload: Omit<Inven
           'Database table "inventory" does not exist yet. Please run migration 0071_create_inventory_and_order_materials.sql in Supabase SQL Editor.',
       };
     }
-    return { error: error.message };
+    return { error: formatUserFriendlyError(error) };
   }
   return inventoryItemFromRow(data);
 }
@@ -2731,7 +2733,7 @@ export async function updateInventoryItemAction(itemId: string, updates: Partial
           'Database table "inventory" does not exist yet. Please run migration 0071_create_inventory_and_order_materials.sql in Supabase SQL Editor.',
       };
     }
-    return { error: error.message };
+    return { error: formatUserFriendlyError(error) };
   }
   return inventoryItemFromRow(data);
 }
@@ -2746,36 +2748,36 @@ export async function deleteInventoryItemAction(itemId: string) {
           'Database table "inventory" does not exist yet. Please run migration 0071_create_inventory_and_order_materials.sql in Supabase SQL Editor.',
       };
     }
-    return { error: error.message };
+    return { error: formatUserFriendlyError(error) };
   }
   return { success: true };
 }
 
 export async function assignMaterialToOrderAction(shopId: string, orderId: string, itemId: string, quantity: number) {
   const supabase = await createClient();
-  
+
   // 1. Fetch current inventory
   const { data: item, error: itemError } = await supabase
     .from('inventory')
     .select('quantity')
     .eq('id', itemId)
     .single();
-    
+
   if (itemError) return { error: itemError.message };
-  
+
   const currentQuantity = item.quantity;
   if (currentQuantity < quantity) {
     return { error: 'Not enough inventory' };
   }
-  
+
   // 2. Deduct inventory
   const { error: updateError } = await supabase
     .from('inventory')
     .update({ quantity: currentQuantity - quantity })
     .eq('id', itemId);
-    
+
   if (updateError) return { error: updateError.message };
-  
+
   // 3. Record assignment
   const { error: insertError } = await supabase
     .from('order_materials')
@@ -2785,9 +2787,9 @@ export async function assignMaterialToOrderAction(shopId: string, orderId: strin
       inventory_item_id: itemId,
       quantity
     });
-    
+
   if (insertError) return { error: insertError.message };
-  
+
   return { success: true };
 }
 
@@ -2797,8 +2799,8 @@ export async function getOrderMaterialsAction(orderId: string) {
     .from('order_materials')
     .select('*, inventory:inventory_item_id(item_name, unit)')
     .eq('order_id', orderId);
-    
-  if (error) return { error: error.message };
+
+  if (error) return { error: formatUserFriendlyError(error) };
   return data;
 }
 
@@ -2822,7 +2824,7 @@ export async function getChallengeLeaderboardAction() {
     .order('xp', { ascending: false })
     .limit(10);
 
-  if (error) return { error: error.message };
+  if (error) return { error: formatUserFriendlyError(error) };
 
   // Calculate user's overall rank
   let userRank = 1;

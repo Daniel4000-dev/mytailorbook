@@ -7,6 +7,7 @@ import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createClient } from '@/lib/supabase/client';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
 import { updatePasswordSchema, type UpdatePasswordInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
@@ -50,12 +51,12 @@ export default function ResetPasswordPage() {
         if (updateError.message.toLowerCase().includes('session')) {
           throw new Error('This link has expired or is invalid. Please request a new password reset.');
         }
-        throw new Error(updateError.message);
+        throw new Error(formatUserFriendlyError(updateError, 'Could not update your password. Please try again.'));
       }
       setDone(true);
       setTimeout(() => router.push(ROUTES.dashboard), 1500);
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Could not reset password. The link may have expired — request a new one.');
+      setApiError(formatUserFriendlyError(err, 'Could not reset password. The link may have expired — request a new one.'));
     } finally {
       setLoading(false);
     }

@@ -13,6 +13,7 @@ import {
 import type { User } from '@/lib/types';
 import { isOwnerLikeRole } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import { ROUTES } from '@/lib/routes';
 
 interface AuthContextValue {
@@ -208,7 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             data: { name },
           },
         });
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(formatUserFriendlyError(error, 'Could not create your account. Please try again.'));
         // If "Confirm email" is off in the Supabase project, signUp() already
         // returns a live session — no email step needed, log them straight in.
         // onAuthStateChange picks up that session automatically.
@@ -228,7 +229,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // are bounced to /dashboard by the onboarding page guard below.
       options: { redirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.onboarding)}` },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatUserFriendlyError(error, 'Could not sign in with Google. Please try again.'));
     // Browser navigates away to Google here — nothing else to do client-side.
   }, [supabase]);
 
@@ -265,7 +266,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.resetPassword)}`,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatUserFriendlyError(error, 'Could not send reset link. Please try again.'));
   }, [supabase]);
 
   const refreshProfile = useCallback(async () => {
@@ -276,7 +277,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateAvatar = useCallback(async (avatarUrl: string) => {
     if (!user) return;
     const { error } = await supabase.from('profiles').update({ avatar_url: avatarUrl || null }).eq('id', user.uid);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatUserFriendlyError(error, 'Could not update your profile photo. Please try again.'));
     await refreshProfile();
   }, [supabase, user, refreshProfile]);
 

@@ -8,6 +8,7 @@ import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/AuthContext';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
 import { signupSchema, type SignupInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
@@ -81,7 +82,7 @@ export default function SignupPage() {
         router.push(ROUTES.onboarding);
       }
     } catch (err) {
-      setApiError(err instanceof Error ? err.message : 'Could not create account');
+      setApiError(formatUserFriendlyError(err, 'Could not create your account. Please try again.'));
     } finally {
       setSubmitting(false);
     }
