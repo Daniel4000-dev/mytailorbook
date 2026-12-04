@@ -1097,7 +1097,16 @@ export default function UnifiedNewOrderForm() {
       : confirmSubscriptionPayment(reference);
 
     promise
-      .then(() => {
+      .then((res) => {
+        if (res && ('error' in res && res.error || res.success === false)) {
+          sessionStorage.removeItem(confirmKey);
+          showToast(
+            res.error || 'Could not confirm your subscription. Please refresh to check your status.',
+            'error'
+          );
+          refreshShop?.();
+          return;
+        }
         sessionStorage.setItem(confirmKey, '1');
         showToast(
           isTrialSuccess

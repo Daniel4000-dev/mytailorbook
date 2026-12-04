@@ -115,7 +115,16 @@ export default function BillingSettingsPage() {
       : confirmSubscriptionPayment(reference);
 
     promise
-      .then(() => {
+      .then((res) => {
+        if (res && ('error' in res && res.error || res.success === false)) {
+          sessionStorage.removeItem(flagKey);
+          showToast(
+            res.error || 'Could not confirm your subscription. Please refresh to check your status.',
+            'error'
+          );
+          refreshShop();
+          return;
+        }
         sessionStorage.setItem(flagKey, '1');
         showToast(
           isTrialSuccess ? 'Your free 30-day trial has started!' : "Payment successful — you're now on Premium",
@@ -127,8 +136,9 @@ export default function BillingSettingsPage() {
       .catch((err) => {
         console.error('Subscription/trial confirmation error:', err);
         sessionStorage.removeItem(flagKey);
-        const errMsg = err instanceof Error ? err.message : 'Confirmation could not complete';
+        const errMsg = err instanceof Error ? err.message : 'Could not confirm your subscription right now.';
         showToast(errMsg, 'error');
+        refreshShop();
       })
       .finally(() => {
         setIsConfirmingPayment(false);
@@ -296,7 +306,10 @@ export default function BillingSettingsPage() {
                 </span>
               </div>
               <p className={styles.pauseBannerBody}>
-                Your workshop subscription is currently on an off-season breath. Your catalogue pictures and customer albums are <strong>100% preserved and protected</strong> from being cleared.
+                Your workshop subscription is currently paused. Your catalogue pictures and customer albums are <strong>100% preserved and protected</strong> from being cleared.
+                {currentShop.currentPeriodEnd && new Date(currentShop.currentPeriodEnd).getTime() > nowMs && (
+                  <> You keep full Pro access through <strong>{new Date(currentShop.currentPeriodEnd).toLocaleDateString('en-NG', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.</>
+                )}
                 {currentShop.subscriptionPauseEndsAt && (
                   <> Scheduled to resume on <strong>{new Date(currentShop.subscriptionPauseEndsAt).toLocaleDateString('en-NG', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.</>
                 )}

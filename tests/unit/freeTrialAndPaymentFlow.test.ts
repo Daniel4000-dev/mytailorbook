@@ -98,7 +98,7 @@ vi.mock('@/lib/supabase/server', () => ({
         eq: () => ({
           single: async () => {
             if (table === 'profiles') {
-              return { data: { shop_id: 'shop-test-1', org_id: 'org-test-1' }, error: null };
+              return { data: { shop_id: 'shop-test-1', org_id: 'org-test-1', role: 'OrgAdmin' }, error: null };
             }
             if (table === 'shops') {
               return { data: currentShopDb, error: null };
@@ -112,7 +112,7 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 vi.mock('@/lib/paystackRefund', () => ({
-  refundTrialChargeOnce: vi.fn().mockResolvedValue(undefined),
+  refundTrialChargeOnce: vi.fn().mockResolvedValue({ ok: true, status: 'processing' }),
 }));
 
 vi.mock('@/lib/rateLimit', () => ({
@@ -135,8 +135,8 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
     currentShopDb = { ...mockShopRow, subscription_status: 'free' };
     webhookEventsDb = [];
 
-    // Mock global fetch for Paystack verify
-    global.fetch = vi.fn().mockImplementation(async (url: string) => {
+    // Mock global fetch for Paystack verify + subscription scheduling
+    global.fetch = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes('/transaction/verify/')) {
         return {
           ok: true,
@@ -144,6 +144,8 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
             status: true,
             data: {
               status: 'success',
+              amount: 5000,
+              currency: 'NGN',
               customer: { customer_code: 'CUS_test_123' },
               authorization: {
                 authorization_code: 'AUTH_test_abc123',
@@ -153,9 +155,21 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
                 shop_id: 'shop-test-1',
                 user_id: 'user-test-1',
                 trial: true,
-                trial_plan_code: 'PLN_test_monthly',
+                trial_plan_code: 'PLN_testmonthly123',
               },
             },
+          }),
+        };
+      }
+      if (url.includes('/subscription?customer=')) {
+        return { ok: true, json: async () => ({ status: true, data: [] }) };
+      }
+      if (url.endsWith('/subscription') && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            status: true,
+            data: { subscription_code: 'SUB_sched_123', next_payment_date: new Date(Date.now() + 30 * 86400000).toISOString() },
           }),
         };
       }
@@ -194,15 +208,21 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
             status: true,
             data: {
               status: 'success',
+              amount: 269900,
+              currency: 'NGN',
               customer: { customer_code: 'CUS_paid_456' },
-              plan: { plan_code: 'PLN_test_paid_monthly' },
+              plan: { plan_code: 'PLN_testpaidmonthly123' },
               metadata: {
                 shop_id: 'shop-test-1',
                 user_id: 'user-test-1',
+                interval: 'monthly',
               },
             },
           }),
         };
+      }
+      if (url.includes('/subscription?customer=')) {
+        return { ok: true, json: async () => ({ status: true, data: [] }) };
       }
       return { ok: true, json: async () => ({ status: true }) };
     }) as any;
@@ -212,7 +232,7 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
 
     // Verify DB updated to active
     expect(currentShopDb.subscription_status).toBe('active');
-    expect(currentShopDb.subscription_plan).toBe('PLN_test_paid_monthly');
+    expect(currentShopDb.subscription_plan).toBe('PLN_testpaidmonthly123');
 
     // Verify checkOrderQuota is unlimited
     const quota = await checkOrderQuota(mockAdminClient as any, 'shop-test-1');
@@ -242,6 +262,29 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
       return { ok: true, json: async () => ({ status: true }) };
     }) as any;
 
-    await expect(confirmFreeTrial('REF_WRONG_SHOP')).rejects.toThrow('Payment does not belong to this workshop');
+    const wrongShopRes = await confirmFreeTrial('REF_WRONG_SHOP');
+    expect(wrongShopRes.success).toBe(false);
+    expect(wrongShopRes.error).toContain('Payment does not belong to this workshop');
+  });
+
+  it('rejects failed Paystack transactions without ever activating the 30-day free trial', async () => {
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        status: true,
+        data: {
+          status: 'failed',
+          amount: 5000,
+          currency: 'NGN',
+          metadata: { shop_id: 'shop-test-1', trial: true },
+        },
+      }),
+    }) as any;
+
+    const failedRes = await confirmFreeTrial('REF_FAILED_CARD');
+    expect(failedRes.success).toBe(false);
+    expect(failedRes.error).toContain('Your 30-day free trial was not activated');
+    expect(currentShopDb.subscription_status).toBe('free');
+    expect(currentShopDb.trial_used_at).toBeNull();
   });
 });
