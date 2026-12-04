@@ -20,8 +20,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import type { User, AtelierCraftRole } from '@/lib/types';
-import { CRAFT_ROLE_LABELS, getStaffDisplayRole } from '@/lib/types';
-import { FEATURE_FLAGS } from '@/lib/featureFlags';
+import { getStaffDisplayRole } from '@/lib/types';
 import { PREMIUM_STATUSES } from '@/lib/subscription';
 import { formatCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
@@ -32,6 +31,23 @@ import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied'
 import styles from './page.module.css';
 
 type StaffSheetView = 'actions' | 'edit' | 'password' | 'payroll';
+
+const ACCESS_ROLE_HINTS: Record<'Staff' | 'Accountant' | 'BranchManager', string> = {
+  Staff: 'Sees assigned orders, measurements, and cutting slips. Revenue, profits, and payroll stay hidden.',
+  Accountant: 'Records payments, reconciles daily cash, and tracks collections. Cutting specs stay hidden.',
+  BranchManager: 'Full day-to-day shop access across orders, clients, finances, and team operations.',
+};
+
+const CRAFT_ROLE_OPTIONS: Array<{ value: AtelierCraftRole; label: string }> = [
+  { value: 'cutter', label: 'Cutter (Pattern & Cutting)' },
+  { value: 'tailor', label: 'Tailor (Sewing & Assembly)' },
+  { value: 'embroiderer', label: 'Embroiderer (Embroidery, Beading & Stoning)' },
+  { value: 'finisher', label: 'Finisher (Ironing, Hemming & Packaging)' },
+  { value: 'front_desk', label: 'Front Desk / Client Coordinator (Intake & Fittings)' },
+  { value: 'storekeeper', label: 'Storekeeper / Inventory (Fabrics & Supplies)' },
+  { value: 'apprentice', label: 'Apprentice (Learning & Prep)' },
+  { value: 'general', label: 'General Assistant (All Tasks)' },
+];
 
 export default function StaffSettingsPage() {
   const router = useRouter();
@@ -44,16 +60,15 @@ export default function StaffSettingsPage() {
   const [activeStaff, setActiveStaff] = useState<User | null>(null);
   const [sheetView, setSheetView] = useState<StaffSheetView>('actions');
   const [editName, setEditName] = useState('');
+  const [editRole, setEditRole] = useState<'Staff' | 'BranchManager' | 'Accountant'>('Staff');
   const [editCraftRole, setEditCraftRole] = useState<AtelierCraftRole>('general');
   const [editPayrollType, setEditPayrollType] = useState<User['payrollType']>('none');
   const [editPayrollAmount, setEditPayrollAmount] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeactivate, setConfirmDeactivate] = useState<User | null>(null);
 
-  const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
-  const [customPassword, setCustomPassword] = useState('');
+  const [resetEmailSentTo, setResetEmailSentTo] = useState<string | null>(null);
   const [resettingPassword, setResettingPassword] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
   const [isPayrollSheetOpen, setIsPayrollSheetOpen] = useState(false);
@@ -70,12 +85,13 @@ export default function StaffSettingsPage() {
 
   const openStaffSheet = (staff: User) => {
     setActiveStaff(staff);
+    setEditRole(
+      staff.role === 'BranchManager' || staff.role === 'Accountant' ? staff.role : 'Staff'
+    );
     setEditCraftRole(staff.craftRole || 'general');
     setEditName(staff.name);
     setSheetView('actions');
-    setGeneratedPassword(null);
-    setCustomPassword('');
-    setCopied(false);
+    setResetEmailSentTo(null);
   };
 
   const closeStaffSheet = () => setActiveStaff(null);
@@ -101,7 +117,14 @@ export default function StaffSettingsPage() {
     if (!activeStaff) return;
     setSavingEdit(true);
     try {
-      await updateStaff(activeStaff.uid, { name: editName, craftRole: editCraftRole });
+      const updates: Partial<User> = {
+        name: editName,
+        craftRole: editRole === 'Accountant' ? 'general' : editCraftRole,
+      };
+      if (activeStaff.role !== 'OrgAdmin') {
+        updates.role = editRole;
+      }
+      await updateStaff(activeStaff.uid, updates);
       showToast('Staff member updated', 'success');
       closeStaffSheet();
     } catch {
@@ -115,23 +138,16 @@ export default function StaffSettingsPage() {
     if (!activeStaff || !user) return;
     setResettingPassword(true);
     try {
-      const result = await resetStaffPasswordAction(activeStaff.uid, customPassword || undefined);
-      if (!result || 'error' in result) {
-        showToast(result?.error ?? 'Failed to reset password', 'error');
-      } else if (result.password) {
-        setGeneratedPassword(result.password);
-        showToast(`Password reset for ${activeStaff.name}`, 'success');
+      const result = await resetStaffPasswordAction(activeStaff.uid);
+      if (!result || result.error) {
+        showToast(result?.error ?? 'Could not send password reset email', 'error');
+      } else {
+        setResetEmailSentTo(result.email || activeStaff.email);
+        showToast(`Password reset email sent to ${result.email || activeStaff.email}`, 'success');
       }
     } finally {
       setResettingPassword(false);
     }
-  };
-
-  const handleCopyPassword = async () => {
-    if (!generatedPassword) return;
-    await navigator.clipboard.writeText(generatedPassword);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const handleToggleActive = async () => {
@@ -173,7 +189,9 @@ export default function StaffSettingsPage() {
     try {
       const trimmedName = name.trim();
       const normalizedEmail = email.trim().toLowerCase();
-      await addStaff(trimmedName, normalizedEmail, undefined, newStaffRole, newStaffCraftRole);
+      const resolvedCraftRole: AtelierCraftRole =
+        newStaffRole === 'Accountant' ? 'general' : newStaffCraftRole;
+      await addStaff(trimmedName, normalizedEmail, undefined, newStaffRole, resolvedCraftRole);
       setInvitedStaff({ name: trimmedName, email: normalizedEmail });
       setName('');
       setEmail('');
@@ -328,11 +346,17 @@ export default function StaffSettingsPage() {
               className={styles.actionRow}
               onClick={() => {
                 setEditName(activeStaff.name);
+                setEditRole(
+                  activeStaff.role === 'BranchManager' || activeStaff.role === 'Accountant'
+                    ? activeStaff.role
+                    : 'Staff'
+                );
+                setEditCraftRole(activeStaff.craftRole || 'general');
                 setSheetView('edit');
               }}
             >
               <Symbol name="edit" size={20} className={styles.actionIcon} />
-              <span>Edit Name</span>
+              <span>Edit Details &amp; Role</span>
             </button>
             <button
               type="button"
@@ -346,9 +370,16 @@ export default function StaffSettingsPage() {
               <Symbol name="payments" size={20} className={styles.actionIcon} />
               <span>Payment Structure</span>
             </button>
-            <button type="button" className={styles.actionRow} onClick={() => setSheetView('password')}>
+            <button
+              type="button"
+              className={styles.actionRow}
+              onClick={() => {
+                setResetEmailSentTo(null);
+                setSheetView('password');
+              }}
+            >
               <Symbol name="lock_reset" size={20} className={styles.actionIcon} />
-              <span>Reset Password</span>
+              <span>Send Password Reset Email</span>
             </button>
             <button
               type="button"
@@ -379,29 +410,52 @@ export default function StaffSettingsPage() {
         {activeStaff && sheetView === 'edit' && (
           <div className={styles.sheetBody}>
             <Input label="Full Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
-              <label style={{ fontSize: '12px', fontWeight: 500, color: 'var(--sf-text-secondary)' }}>Role &amp; Specialty</label>
-              <select
-                value={editCraftRole}
-                onChange={(e) => setEditCraftRole(e.target.value as AtelierCraftRole)}
-                className={styles.selectInput}
-              >
-                <option value="cutter">Cutter (Pattern &amp; Cutting)</option>
-                <option value="tailor">Tailor (Sewing &amp; Assembly)</option>
-                <option value="apprentice">Apprentice (Learning &amp; Prep)</option>
-                <option value="finisher">Finisher (Ironing, Hemming &amp; Packaging)</option>
-                <option value="embroiderer">Embroiderer (Embroidery &amp; Stoning)</option>
-                <option value="general">General Assistant (All Tasks)</option>
-              </select>
-              <button
-                type="button"
-                className={styles.learnMoreLink}
-                onClick={() => setIsGuideOpen(true)}
-              >
-                <Symbol name="info" size={14} />
-                <span>Learn about roles &amp; access levels</span>
-              </button>
-            </div>
+            {activeStaff.role !== 'OrgAdmin' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '14px' }}>
+                <label htmlFor="edit-staff-role" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--sf-text-secondary)' }}>
+                  App Access Level
+                </label>
+                <select
+                  id="edit-staff-role"
+                  value={editRole}
+                  onChange={(e) => setEditRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
+                  className={styles.selectInput}
+                >
+                  <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
+                  <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
+                  <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
+                </select>
+                <p className={styles.hintText} style={{ marginTop: '2px' }}>
+                  {ACCESS_ROLE_HINTS[editRole]}
+                </p>
+              </div>
+            )}
+            {editRole !== 'Accountant' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
+                <label htmlFor="edit-staff-specialty" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--sf-text-secondary)' }}>
+                  Workshop Specialty
+                </label>
+                <select
+                  id="edit-staff-specialty"
+                  value={editCraftRole}
+                  onChange={(e) => setEditCraftRole(e.target.value as AtelierCraftRole)}
+                  className={styles.selectInput}
+                >
+                  {CRAFT_ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button
+              type="button"
+              className={styles.learnMoreLink}
+              style={{ marginTop: '10px' }}
+              onClick={() => setIsGuideOpen(true)}
+            >
+              <Symbol name="info" size={14} />
+              <span>Learn about roles &amp; access levels</span>
+            </button>
             <div className={styles.sheetActions} style={{ marginTop: '20px' }}>
               <Button variant="ghost" onClick={() => setSheetView('actions')}>Back</Button>
               <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save</Button>
@@ -456,37 +510,23 @@ export default function StaffSettingsPage() {
         )}
 
         {activeStaff && sheetView === 'password' && (
-          <div className={styles.sheetBody}>
-            {generatedPassword ? (
+          <div className={styles.sheetBody} data-testid="staff-reset-password-sheet">
+            {resetEmailSentTo ? (
               <>
                 <p className={styles.hintText}>
-                  Share this with {activeStaff.name} so they can log in with it.
+                  We sent a password reset link to <strong>{resetEmailSentTo}</strong>. Once {activeStaff.name} clicks the link, they can choose a new password right away.
                 </p>
-                <div className={styles.passwordReveal}>
-                  <span>{generatedPassword}</span>
-                  <button type="button" onClick={handleCopyPassword} className={styles.copyBtn}>
-                    <Symbol name={copied ? 'check' : 'content_copy'} size={16} />
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
                 <Button variant="primary" onClick={closeStaffSheet}>Done</Button>
               </>
             ) : (
               <>
                 <p className={styles.hintText}>
-                  We&apos;ll generate a secure temporary password — or type your own below.
+                  We&apos;ll email a secure password reset link to <strong>{activeStaff.email}</strong> so {activeStaff.name} can set a new password directly.
                 </p>
-                <Input
-                  label="Custom password (optional)"
-                  type="text"
-                  value={customPassword}
-                  onChange={(e) => setCustomPassword(e.target.value)}
-                  placeholder="Leave blank to auto-generate"
-                />
                 <div className={styles.sheetActions}>
                   <Button variant="ghost" onClick={() => setSheetView('actions')}>Back</Button>
                   <Button variant="primary" loading={resettingPassword} onClick={handleResetPassword}>
-                    Reset Password
+                    Send Reset Email
                   </Button>
                 </div>
               </>
@@ -561,48 +601,44 @@ export default function StaffSettingsPage() {
               We&apos;ll email them a secure verification link so they can set their own password.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label className={styles.label}>Role &amp; Specialty</label>
+              <label className={styles.label} htmlFor="new-staff-role">App Access Level</label>
               <select
-                value={newStaffCraftRole}
-                onChange={(e) => setNewStaffCraftRole(e.target.value as AtelierCraftRole)}
+                id="new-staff-role"
+                value={newStaffRole}
+                onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
                 className={styles.selectInput}
               >
-                <option value="cutter">Cutter (Pattern &amp; Cutting)</option>
-                <option value="tailor">Tailor (Sewing &amp; Assembly)</option>
-                <option value="apprentice">Apprentice (Learning &amp; Prep)</option>
-                <option value="finisher">Finisher (Ironing, Hemming &amp; Packaging)</option>
-                <option value="embroiderer">Embroiderer (Embroidery &amp; Stoning)</option>
-                <option value="general">General Assistant (All Tasks)</option>
+                <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
+                <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
+                <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
               </select>
-              <button
-                type="button"
-                className={styles.learnMoreLink}
-                onClick={() => setIsGuideOpen(true)}
-              >
-                <Symbol name="info" size={14} />
-                <span>Learn about roles &amp; access levels</span>
-              </button>
+              <p className={styles.hintText} style={{ marginTop: '2px' }}>
+                {ACCESS_ROLE_HINTS[newStaffRole]}
+              </p>
             </div>
-            {FEATURE_FLAGS.orgBranchMultiTenancy && (
-              <>
-                <label className={styles.label} htmlFor="new-staff-role">Administrative Role</label>
+            {newStaffRole !== 'Accountant' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className={styles.label} htmlFor="new-staff-specialty">Workshop Specialty</label>
                 <select
-                  id="new-staff-role"
-                  value={newStaffRole}
-                  onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
-                  style={{
-                    padding: 'var(--sf-space-sm)',
-                    borderRadius: 'var(--sf-radius-md)',
-                    border: '1px solid var(--sf-border-light)',
-                    fontSize: 'var(--sf-text-sm)',
-                  }}
+                  id="new-staff-specialty"
+                  value={newStaffCraftRole}
+                  onChange={(e) => setNewStaffCraftRole(e.target.value as AtelierCraftRole)}
+                  className={styles.selectInput}
                 >
-                  <option value="Staff">Staff / Tailor</option>
-                  <option value="BranchManager">Branch Manager</option>
-                  <option value="Accountant">Accountant</option>
+                  {CRAFT_ROLE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
-              </>
+              </div>
             )}
+            <button
+              type="button"
+              className={styles.learnMoreLink}
+              onClick={() => setIsGuideOpen(true)}
+            >
+              <Symbol name="info" size={14} />
+              <span>Learn about roles &amp; access levels</span>
+            </button>
             {addError && <p className={styles.errorText}>{addError}</p>}
             <Button type="submit" variant="primary" loading={addLoading}>Send Invite Email</Button>
           </form>

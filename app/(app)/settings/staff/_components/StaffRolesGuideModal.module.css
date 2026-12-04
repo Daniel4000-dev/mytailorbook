@@ -130,6 +130,16 @@
   color: #475569;
 }
 
+.iconFrontDesk {
+  background: rgba(14, 165, 233, 0.12);
+  color: #0284C7;
+}
+
+.iconStorekeeper {
+  background: rgba(139, 92, 246, 0.12);
+  color: #7C3AED;
+}
+
 .roleName {
   font-size: 14px;
   font-weight: 700;

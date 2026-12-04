@@ -10,6 +10,7 @@ const mockShowToast = vi.fn();
 const mockAddStaff = vi.fn();
 const mockUpdateStaff = vi.fn();
 const mockResendInvite = vi.fn();
+const mockResetStaffPassword = vi.fn();
 const mockUpdateUser = vi.fn();
 
 vi.mock('next/navigation', () => ({
@@ -57,7 +58,7 @@ vi.mock('@/lib/hooks/useIsDesktop', () => ({
 }));
 
 vi.mock('@/app/actions', () => ({
-  resetStaffPasswordAction: vi.fn(),
+  resetStaffPasswordAction: (...args: unknown[]) => mockResetStaffPassword(...args),
 }));
 
 vi.mock('@/app/auth-actions', () => ({
@@ -198,5 +199,81 @@ describe('Staff Email Verification Invite Flow (Option 1)', () => {
       screen.getByText(/Welcome to MyStitchBook\. Create your password to finish joining your workshop\./i)
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create Password/i })).toBeTruthy();
+  });
+
+  it('Rich State: owner can invite an Accountant (hiding floor specialty) and Front Desk / Storekeeper specialties', async () => {
+    mockAddStaff.mockResolvedValueOnce(undefined);
+
+    render(<StaffSettingsPage />);
+    fireEvent.click(screen.getByLabelText('Register employee'));
+
+    // App Access Level is always visible (un-gated from multi-branch flag)
+    const accessSelect = screen.getByLabelText(/App Access Level/i) as HTMLSelectElement;
+    expect(accessSelect).toBeTruthy();
+
+    // Workshop Specialty includes Front Desk and Storekeeper
+    const specialtySelect = screen.getByLabelText(/Workshop Specialty/i) as HTMLSelectElement;
+    expect(screen.getByRole('option', { name: /Front Desk \/ Client Coordinator/i })).toBeTruthy();
+    expect(screen.getByRole('option', { name: /Storekeeper \/ Inventory/i })).toBeTruthy();
+
+    // Switching to Accountant hides the Workshop Specialty selector automatically
+    fireEvent.change(accessSelect, { target: { value: 'Accountant' } });
+    expect(screen.queryByLabelText(/Workshop Specialty/i)).toBeNull();
+    expect(specialtySelect.isConnected).toBe(false);
+
+    fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Ngozi Okafor' } });
+    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'ngozi@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Send Invite Email/i }));
+
+    await waitFor(() => {
+      expect(mockAddStaff).toHaveBeenCalledWith(
+        'Ngozi Okafor',
+        'ngozi@example.com',
+        undefined,
+        'Accountant',
+        'general'
+      );
+    });
+  });
+
+  it('Rich/Error State: owner sends password reset email (no temp password UI) and edits staff role', async () => {
+    mockResetStaffPassword.mockResolvedValueOnce({ sent: true, email: 'chioma@example.com' });
+    mockUpdateStaff.mockResolvedValueOnce(undefined);
+
+    render(<StaffSettingsPage />);
+
+    // Send Password Reset Email flow
+    fireEvent.click(screen.getByText('Chioma Eze'));
+    fireEvent.click(screen.getByRole('button', { name: /Send Password Reset Email/i }));
+
+    // Must not show any temporary password input
+    expect(screen.queryByLabelText(/Custom password/i)).toBeNull();
+    expect(screen.getByTestId('staff-reset-password-sheet')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Send Reset Email/i }));
+    await waitFor(() => {
+      expect(mockResetStaffPassword).toHaveBeenCalledWith('staff-1');
+      expect(mockShowToast).toHaveBeenCalledWith(
+        'Password reset email sent to chioma@example.com',
+        'success'
+      );
+    });
+
+    // Close and re-open to test Edit Details & Role
+    fireEvent.click(screen.getByRole('button', { name: /^Done$/i }));
+    fireEvent.click(screen.getByText('Chioma Eze'));
+    fireEvent.click(screen.getByRole('button', { name: /Edit Details & Role/i }));
+
+    fireEvent.change(screen.getByLabelText(/App Access Level/i), { target: { value: 'BranchManager' } });
+    fireEvent.change(screen.getByLabelText(/Workshop Specialty/i), { target: { value: 'front_desk' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }));
+
+    await waitFor(() => {
+      expect(mockUpdateStaff).toHaveBeenCalledWith('staff-1', {
+        name: 'Chioma Eze',
+        role: 'BranchManager',
+        craftRole: 'front_desk',
+      });
+    });
   });
 });

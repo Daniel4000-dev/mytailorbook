@@ -220,6 +220,36 @@ export default function StaffRolesGuideModal({ isOpen, onClose }: StaffRolesGuid
 
               <div className={styles.roleCard}>
                 <div className={styles.roleHeader}>
+                  <div className={`${styles.iconWrap} ${styles.iconFrontDesk}`}>
+                    <Symbol name="support_agent" size={20} />
+                  </div>
+                  <div>
+                    <h3 className={styles.roleName}>Front Desk / Client Coordinator</h3>
+                    <span className={styles.specialtyBadge}>Client Intake &amp; Fittings</span>
+                  </div>
+                </div>
+                <p className={styles.roleDesc}>
+                  Welcomes walk-in clients, records measurements, creates orders, schedules fitting appointments, and sends client updates on WhatsApp.
+                </p>
+              </div>
+
+              <div className={styles.roleCard}>
+                <div className={styles.roleHeader}>
+                  <div className={`${styles.iconWrap} ${styles.iconStorekeeper}`}>
+                    <Symbol name="inventory_2" size={20} />
+                  </div>
+                  <div>
+                    <h3 className={styles.roleName}>Storekeeper / Inventory</h3>
+                    <span className={styles.specialtyBadge}>Fabrics &amp; Supplies</span>
+                  </div>
+                </div>
+                <p className={styles.roleDesc}>
+                  Tracks fabric bolts, linings, interfacing, buttons, zippers, and thread stock, issuing materials to cutters and flagging low stock.
+                </p>
+              </div>
+
+              <div className={styles.roleCard}>
+                <div className={styles.roleHeader}>
                   <div className={`${styles.iconWrap} ${styles.iconGeneral}`}>
                     <Symbol name="group" size={20} />
                   </div>

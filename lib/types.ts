@@ -92,6 +92,7 @@ export interface Shop {
   paystackSubscriptionCode?: string;
   subscriptionPlan?: string;
   subscriptionStatus: 'free' | 'trialing' | 'active' | 'past_due' | 'canceled' | 'paused';
+  currentPeriodEnd?: string;
   /** Set when subscription is paused by user (1 to 3 months) */
   subscriptionPausedAt?: string;
   subscriptionPauseEndsAt?: string;
@@ -208,7 +209,15 @@ export interface OrderComment {
 
 export type Priority = 'normal' | 'urgent' | 'rush';
 
-export type AtelierCraftRole = 'cutter' | 'tailor' | 'apprentice' | 'finisher' | 'embroiderer' | 'general';
+export type AtelierCraftRole =
+  | 'cutter'
+  | 'tailor'
+  | 'apprentice'
+  | 'finisher'
+  | 'embroiderer'
+  | 'front_desk'
+  | 'storekeeper'
+  | 'general';
 
 export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
   cutter: 'Master Cutter',
@@ -216,6 +225,8 @@ export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
   apprentice: 'Apprentice / Trainee',
   finisher: 'Finisher / Presser',
   embroiderer: 'Embroiderer',
+  front_desk: 'Front Desk / Client Coordinator',
+  storekeeper: 'Storekeeper / Inventory',
   general: 'Workshop Staff',
 };
 

@@ -1,5 +1,6 @@
 'use server';
 
+import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { checkRateLimit } from '@/lib/rateLimit';
@@ -9,6 +10,8 @@ import { createAtelierNotification } from '@/lib/notifications';
 import { toOrderSlug } from '@/lib/slugs';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
+import { APP_CONFIG } from '@/lib/config';
+import { ROUTES } from '@/lib/routes';
 
 const STAGE_BADGE_ICON: Record<OrderStatus, string> = {
   Documented: 'assignment',
@@ -1150,6 +1153,31 @@ export async function updateStaffAction(uid: string, updates: Partial<User>, sho
   if (updates.payrollType !== undefined) row.payroll_type = updates.payrollType;
   if (updates.payrollAmount !== undefined) row.payroll_amount = updates.payrollAmount;
   if (updates.craftRole !== undefined) row.craft_role = updates.craftRole;
+
+  if (updates.role !== undefined) {
+    const allowedStaffRoles: Array<User['role']> = ['Staff', 'BranchManager', 'Accountant'];
+    if (!allowedStaffRoles.includes(updates.role)) {
+      return { error: 'Invalid access role selected.' };
+    }
+    const { data: { user: caller } } = await supabase.auth.getUser();
+    if (!caller) return { error: 'Not authenticated' };
+    const admin = createAdminClient();
+    const { data: callerProfile } = await admin.from('profiles').select('shop_id, role').eq('id', caller.id).single();
+    const { data: targetProfile } = await admin.from('profiles').select('shop_id, role').eq('id', uid).single();
+    if (
+      !callerProfile ||
+      !targetProfile ||
+      !isOwnerLikeRole(callerProfile.role) ||
+      callerProfile.shop_id !== targetProfile.shop_id
+    ) {
+      return { error: 'Not authorized to change this team member\'s access level.' };
+    }
+    if (targetProfile.role === 'OrgAdmin') {
+      return { error: 'The workshop owner\'s access level cannot be changed.' };
+    }
+    row.role = updates.role;
+  }
+
   const { error } = await supabase.from('profiles').update(row).eq('id', uid);
   if (error) return { error: formatUserFriendlyError(error) };
   return getStaff(shopId);
@@ -1344,30 +1372,19 @@ export async function renameCustomStyleEverywhereAction(
   return shopFromRow(updatedShop);
 }
 
-/** Owner resets a staff member's password. Verifies the requester actually
- *  owns the shop that `staffUid` belongs to (never trust a client-supplied
- *  staff id alone) before using the admin client to do the actual reset —
- *  same bootstrap reasoning as staff creation. Generates a random temporary
- *  password when none is given. */
+/** Sends a secure password reset email to a staff member so they can choose
+ *  their own new password without anyone handling temporary passwords. */
 export async function resetStaffPasswordAction(
-  staffUid: string,
-  newPassword?: string
-): Promise<{ password?: string; error?: string } | { error: string }> {
-  // Previously took `requestedBy` as a plain argument from the caller and
-  // trusted it as-is to look up "the owner requesting this" — nothing
-  // verified it actually matched the real authenticated session. Since
-  // Server Actions are directly callable (the client hiding this button
-  // from non-owners isn't a security boundary), anyone could call this
-  // with any Owner's user id as `requestedBy` and reset any staff
-  // account's password across any shop, unauthenticated. The caller's
-  // identity has to come from the session itself, never from an argument.
+  staffUid: string
+): Promise<{ sent?: boolean; email?: string; error?: string }> {
+  // The caller's identity has to come from the session itself, never from an argument.
   const supabase = await createClient();
   const { data: { user: caller } } = await supabase.auth.getUser();
   if (!caller) return { error: 'Not authenticated' };
 
   const admin = createAdminClient();
 
-  const { data: staffProfile } = await admin.from('profiles').select('shop_id, name').eq('id', staffUid).single();
+  const { data: staffProfile } = await admin.from('profiles').select('shop_id, name, email').eq('id', staffUid).single();
   const { data: ownerProfile } = await admin.from('profiles').select('shop_id, role, name').eq('id', caller.id).single();
   if (
     !staffProfile ||
@@ -1378,9 +1395,28 @@ export async function resetStaffPasswordAction(
     return { error: 'Not authorized to reset this password' };
   }
 
-  const password = newPassword || Math.random().toString(36).slice(-10) + 'A1!';
-  const { error } = await admin.auth.admin.updateUserById(staffUid, { password });
-  if (error) return { error: formatUserFriendlyError(error) };
+  if (!staffProfile.email) {
+    return { error: 'This team member does not have an email address on file.' };
+  }
+
+  let origin: string = APP_CONFIG.baseUrl;
+  try {
+    const h = await headers();
+    const hdrOrigin = h.get('origin');
+    if (hdrOrigin && /^https?:\/\//i.test(hdrOrigin)) {
+      origin = hdrOrigin.replace(/\/$/, '');
+    } else {
+      const host = h.get('x-forwarded-host') || h.get('host');
+      const proto = h.get('x-forwarded-proto') || (host?.startsWith('localhost') ? 'http' : 'https');
+      if (host) origin = `${proto}://${host}`;
+    }
+  } catch {
+    // Fallback to APP_CONFIG.baseUrl outside request context
+  }
+
+  const redirectTo = `${origin}${ROUTES.authConfirm(ROUTES.resetPassword)}`;
+  const { error } = await admin.auth.resetPasswordForEmail(staffProfile.email, { redirectTo });
+  if (error) return { error: formatUserFriendlyError(error, 'Could not send password reset email. Please try again.') };
 
   await logAudit({
     shopId: ownerProfile.shop_id,
@@ -1389,10 +1425,10 @@ export async function resetStaffPasswordAction(
     action: 'staff.password_reset',
     entityType: 'profile',
     entityId: staffUid,
-    diff: { staffName: staffProfile.name },
+    diff: { staffName: staffProfile.name, method: 'email_link' },
   });
 
-  return { password };
+  return { sent: true, email: staffProfile.email };
 }
 
 // ----------------------------------------------------------------------
