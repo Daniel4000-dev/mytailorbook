@@ -7,6 +7,7 @@ import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { resetStaffPasswordAction } from '@/app/actions';
+import { resendStaffInviteAction } from '@/app/auth-actions';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import CircleIconButton from '@/components/ui/CircleIconButton/CircleIconButton';
@@ -60,13 +61,12 @@ export default function StaffSettingsPage() {
   const [isUpsellOpen, setIsUpsellOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [newStaffRole, setNewStaffRole] = useState<'Staff' | 'BranchManager' | 'Accountant'>('Staff');
   const [newStaffCraftRole, setNewStaffCraftRole] = useState<AtelierCraftRole>('tailor');
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState('');
-  const [createdCreds, setCreatedCreds] = useState<{ name: string; email: string; password: string } | null>(null);
-  const [credsCopied, setCredsCopied] = useState(false);
+  const [invitedStaff, setInvitedStaff] = useState<{ name: string; email: string } | null>(null);
+  const [resendingInvite, setResendingInvite] = useState(false);
 
   const openStaffSheet = (staff: User) => {
     setActiveStaff(staff);
@@ -148,29 +148,40 @@ export default function StaffSettingsPage() {
     }
   };
 
+  const handleResendInvite = async (staff: User) => {
+    setResendingInvite(true);
+    try {
+      const result = await resendStaffInviteAction(staff.uid);
+      if (result?.error) {
+        showToast(result.error, 'error');
+      } else {
+        showToast(`Invitation email resent to ${staff.email}`, 'success');
+        closeStaffSheet();
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not resend invitation email', 'error');
+    } finally {
+      setResendingInvite(false);
+    }
+  };
+
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !password) return;
-    if (password.length < 6) {
-      setAddError('Password must be at least 6 characters.');
-      return;
-    }
+    if (!name.trim() || !email.trim()) return;
     setAddLoading(true);
     setAddError('');
     try {
       const trimmedName = name.trim();
       const normalizedEmail = email.trim().toLowerCase();
-      await addStaff(trimmedName, normalizedEmail, password, newStaffRole, newStaffCraftRole);
-      setCreatedCreds({ name: trimmedName, email: normalizedEmail, password });
-      setCredsCopied(false);
+      await addStaff(trimmedName, normalizedEmail, undefined, newStaffRole, newStaffCraftRole);
+      setInvitedStaff({ name: trimmedName, email: normalizedEmail });
       setName('');
       setEmail('');
-      setPassword('');
       setNewStaffRole('Staff');
       setNewStaffCraftRole('tailor');
-      showToast(`${trimmedName} added to team`, 'success');
+      showToast(`Invitation sent to ${trimmedName}`, 'success');
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Could not add staff member';
+      const errorMsg = err instanceof Error ? err.message : 'Could not invite team member';
       setAddError(errorMsg);
       showToast(errorMsg, 'error');
     } finally {
@@ -268,15 +279,14 @@ export default function StaffSettingsPage() {
                     <span className={styles.label}>
                       {staff.name}
                       <span
-                        className={`${styles.craftBadge} ${
-                          staff.role === 'OrgAdmin'
+                        className={`${styles.craftBadge} ${staff.role === 'OrgAdmin'
                             ? styles.craftBadgeOwner
                             : staff.role === 'BranchManager'
-                            ? styles.craftBadgeManager
-                            : staff.craftRole === 'apprentice'
-                            ? styles.craftBadgeApprentice
-                            : ''
-                        }`}
+                              ? styles.craftBadgeManager
+                              : staff.craftRole === 'apprentice'
+                                ? styles.craftBadgeApprentice
+                                : ''
+                          }`}
                       >
                         {craftLabel}
                       </span>
@@ -339,6 +349,15 @@ export default function StaffSettingsPage() {
             <button type="button" className={styles.actionRow} onClick={() => setSheetView('password')}>
               <Symbol name="lock_reset" size={20} className={styles.actionIcon} />
               <span>Reset Password</span>
+            </button>
+            <button
+              type="button"
+              className={styles.actionRow}
+              disabled={resendingInvite}
+              onClick={() => handleResendInvite(activeStaff)}
+            >
+              <Symbol name="mail" size={20} className={styles.actionIcon} />
+              <span>{resendingInvite ? 'Sending Invite...' : 'Resend Invite Email'}</span>
             </button>
             <button
               type="button"
@@ -498,109 +517,95 @@ export default function StaffSettingsPage() {
         isOpen={isAddSheetOpen}
         onClose={() => {
           setIsAddSheetOpen(false);
-          setCreatedCreds(null);
-          setCredsCopied(false);
+          setInvitedStaff(null);
           setAddError('');
         }}
-        title={createdCreds ? 'Team Member Added' : 'Register Employee'}
+        title={invitedStaff ? 'Invitation Sent' : 'Invite Team Member'}
       >
-        {createdCreds ? (
-          <div className={styles.sheetBody} data-testid="staff-created-handoff">
+        {invitedStaff ? (
+          <div className={styles.sheetBody} data-testid="staff-invited-confirmation">
             <p className={styles.hintText}>
-              Share these login details with <strong>{createdCreds.name}</strong> so they can sign in to {currentShop?.name || APP_CONFIG.name}.
+              We sent a verification invite email to <strong>{invitedStaff.email}</strong> for <strong>{invitedStaff.name}</strong>.
             </p>
-            <div className={styles.passwordReveal} style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '6px' }}>
-              <span style={{ fontSize: '13px' }}>Email: <strong>{createdCreds.email}</strong></span>
-              <span style={{ fontSize: '13px' }}>Temporary Password: <strong>{createdCreds.password}</strong></span>
-            </div>
+            <p className={styles.hintText}>
+              Once they click the link in their inbox, their email will be verified and they will choose their own password to join {currentShop?.name || APP_CONFIG.name}.
+            </p>
             <div className={styles.sheetActions}>
               <Button
                 variant="secondary"
-                onClick={async () => {
-                  const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}${ROUTES.login}` : `https://${APP_CONFIG.domain}${ROUTES.login}`;
-                  const text = `Welcome to ${currentShop?.name || APP_CONFIG.name} on ${APP_CONFIG.name}!\nLogin: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.password}`;
-                  await navigator.clipboard.writeText(text);
-                  setCredsCopied(true);
-                  setTimeout(() => setCredsCopied(false), 2500);
-                }}
-              >
-                {credsCopied ? 'Copied!' : 'Copy Login Details'}
-              </Button>
-              <Button
-                variant="secondary"
                 onClick={() => {
-                  const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}${ROUTES.login}` : `https://${APP_CONFIG.domain}${ROUTES.login}`;
                   const msg = encodeURIComponent(
-                    `Hello ${createdCreds.name}, your team account for ${currentShop?.name || APP_CONFIG.name} is ready.\n\nLogin here: ${loginUrl}\nEmail: ${createdCreds.email}\nTemporary Password: ${createdCreds.password}`
+                    `Hello ${invitedStaff.name}, I just invited you to join ${currentShop?.name || APP_CONFIG.name} on ${APP_CONFIG.name}. Please check your email (${invitedStaff.email}) and click the invite link to verify your account and set your password.`
                   );
                   window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
                 }}
               >
-                Share via WhatsApp
+                Notify via WhatsApp
               </Button>
-            </div>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setIsAddSheetOpen(false);
-                setCreatedCreds(null);
-                setCredsCopied(false);
-              }}
-            >
-              Done
-            </Button>
-          </div>
-        ) : (
-        <form onSubmit={handleAddStaff} className={styles.sheetBody}>
-          <Input label="Full Name" placeholder="e.g. Chioma Eze" value={name} onChange={(e) => setName(e.target.value)} required />
-          <Input label="Email/Username" type="email" placeholder={`e.g. chioma@${APP_CONFIG.domain}`} value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <Input label="Temporary Password" type="password" placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label className={styles.label}>Role &amp; Specialty</label>
-            <select
-              value={newStaffCraftRole}
-              onChange={(e) => setNewStaffCraftRole(e.target.value as AtelierCraftRole)}
-              className={styles.selectInput}
-            >
-              <option value="cutter">Cutter (Pattern &amp; Cutting)</option>
-              <option value="tailor">Tailor (Sewing &amp; Assembly)</option>
-              <option value="apprentice">Apprentice (Learning &amp; Prep)</option>
-              <option value="finisher">Finisher (Ironing, Hemming &amp; Packaging)</option>
-              <option value="embroiderer">Embroiderer (Embroidery &amp; Stoning)</option>
-              <option value="general">General Assistant (All Tasks)</option>
-            </select>
-            <button
-              type="button"
-              className={styles.learnMoreLink}
-              onClick={() => setIsGuideOpen(true)}
-            >
-              <Symbol name="info" size={14} />
-              <span>Learn about roles &amp; access levels</span>
-            </button>
-          </div>
-          {FEATURE_FLAGS.orgBranchMultiTenancy && (
-            <>
-              <label className={styles.label} htmlFor="new-staff-role">Administrative Role</label>
-              <select
-                id="new-staff-role"
-                value={newStaffRole}
-                onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
-                style={{
-                  padding: 'var(--sf-space-sm)',
-                  borderRadius: 'var(--sf-radius-md)',
-                  border: '1px solid var(--sf-border-light)',
-                  fontSize: 'var(--sf-text-sm)',
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setIsAddSheetOpen(false);
+                  setInvitedStaff(null);
                 }}
               >
-                <option value="Staff">Staff / Tailor</option>
-                <option value="BranchManager">Branch Manager</option>
-                <option value="Accountant">Accountant</option>
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleAddStaff} className={styles.sheetBody}>
+            <Input label="Full Name" placeholder="e.g. Chioma Eze" value={name} onChange={(e) => setName(e.target.value)} required />
+            <Input label="Email Address" type="email" placeholder={`e.g. chioma@${APP_CONFIG.domain}`} value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <p className={styles.hintText} style={{ marginTop: '-4px' }}>
+              We&apos;ll email them a secure verification link so they can set their own password.
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label className={styles.label}>Role &amp; Specialty</label>
+              <select
+                value={newStaffCraftRole}
+                onChange={(e) => setNewStaffCraftRole(e.target.value as AtelierCraftRole)}
+                className={styles.selectInput}
+              >
+                <option value="cutter">Cutter (Pattern &amp; Cutting)</option>
+                <option value="tailor">Tailor (Sewing &amp; Assembly)</option>
+                <option value="apprentice">Apprentice (Learning &amp; Prep)</option>
+                <option value="finisher">Finisher (Ironing, Hemming &amp; Packaging)</option>
+                <option value="embroiderer">Embroiderer (Embroidery &amp; Stoning)</option>
+                <option value="general">General Assistant (All Tasks)</option>
               </select>
-            </>
-          )}
-          {addError && <p className={styles.errorText}>{addError}</p>}
-          <Button type="submit" variant="primary" loading={addLoading}>Add Staff Member</Button>
-        </form>
+              <button
+                type="button"
+                className={styles.learnMoreLink}
+                onClick={() => setIsGuideOpen(true)}
+              >
+                <Symbol name="info" size={14} />
+                <span>Learn about roles &amp; access levels</span>
+              </button>
+            </div>
+            {FEATURE_FLAGS.orgBranchMultiTenancy && (
+              <>
+                <label className={styles.label} htmlFor="new-staff-role">Administrative Role</label>
+                <select
+                  id="new-staff-role"
+                  value={newStaffRole}
+                  onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
+                  style={{
+                    padding: 'var(--sf-space-sm)',
+                    borderRadius: 'var(--sf-radius-md)',
+                    border: '1px solid var(--sf-border-light)',
+                    fontSize: 'var(--sf-text-sm)',
+                  }}
+                >
+                  <option value="Staff">Staff / Tailor</option>
+                  <option value="BranchManager">Branch Manager</option>
+                  <option value="Accountant">Accountant</option>
+                </select>
+              </>
+            )}
+            {addError && <p className={styles.errorText}>{addError}</p>}
+            <Button type="submit" variant="primary" loading={addLoading}>Send Invite Email</Button>
+          </form>
         )}
       </BottomSheet>
 

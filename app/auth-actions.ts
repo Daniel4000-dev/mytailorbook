@@ -1,6 +1,6 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { logAudit } from '@/lib/audit';
@@ -8,6 +8,22 @@ import { isOrgPremium } from '@/lib/subscription';
 import { isOwnerLikeRole, type AtelierCraftRole } from '@/lib/types';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
+import { APP_CONFIG } from '@/lib/config';
+import { ROUTES } from '@/lib/routes';
+
+async function resolveAppOrigin(): Promise<string> {
+  try {
+    const h = await headers();
+    const origin = h.get('origin');
+    if (origin && /^https?:\/\//i.test(origin)) return origin.replace(/\/$/, '');
+    const host = h.get('x-forwarded-host') || h.get('host');
+    const proto = h.get('x-forwarded-proto') || (host?.startsWith('localhost') ? 'http' : 'https');
+    if (host) return `${proto}://${host}`;
+  } catch {
+    // Fallback when called outside a request context (e.g. unit tests)
+  }
+  return APP_CONFIG.baseUrl;
+}
 
 /**
  * Runs for every first-time sign-in, Google or email — neither gives us a
@@ -183,21 +199,10 @@ export async function createStaffAccount(
   shopId: string,
   name: string,
   email: string,
-  tempPassword: string,
+  _tempPassword?: string,
   role: 'Staff' | 'BranchManager' | 'Accountant' = 'Staff',
   craftRole: AtelierCraftRole = 'general'
-): Promise<{ userId?: string; error?: string }> {
-  // This function had no caller-authorization check at all — only the admin
-  // bypass above, which is about RLS on the *insert* having nothing to
-  // check against, not about who's allowed to call this in the first
-  // place. Any caller could previously invoke this Server Action directly
-  // (it's just a POST endpoint; the client only hiding the "Add staff" UI
-  // from non-owners is not a security boundary) with an arbitrary shopId
-  // and role, creating an account with attacker-chosen credentials inside
-  // any org — including 'Accountant', which has financial-report access.
-  // Mirrors the same auth + org-membership pattern every other
-  // Owner-gated mutation in this codebase already uses (e.g.
-  // addBranchAction in app/actions.ts).
+): Promise<{ userId?: string; invited?: boolean; error?: string }> {
   if (!(['Staff', 'BranchManager', 'Accountant'] as const).includes(role)) {
     return { error: 'Invalid role' };
   }
@@ -219,7 +224,7 @@ export async function createStaffAccount(
 
   const { data: targetShop } = await admin
     .from('shops')
-    .select('org_id')
+    .select('org_id, name')
     .eq('id', shopId)
     .single();
   if (!targetShop || targetShop.org_id !== callerProfile.org_id) {
@@ -232,13 +237,22 @@ export async function createStaffAccount(
   }
 
   const normalizedEmail = email.trim().toLowerCase();
+  const origin = await resolveAppOrigin();
+  const inviteRedirectTo = `${origin}${ROUTES.authConfirm(`${ROUTES.resetPassword}?welcome=1`)}`;
 
-  const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email: normalizedEmail,
-    password: tempPassword,
-    email_confirm: true,
-    user_metadata: { name: name.trim() },
-  });
+  // Invite via Supabase Auth + Resend SMTP so the team member verifies their
+  // email address and chooses their own private password on first login.
+  const { data: authData, error: authError } = await admin.auth.admin.inviteUserByEmail(
+    normalizedEmail,
+    {
+      redirectTo: inviteRedirectTo,
+      data: {
+        name: name.trim(),
+        shop_name: targetShop.name || APP_CONFIG.name,
+        role,
+      },
+    }
+  );
   if (authError || !authData.user) {
     const rawMsg = authError?.message || '';
     if (/already\s+(been\s+)?registered|already\s+exists|duplicate/i.test(rawMsg)) {
@@ -247,7 +261,7 @@ export async function createStaffAccount(
           'This email is already registered on MyStitchBook. Ask them to use another email or leave their current workshop first.',
       };
     }
-    return { error: formatUserFriendlyError(authError, 'Could not create staff account. Please try again.') };
+    return { error: formatUserFriendlyError(authError, 'Could not send team invite. Please try again.') };
   }
 
   const { error: profileError } = await admin
@@ -272,13 +286,80 @@ export async function createStaffAccount(
     shopId,
     actorId: caller.id,
     actorName: actorProfile?.name || 'Unknown',
-    action: 'staff.created',
+    action: 'staff.invited',
     entityType: 'profile',
     entityId: authData.user.id,
     diff: { staffName: name.trim(), email: normalizedEmail, role },
   });
 
-  return { userId: authData.user.id };
+  return { userId: authData.user.id, invited: true };
+}
+
+/**
+ * Re-sends the verification invitation email to a team member who has not yet
+ * accepted their invite and verified their email address.
+ */
+export async function resendStaffInviteAction(
+  staffUid: string
+): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const { data: { user: caller } } = await supabase.auth.getUser();
+  if (!caller) return { error: 'Not authenticated' };
+
+  const { data: callerProfile } = await supabase
+    .from('profiles')
+    .select('org_id, role')
+    .eq('id', caller.id)
+    .single();
+  if (!callerProfile || !isOwnerLikeRole(callerProfile.role)) {
+    return { error: 'Only the Owner can resend team invitations' };
+  }
+
+  const admin = createAdminClient();
+  const { data: targetProfile } = await admin
+    .from('profiles')
+    .select('id, email, name, role, shop_id, org_id')
+    .eq('id', staffUid)
+    .single();
+
+  if (!targetProfile || targetProfile.org_id !== callerProfile.org_id) {
+    return { error: 'Team member not found' };
+  }
+
+  const { data: authUserRes } = await admin.auth.admin.getUserById(staffUid);
+  if (authUserRes?.user?.email_confirmed_at) {
+    return {
+      error:
+        'This team member has already verified their email. Use Reset Password if they need help signing in.',
+    };
+  }
+
+  const { data: targetShop } = await admin
+    .from('shops')
+    .select('name')
+    .eq('id', targetProfile.shop_id)
+    .single();
+
+  const origin = await resolveAppOrigin();
+  const inviteRedirectTo = `${origin}${ROUTES.authConfirm(`${ROUTES.resetPassword}?welcome=1`)}`;
+
+  const { error: inviteErr } = await admin.auth.admin.inviteUserByEmail(
+    targetProfile.email,
+    {
+      redirectTo: inviteRedirectTo,
+      data: {
+        name: targetProfile.name,
+        shop_name: targetShop?.name || APP_CONFIG.name,
+        role: targetProfile.role,
+      },
+    }
+  );
+
+  if (inviteErr) {
+    return { error: formatUserFriendlyError(inviteErr, 'Could not resend invite email. Please try again.') };
+  }
+
+  return {};
 }
 
 /**

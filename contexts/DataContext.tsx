@@ -99,7 +99,7 @@ interface DataContextValue {
   getOrdersByStatus: (status: OrderStatus) => Order[];
   getOrdersByStaff: (staffUid: string) => Order[];
   findOrCreateCustomer: (fullName: string, whatsappNumber: string) => Promise<Customer>;
-  addStaff: (name: string, email: string, password: string, role?: 'Staff' | 'BranchManager' | 'Accountant', craftRole?: AtelierCraftRole) => Promise<void>;
+  addStaff: (name: string, email: string, password?: string, role?: 'Staff' | 'BranchManager' | 'Accountant', craftRole?: AtelierCraftRole) => Promise<void>;
   updateStaff: (uid: string, updates: Partial<User>) => Promise<void>;
   updateShop: (updates: Partial<Shop>) => Promise<void>;
   upsertCustomStyle: (
@@ -877,7 +877,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const addStaff = useCallback(
-    async (name: string, email: string, password: string, role: 'Staff' | 'BranchManager' | 'Accountant' = 'Staff', craftRole?: AtelierCraftRole) => {
+    async (name: string, email: string, password?: string, role: 'Staff' | 'BranchManager' | 'Accountant' = 'Staff', craftRole?: AtelierCraftRole) => {
       if (!activeBranchId) return;
       const { error } = await createStaffAccount(activeBranchId, name, email, password, role, craftRole);
       if (error) throw new Error(error);
