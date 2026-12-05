@@ -64,7 +64,7 @@ export async function generateMetadata({
   };
 }
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 const STATUS_ORDER: OrderStatus[] = ['Documented', 'Cutting', 'Sewing', 'Ready', 'Delivered'];
 const PASS_SEGMENTS: { status: OrderStatus; shortLabel: string }[] = [
