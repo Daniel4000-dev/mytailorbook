@@ -150,8 +150,11 @@ function orderFromRow(row: any): Order {
   };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function orderToRow(shopId: string, o: Partial<Order>) {
   const row: Record<string, unknown> = {};
+  if (o.id && UUID_RE.test(o.id)) row.id = o.id;
   if (shopId) row.shop_id = shopId;
   if (o.customerId !== undefined) row.customer_id = o.customerId;
   if (o.customerName !== undefined) row.customer_name = o.customerName;
@@ -648,7 +651,7 @@ export async function addOrderAction(shopId: string, order: Omit<Order, 'id' | '
  */
 export async function addOrderBatchAction(
   shopId: string,
-  garments: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'batchId'>[]
+  garments: (Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'batchId'> & { id?: string; batchId?: string })[]
 ) {
   const supabase = await createClient();
 
@@ -657,17 +660,31 @@ export async function addOrderBatchAction(
     return { error: `Free plan limit reached: ${quota.limit} orders this month. Upgrade to keep creating orders.` };
   }
 
-  const batchId = garments.length > 1 ? crypto.randomUUID() : undefined;
+  const providedBatchId = garments.find((g) => g.batchId && UUID_RE.test(g.batchId))?.batchId;
+  const batchId = garments.length > 1 ? (providedBatchId || crypto.randomUUID()) : undefined;
   const rows = garments.map((garment) => orderToRow(shopId, { ...garment, batchId }));
-  
-  const { data: insertedOrders, error } = await supabase
-    .from('orders')
-    .insert(rows)
-    .select('id, customer_id, assigned_to, order_details, due_date, deposit_paid');
-    
+  const allHaveClientIds = rows.length > 0 && rows.every((r) => typeof r.id === 'string' && UUID_RE.test(r.id));
+
+  // When client-generated UUIDs are supplied, use idempotent upsert (ON CONFLICT (id) DO NOTHING)
+  // so slow-network retries or offline outbox replays can never create duplicate orders,
+  // duplicate initial deposit rows, or duplicate calendar events.
+  const insertQuery = allHaveClientIds
+    ? supabase
+        .from('orders')
+        .upsert(rows, { onConflict: 'id', ignoreDuplicates: true })
+        .select('id, customer_id, assigned_to, order_details, due_date, deposit_paid')
+    : supabase
+        .from('orders')
+        .insert(rows)
+        .select('id, customer_id, assigned_to, order_details, due_date, deposit_paid');
+
+  const { data: insertedOrders, error } = await insertQuery;
+
   if (error) return { error: error.message };
 
-  const depositPaymentRows = (insertedOrders || [])
+  const newlyInserted = insertedOrders || [];
+
+  const depositPaymentRows = newlyInserted
     .filter((ord) => (Number(ord.deposit_paid) || 0) > 0)
     .map((ord) => ({
       shop_id: shopId,
@@ -685,22 +702,24 @@ export async function addOrderBatchAction(
       });
   }
 
-  const { data: authData } = await supabase.auth.getUser();
-  const actorId = authData?.user?.id ?? null;
-  await logAudit({
-    shopId,
-    actorId,
-    actorName: 'Tailor',
-    action: 'order.created',
-    entityType: 'order',
-    entityId: insertedOrders?.[0]?.id ?? null,
-    diff: { batchSize: garments.length, customerName: garments[0]?.customerName },
-  });
+  if (newlyInserted.length > 0) {
+    const { data: authData } = await supabase.auth.getUser();
+    const actorId = authData?.user?.id ?? null;
+    await logAudit({
+      shopId,
+      actorId,
+      actorName: 'Tailor',
+      action: 'order.created',
+      entityType: 'order',
+      entityId: newlyInserted[0]?.id ?? null,
+      diff: { batchSize: garments.length, customerName: garments[0]?.customerName },
+    });
+  }
 
-  // Phase 2: Reverse-Scheduling Automations
-  if (insertedOrders && insertedOrders.length > 0) {
+  // Phase 2: Reverse-Scheduling Automations (only for newly inserted orders)
+  if (newlyInserted.length > 0) {
     const calendarEvents = [];
-    for (const order of insertedOrders) {
+    for (const order of newlyInserted) {
       if (order.due_date) {
         const dueDateObj = new Date(order.due_date);
         
@@ -745,7 +764,10 @@ export async function addOrderBatchAction(
 
   const orders = await getOrders(shopId);
   if ('error' in orders) return { error: orders.error };
-  return { orders, insertedIds: (insertedOrders || []).map((o) => o.id as string) };
+  const resolvedIds = allHaveClientIds
+    ? rows.map((r) => r.id as string)
+    : newlyInserted.map((o) => o.id as string);
+  return { orders, insertedIds: resolvedIds };
 }
 
 export async function updateOrderStatusAction(
@@ -755,6 +777,9 @@ export async function updateOrderStatusAction(
   changedByName: string,
   shopId: string
 ) {
+  if (!orderId || !UUID_RE.test(orderId)) {
+    return { error: 'This order is still syncing to the server. Please refresh or wait for sync to finish.' };
+  }
   const supabase = await createClient();
 
   const { data: current, error: fetchError } = await supabase

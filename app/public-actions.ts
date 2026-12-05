@@ -71,7 +71,8 @@ async function resolvePublicOrderRow(admin: ReturnType<typeof createAdminClient>
   }
 
   // Fallback for 6-to-12-char short hex tail slugs (e.g. `chief-adebayo-senator-550e84`)
-  const shortHexMatch = decodeURIComponent(orderIdOrSlug).trim().match(/-([0-9a-f]{6,12})$/i);
+  // or bare 6-to-8-char hex refs printed on receipt cards (e.g. `550E8400`)
+  const shortHexMatch = decodeURIComponent(orderIdOrSlug).trim().match(/(?:^|-)([0-9a-f]{6,12})$/i);
   if (shortHexMatch) {
     const shortHex = shortHexMatch[1].toLowerCase();
     // If at least 8 hex chars, we can construct a UUID prefix range query directly

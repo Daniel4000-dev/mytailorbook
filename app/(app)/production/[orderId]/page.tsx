@@ -431,15 +431,25 @@ export default function OrderDetailPage() {
     if (!order || batchSiblings.length === 0) return;
     setAdvancingBatch(true);
     try {
-      updateOrderStatus(order.id, targetStage, user?.uid || '', user?.name || '');
+      let anyQueuedOffline = false;
+      const mainRes = await updateOrderStatus(order.id, targetStage, user?.uid || '', user?.name || '');
+      if (mainRes?.queuedOffline) anyQueuedOffline = true;
       for (const sibling of batchSiblings) {
         if (sibling.status !== 'Delivered' && sibling.status !== targetStage) {
-          updateOrderStatus(sibling.id, targetStage, user?.uid || '', user?.name || '');
+          const sibRes = await updateOrderStatus(sibling.id, targetStage, user?.uid || '', user?.name || '');
+          if (sibRes?.queuedOffline) anyQueuedOffline = true;
         }
       }
-      showToast(`All ${batchSiblings.length + 1} outfits moved to ${STATUS_CONFIG[targetStage].label}`, 'success');
-    } catch {
-      showToast('Failed to advance batch', 'error');
+      if (anyQueuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+      } else {
+        showToast(`All ${batchSiblings.length + 1} outfits moved to ${STATUS_CONFIG[targetStage].label}`, 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to advance batch', 'error');
     } finally {
       setAdvancingBatch(false);
     }
@@ -453,8 +463,13 @@ export default function OrderDetailPage() {
   const performAdvance = async (stage: OrderStatus) => {
     setAdvancing(true);
     try {
-      updateOrderStatus(order.id, stage, user?.uid || '', user?.name || '');
-      if (customer?.whatsappNumber && stage !== 'Delivered') {
+      const res = await updateOrderStatus(order.id, stage, user?.uid || '', user?.name || '');
+      if (res?.queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+      } else if (customer?.whatsappNumber && stage !== 'Delivered') {
         const msg = getOrderProgressMessage({
           customerName: customer.fullName,
           shopName: currentShop?.name || 'us',
@@ -472,6 +487,8 @@ export default function OrderDetailPage() {
       } else {
         showToast(`Moved to ${STATUS_CONFIG[stage].label}`, 'success');
       }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update order stage. Please try again.', 'error');
     } finally {
       setAdvancing(false);
     }

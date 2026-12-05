@@ -53,7 +53,10 @@ export default function ReceiptCard({
       ? 'Deposit Confirmed'
       : 'Order Confirmed';
 
-  const orderRef = order.id.slice(-8).toUpperCase();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(order.id);
+  const orderRef = isUuid
+    ? order.id.replace(/-/g, '').slice(0, 8).toUpperCase()
+    : order.id.slice(-8).toUpperCase();
 
   return (
     <div className={styles.receiptSummaryCard} id="receipt-card">

@@ -51,6 +51,9 @@ export default function OfflineSyncManager() {
 
         switch (mutation.type) {
           case 'UPDATE_ORDER_STATUS': {
+            if (typeof payload.orderId === 'string' && payload.orderId.startsWith('offline_')) {
+              return { success: false, error: 'STALE_OFFLINE_ID' };
+            }
             const res = await updateOrderStatusAction(
               payload.orderId,
               payload.newStatus,
@@ -62,6 +65,9 @@ export default function OfflineSyncManager() {
           }
 
           case 'UPDATE_ORDER': {
+            if (typeof payload.orderId === 'string' && payload.orderId.startsWith('offline_')) {
+              return { success: false, error: 'STALE_OFFLINE_ID' };
+            }
             const res = await updateOrderAction(payload.orderId, payload.updates, shopId);
             return { success: !res || !('error' in res), error: res && 'error' in res ? String((res as any).error) : undefined };
           }

@@ -54,6 +54,48 @@ export function getPendingCount(): number {
 }
 
 /**
+ * Returns true if the given order ID is currently queued in the local offline
+ * outbox (not yet synced to Supabase). Used to inform users that changes or
+ * tracking links are local-only until their device reconnects.
+ */
+export function isOrderPendingOffline(orderId: string): boolean {
+  if (!orderId) return false;
+  if (orderId.startsWith('offline_')) return true;
+  const pending = getPendingMutations();
+  return pending.some((m) => {
+    const payload = m.payload as Record<string, unknown>;
+    if (m.type === 'ADD_ORDER_BATCH' && Array.isArray(payload.garments)) {
+      return (payload.garments as Array<{ id?: string }>).some((g) => g?.id === orderId);
+    }
+    if (m.type === 'ADD_ORDER' && payload.order && typeof payload.order === 'object') {
+      return (payload.order as { id?: string }).id === orderId;
+    }
+    if ((m.type === 'UPDATE_ORDER_STATUS' || m.type === 'UPDATE_ORDER') && payload.orderId === orderId) {
+      return true;
+    }
+    return false;
+  });
+}
+
+/**
+ * Returns true when an error represents a genuine offline state or network
+ * transport failure (as opposed to a server validation, RLS, or Postgres error).
+ */
+export function isOfflineOrNetworkError(err: unknown): boolean {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  const lower = msg.toLowerCase();
+  return (
+    msg === 'Offline' ||
+    lower.includes('fetch failed') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network request failed') ||
+    lower.includes('load failed')
+  );
+}
+
+/**
  * Enqueues a new mutation to be synced when internet returns.
  */
 export function enqueueOfflineMutation<T = Record<string, unknown>>(
@@ -140,7 +182,10 @@ export async function replayOfflineQueue(
           res.error?.includes('not found') ||
           res.error?.includes('PGRST116') ||
           res.error?.includes('foreign key') ||
-          res.error?.includes('23503');
+          res.error?.includes('23503') ||
+          res.error?.includes('22P02') ||
+          res.error?.includes('invalid input syntax') ||
+          res.error?.includes('STALE_OFFLINE_ID');
 
         if (isTerminalError) {
           dequeueOfflineMutation(mutation.id);

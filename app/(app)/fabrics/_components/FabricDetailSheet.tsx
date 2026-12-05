@@ -140,17 +140,26 @@ export default function FabricDetailSheet({
   const handleTransition = async (targetStatus: OrderStatus, successMessage: string) => {
     setIsAdvancing(true);
     try {
+      let queuedOffline = false;
       if (onUpdateOrderStatus) {
         await onUpdateOrderStatus(order.id, targetStatus);
       } else {
-        await updateOrderStatus(
+        const res = await updateOrderStatus(
           order.id,
           targetStatus,
           user?.uid || 'tailor',
           user?.name || 'Master Cutter'
         );
+        queuedOffline = Boolean(res?.queuedOffline);
       }
-      showToast(successMessage, 'success');
+      if (queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+      } else {
+        showToast(successMessage, 'success');
+      }
       if (targetStatus === 'Cutting' && onOpenCuttingSlip) {
         onOpenCuttingSlip(order);
       }
