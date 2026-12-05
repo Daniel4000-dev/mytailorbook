@@ -4,6 +4,8 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { ToastProvider } from '@/contexts/ToastContext';
 import ReceiptCard from '@/app/receipt/[orderId]/_components/ReceiptCard';
 import FabricDetailSheet from '@/app/(app)/fabrics/_components/FabricDetailSheet';
+import WhatsAppOptionsSheet from '@/app/(app)/production/[orderId]/_components/WhatsAppOptionsSheet';
+import { getWorkshopCrestDataUrl } from '@/lib/receipt';
 import {
   clearOfflineOutbox,
   enqueueOfflineMutation,
@@ -292,6 +294,83 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         await screen.findByText(/This order is still syncing to the server\./i)
       ).toBeTruthy();
       expect(screen.queryByText(/Moved to Cutting \(On the Shears\)!/i)).toBeNull();
+    });
+  });
+
+  describe('Brand-Colored Receipt Crest & WhatsAppOptionsSheet Digital Receipt Share', () => {
+    it('uses MyStitchBook Adire Indigo brand colors instead of OPay emerald green in the workshop crest', () => {
+      const crest = decodeURIComponent(getWorkshopCrestDataUrl('Crown Tailors'));
+      expect(crest).toContain('#4338CA');
+      expect(crest).toContain('#312E81');
+      expect(crest).not.toContain('#064E3B');
+      expect(crest).not.toContain('#00B875');
+    });
+
+    it('renders Send Digital Receipt alongside Send Progress Report on Rich data', () => {
+      const onClose = vi.fn();
+      render(
+        <WhatsAppOptionsSheet
+          isOpen={true}
+          onClose={onClose}
+          customerName="Chief Adeleke Babatunde"
+          whatsappNumber="+2348031234567"
+          progressMessage="Your Senator Suit is currently in Cutting."
+          orderStatus="Ready"
+          garmentName="Senator Suit"
+          shopName="Crown Tailors"
+          orderRef="550E"
+          receiptUrl="https://mystitchbook.com/receipt/chief-adeleke-550e8400e29b41d4a716446655440000"
+          totalBill={85000}
+          depositPaid={50000}
+          currency="NGN"
+        />
+      );
+
+      expect(screen.getByText('Send Progress Report')).toBeTruthy();
+      expect(screen.getByText('Send Digital Receipt')).toBeTruthy();
+      expect(screen.getByText(/Pre-filled with payment summary and official receipt link/i)).toBeTruthy();
+      expect(screen.getByText('Request Client Event Photos')).toBeTruthy();
+
+      const receiptLink = screen.getByRole('link', { name: /Send Digital Receipt/i });
+      const href = receiptLink.getAttribute('href') || '';
+      expect(href).toContain('wa.me/2348031234567');
+      expect(decodeURIComponent(href)).toContain('https://mystitchbook.com/receipt/chief-adeleke-550e8400e29b41d4a716446655440000');
+
+      fireEvent.click(receiptLink);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('mounts safely on Sparse data (no receiptUrl, no payment totals)', () => {
+      render(
+        <WhatsAppOptionsSheet
+          isOpen={true}
+          onClose={vi.fn()}
+          customerName="Amaka"
+          whatsappNumber="+2348099999999"
+          progressMessage="Order confirmed."
+        />
+      );
+
+      expect(screen.getByText('Send Progress Report')).toBeTruthy();
+      expect(screen.queryByText('Send Digital Receipt')).toBeNull();
+    });
+
+    it('mounts safely on Edge-Case data (empty customer name, zero bill)', () => {
+      render(
+        <WhatsAppOptionsSheet
+          isOpen={true}
+          onClose={vi.fn()}
+          customerName=""
+          whatsappNumber="+2348099999999"
+          progressMessage=""
+          receiptUrl="https://mystitchbook.com/receipt/test-123"
+          totalBill={0}
+          depositPaid={0}
+        />
+      );
+
+      expect(screen.getByText('Message Client')).toBeTruthy();
+      expect(screen.getByText('Send Digital Receipt')).toBeTruthy();
     });
   });
 });
