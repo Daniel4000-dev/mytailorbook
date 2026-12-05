@@ -233,6 +233,15 @@ export const ROUTES = {
           orderDetails?: string | null;
         })
   ) => `/receipt/${toOrderSlug(orderOrId, { publicToken: true })}`,
+  publicReceiptUrl: (
+    orderOrId:
+      | string
+      | (Pick<Order, 'id'> & {
+          customerName?: string | null;
+          styleName?: string | null;
+          orderDetails?: string | null;
+        })
+  ) => getCanonicalPublicUrl(ROUTES.receipt(orderOrId)),
 
   // ---- Public tenant content (bare domain, indexed) ----
   studio: (slug: string) => `/studio/${slug}`,

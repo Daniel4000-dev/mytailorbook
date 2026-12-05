@@ -193,6 +193,21 @@ export async function getPublicOrderView(
           return;
         }
 
+        // Cross-container PWA / Capacitor App Store & Play Store / WhatsApp WebView check:
+        // If this IP recently sent an authenticated heartbeat for this shop (within 6 hours),
+        // treat the visit as the tailor or workshop staff checking their own link.
+        if (ip && ip !== 'unknown') {
+          const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+          const { count: staffIpHits } = await admin
+            .from('rate_limit_hits')
+            .select('id', { count: 'exact', head: true })
+            .eq('key', `staff_ip:${row.shop_id}:${ip}`)
+            .gte('created_at', sixHoursAgo);
+          if ((staffIpHits ?? 0) > 0) {
+            return;
+          }
+        }
+
         if (viewerUid) {
           const { data: viewerProfile } = await admin
             .from('profiles')
