@@ -19,14 +19,14 @@ export function getWorkshopCrestDataUrl(shopName?: string | null): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88">
   <defs>
     <linearGradient id="crestGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#064E3B" />
-      <stop offset="100%" stop-color="#022C22" />
+      <stop offset="0%" stop-color="#4338CA" />
+      <stop offset="100%" stop-color="#312E81" />
     </linearGradient>
   </defs>
-  <circle cx="44" cy="44" r="41" fill="url(#crestGrad)" stroke="#10B981" stroke-width="2.5" />
-  <circle cx="44" cy="44" r="35" fill="none" stroke="#D1FAE5" stroke-width="1" stroke-dasharray="3 3" opacity="0.8" />
+  <circle cx="44" cy="44" r="41" fill="url(#crestGrad)" stroke="#6366F1" stroke-width="2.5" />
+  <circle cx="44" cy="44" r="35" fill="none" stroke="#E0E7FF" stroke-width="1" stroke-dasharray="3 3" opacity="0.8" />
   <text x="44" y="45" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="800" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central" letter-spacing="1">${initials}</text>
-  <text x="44" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="7" font-weight="700" fill="#6EE7B7" text-anchor="middle" letter-spacing="2">BESPOKE</text>
+  <text x="44" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="7" font-weight="700" fill="#C7D2FE" text-anchor="middle" letter-spacing="2">BESPOKE</text>
 </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
