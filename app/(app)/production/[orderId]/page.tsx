@@ -1972,6 +1972,10 @@ export default function OrderDetailPage() {
           garmentName={order.styleName || order.orderDetails}
           shopName={currentShop?.name}
           orderRef={orderRef}
+          receiptUrl={ROUTES.publicReceiptUrl(order)}
+          totalBill={order.totalBill}
+          depositPaid={order.depositPaid}
+          currency={currentShop?.currency}
         />
       )}
 
