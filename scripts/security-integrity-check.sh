@@ -15,10 +15,10 @@ if [ -e init ] || [ -e android/service ]; then
   exit 1
 fi
 
-# 2. Forbidden payload files in git HEAD tree (catches committed payloads even if deleted locally)
+# 2. Forbidden payload files in git index (blocks staged/tracked payloads while allowing scrub commits)
 if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  if git ls-tree -r --name-only HEAD | grep -Eq "^(init|android/service)$"; then
-    echo "BLOCKED: Forbidden injected payload file detected in git HEAD commit tree."
+  if git ls-files | grep -Eq "^(init|android/service)$"; then
+    echo "BLOCKED: Forbidden injected payload file detected in git index."
     exit 1
   fi
 fi
@@ -40,3 +40,4 @@ if [ -f package.json ]; then
 fi
 
 echo "Static integrity guard passed."
+
