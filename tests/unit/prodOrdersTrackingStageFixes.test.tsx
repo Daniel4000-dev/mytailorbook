@@ -306,71 +306,124 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
       expect(crest).not.toContain('#00B875');
     });
 
-    it('renders Send Digital Receipt alongside Send Progress Report on Rich data', () => {
+    it('renders Send Receipt Image alongside Send Progress Report and shares PNG + caption on Rich data', async () => {
       const onClose = vi.fn();
+      const mockShare = vi.fn().mockResolvedValue(undefined);
+      const originalCanShare = navigator.canShare;
+      const originalShare = navigator.share;
+      Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+      Object.defineProperty(navigator, 'share', { value: mockShare, configurable: true });
+
+      const htmlToImage = await import('html-to-image');
+      const toBlobSpy = vi
+        .spyOn(htmlToImage, 'toBlob')
+        .mockResolvedValue(new Blob(['fake-png'], { type: 'image/png' }));
+
+      const sampleOrder: Order = {
+        id: '550e8400-e29b-41d4-a716-446655440000',
+        shopId: 'shop-1',
+        customerId: 'cust-1',
+        customerName: 'Chief Adeleke Babatunde',
+        styleName: 'Senator Suit',
+        orderDetails: 'Senator Suit for Chief Adeleke Babatunde',
+        status: 'Ready',
+        priority: 'normal',
+        totalBill: 85000,
+        depositPaid: 50000,
+        statusHistory: [],
+        createdAt: '2026-11-24T12:00:00Z',
+        updatedAt: '2026-11-24T12:00:00Z',
+      };
+
       render(
-        <WhatsAppOptionsSheet
-          isOpen={true}
-          onClose={onClose}
-          customerName="Chief Adeleke Babatunde"
-          whatsappNumber="+2348031234567"
-          progressMessage="Your Senator Suit is currently in Cutting."
-          orderStatus="Ready"
-          garmentName="Senator Suit"
-          shopName="Crown Tailors"
-          orderRef="550E"
-          receiptUrl="https://mystitchbook.com/receipt/chief-adeleke-550e8400e29b41d4a716446655440000"
-          totalBill={85000}
-          depositPaid={50000}
-          currency="NGN"
-        />
+        <ToastProvider>
+          <WhatsAppOptionsSheet
+            isOpen={true}
+            onClose={onClose}
+            customerName="Chief Adeleke Babatunde"
+            whatsappNumber="+2348031234567"
+            progressMessage="Your Senator Suit is currently in Cutting."
+            orderStatus="Ready"
+            garmentName="Senator Suit"
+            shopName="Crown Tailors"
+            orderRef="550E"
+            order={sampleOrder}
+          />
+        </ToastProvider>
       );
 
       expect(screen.getByText('Send Progress Report')).toBeTruthy();
-      expect(screen.getByText('Send Digital Receipt')).toBeTruthy();
-      expect(screen.getByText(/Pre-filled with payment summary and official receipt link/i)).toBeTruthy();
+      expect(screen.getByText('Send Receipt Image')).toBeTruthy();
+      expect(screen.getByText(/Shares the official receipt image with a courteous message/i)).toBeTruthy();
       expect(screen.getByText('Request Client Event Photos')).toBeTruthy();
 
-      const receiptLink = screen.getByRole('link', { name: /Send Digital Receipt/i });
-      const href = receiptLink.getAttribute('href') || '';
-      expect(href).toContain('wa.me/2348031234567');
-      expect(decodeURIComponent(href)).toContain('https://mystitchbook.com/receipt/chief-adeleke-550e8400e29b41d4a716446655440000');
+      const receiptBtn = screen.getByRole('button', { name: /Send Receipt Image/i });
+      fireEvent.click(receiptBtn);
 
-      fireEvent.click(receiptLink);
+      await waitFor(() => {
+        expect(mockShare).toHaveBeenCalledTimes(1);
+      });
+
+      const shareArg = mockShare.mock.calls[0][0];
+      expect(shareArg.files).toHaveLength(1);
+      expect(shareArg.text).toBe(
+        'Hello Chief. Here is your receipt for your order from Crown Tailors for your Senator Suit (Ref #550E). Thank you for your patronage.'
+      );
       expect(onClose).toHaveBeenCalledTimes(1);
+
+      toBlobSpy.mockRestore();
+      Object.defineProperty(navigator, 'canShare', { value: originalCanShare, configurable: true });
+      Object.defineProperty(navigator, 'share', { value: originalShare, configurable: true });
     });
 
-    it('mounts safely on Sparse data (no receiptUrl, no payment totals)', () => {
+    it('mounts safely on Sparse data (no order prop hides receipt image button)', () => {
       render(
-        <WhatsAppOptionsSheet
-          isOpen={true}
-          onClose={vi.fn()}
-          customerName="Amaka"
-          whatsappNumber="+2348099999999"
-          progressMessage="Order confirmed."
-        />
+        <ToastProvider>
+          <WhatsAppOptionsSheet
+            isOpen={true}
+            onClose={vi.fn()}
+            customerName="Amaka"
+            whatsappNumber="+2348099999999"
+            progressMessage="Order confirmed."
+          />
+        </ToastProvider>
       );
 
       expect(screen.getByText('Send Progress Report')).toBeTruthy();
-      expect(screen.queryByText('Send Digital Receipt')).toBeNull();
+      expect(screen.queryByText('Send Receipt Image')).toBeNull();
     });
 
-    it('mounts safely on Edge-Case data (empty customer name, zero bill)', () => {
+    it('mounts safely on Edge-Case data (empty customer name, minimal order)', () => {
+      const edgeOrder: Order = {
+        id: 'short1',
+        shopId: 'shop-1',
+        customerId: 'cust-1',
+        customerName: '',
+        orderDetails: '',
+        status: 'Documented',
+        priority: 'normal',
+        totalBill: 0,
+        depositPaid: 0,
+        statusHistory: [],
+        createdAt: '2026-11-24T12:00:00Z',
+        updatedAt: '2026-11-24T12:00:00Z',
+      };
+
       render(
-        <WhatsAppOptionsSheet
-          isOpen={true}
-          onClose={vi.fn()}
-          customerName=""
-          whatsappNumber="+2348099999999"
-          progressMessage=""
-          receiptUrl="https://mystitchbook.com/receipt/test-123"
-          totalBill={0}
-          depositPaid={0}
-        />
+        <ToastProvider>
+          <WhatsAppOptionsSheet
+            isOpen={true}
+            onClose={vi.fn()}
+            customerName=""
+            whatsappNumber="+2348099999999"
+            progressMessage=""
+            order={edgeOrder}
+          />
+        </ToastProvider>
       );
 
       expect(screen.getByText('Message Client')).toBeTruthy();
-      expect(screen.getByText('Send Digital Receipt')).toBeTruthy();
+      expect(screen.getByText('Send Receipt Image')).toBeTruthy();
     });
   });
 });

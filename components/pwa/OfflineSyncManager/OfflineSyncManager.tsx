@@ -106,7 +106,13 @@ export default function OfflineSyncManager() {
           }
 
           case 'ADD_PAYMENT': {
-            const res = await addPayment(payload.orderId, payload.amount, payload.note, shopId);
+            const res = await addPayment(
+              payload.orderId,
+              payload.amount,
+              payload.method || 'cash',
+              payload.note,
+              payload.id
+            );
             return { success: !res || !('error' in res), error: res && 'error' in res ? String((res as any).error) : undefined };
           }
 

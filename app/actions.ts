@@ -597,7 +597,10 @@ export async function getStaff(shopId: string): Promise<User[] | { error: string
 // Orders
 // ----------------------------------------------------------------------
 
-export async function addOrderAction(shopId: string, order: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt'>) {
+export async function addOrderAction(
+  shopId: string,
+  order: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt'> & { id?: string }
+) {
   const supabase = await createClient();
 
   const quota = await checkOrderQuota(supabase, shopId);
@@ -605,11 +608,20 @@ export async function addOrderAction(shopId: string, order: Omit<Order, 'id' | '
     return { error: `Free plan limit reached: ${quota.limit} orders this month. Upgrade to keep creating orders.` };
   }
 
-  const { data: insertedOrder, error } = await supabase
-    .from('orders')
-    .insert(orderToRow(shopId, order))
-    .select('id')
-    .single();
+  const row = orderToRow(shopId, order);
+  const hasClientId = typeof row.id === 'string' && UUID_RE.test(row.id);
+
+  const { data: insertedOrder, error } = hasClientId
+    ? await supabase
+        .from('orders')
+        .upsert(row, { onConflict: 'id', ignoreDuplicates: true })
+        .select('id')
+        .maybeSingle()
+    : await supabase
+        .from('orders')
+        .insert(row)
+        .select('id')
+        .single();
   if (error) return { error: error.message };
 
   if (insertedOrder?.id && (order.depositPaid || 0) > 0) {
@@ -627,17 +639,19 @@ export async function addOrderAction(shopId: string, order: Omit<Order, 'id' | '
       });
   }
 
-  const { data: authData } = await supabase.auth.getUser();
-  const actorId = authData?.user?.id ?? null;
-  await logAudit({
-    shopId,
-    actorId,
-    actorName: order.assignedToName || 'Tailor',
-    action: 'order.created',
-    entityType: 'order',
-    entityId: insertedOrder?.id ?? null,
-    diff: { customerName: order.customerName, orderDetails: order.orderDetails },
-  });
+  if (insertedOrder?.id) {
+    const { data: authData } = await supabase.auth.getUser();
+    const actorId = authData?.user?.id ?? null;
+    await logAudit({
+      shopId,
+      actorId,
+      actorName: order.assignedToName || 'Tailor',
+      action: 'order.created',
+      entityType: 'order',
+      entityId: insertedOrder.id,
+      diff: { customerName: order.customerName, orderDetails: order.orderDetails },
+    });
+  }
 
   return getOrders(shopId);
 }

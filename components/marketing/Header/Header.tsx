@@ -6,13 +6,13 @@ import { usePathname } from 'next/navigation';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import BrandWordmark from '@/components/ui/BrandWordmark/BrandWordmark';
+import { useTheme } from '@/contexts/ThemeContext';
 import { ROUTES } from '@/lib/routes';
 import styles from './Header.module.css';
 
 const NAV_LINKS = [
   { href: ROUTES.features, label: 'Features' },
   { href: ROUTES.pricing, label: 'Pricing' },
-  { href: ROUTES.portfolioExamples, label: 'Portfolio Examples' },
   { href: ROUTES.about, label: 'About' },
   { href: ROUTES.blog, label: 'Blog' },
   { href: ROUTES.contact, label: 'Contact' },
@@ -20,7 +20,17 @@ const NAV_LINKS = [
 
 export default function Header() {
   const pathname = usePathname();
+  const { preference, setPreference } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const toggleTheme = () => {
+    const currentlyDark =
+      preference === 'dark' ||
+      (preference === 'system' &&
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    setPreference(currentlyDark ? 'light' : 'dark');
+  };
   return (
     <>
       <header className={styles.header}>
@@ -46,6 +56,15 @@ export default function Header() {
           <Link href={ROUTES.login} className={styles.loginLink}>
             Log In
           </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={styles.themeToggle}
+            aria-label="Toggle color theme"
+            title="Switch light or dark theme"
+          >
+            <Symbol name={preference === 'dark' ? 'light_mode' : 'dark_mode'} size={17} />
+          </button>
           <Link href={ROUTES.signup} className={styles.ctaButton}>
             Start Free
           </Link>
@@ -75,6 +94,15 @@ export default function Header() {
             </Link>
           ))}
           <div className={styles.mobileActions}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={styles.themeToggle}
+              aria-label="Toggle color theme"
+              title="Switch light or dark theme"
+            >
+              <Symbol name={preference === 'dark' ? 'light_mode' : 'dark_mode'} size={17} />
+            </button>
             <Link href={ROUTES.login} className={styles.loginLink} onClick={() => setMenuOpen(false)}>
               Log In
             </Link>

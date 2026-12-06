@@ -615,8 +615,26 @@
 
 .styleGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(115px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+@media (min-width: 400px) {
+  .styleGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 680px) {
+  .styleGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .styleGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
 .styleCard {
@@ -1039,13 +1057,19 @@
 
 .measureGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
 @media (min-width: 520px) {
   .measureGrid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 820px) {
+  .measureGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

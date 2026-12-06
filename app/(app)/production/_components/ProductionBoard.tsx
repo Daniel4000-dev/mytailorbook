@@ -14,9 +14,9 @@ import type { Order, OrderStatus, Role, PaymentMethod } from '@/lib/types';
 import { isOwnerLikeRole, getBalanceOwed, isOverdue, isDueSoon } from '@/lib/types';
 import { getOrderProgressMessage, getWhatsAppLink, formatCurrency } from '@/lib/formatters';
 import { APP_CONFIG } from '@/lib/config';
-import ConfirmDialog from '@/components/ui/ConfirmDialog/ConfirmDialog';
 import HandoverPaymentSheet from '../[orderId]/_components/HandoverPaymentSheet';
-import { addPayment } from '@/app/actions/order_payments';
+import DeliveryFitPromptDialog from '@/components/production/DeliveryFitPromptDialog';
+import { recordHandoverSinglePayment, recordHandoverSplitPayment } from '@/lib/handoverPayments';
 import KanbanColumns from './desktop/KanbanColumns';
 import StageList, { ALL_FILTER, type StageFilter } from './mobile/StageList';
 import ProductionBoardSkeleton from './ProductionBoardSkeleton';
@@ -61,7 +61,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         if (saved.stageFilter && (saved.stageFilter === ALL_FILTER || (ACTIVE_STATUSES as readonly string[]).includes(saved.stageFilter))) {
           return saved.stageFilter;
         }
-      } catch {}
+      } catch { }
     }
     return ALL_FILTER;
   });
@@ -72,7 +72,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (typeof saved.filterMyTasks === 'boolean') return saved.filterMyTasks;
-      } catch {}
+      } catch { }
     }
     return userRole === 'Staff';
   });
@@ -83,7 +83,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (saved.staffFilterId) return saved.staffFilterId;
-      } catch {}
+      } catch { }
     }
     return null;
   });
@@ -99,7 +99,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (saved.opFilter && ['all', 'rush', 'due', 'hold', 'unpaid'].includes(saved.opFilter)) return saved.opFilter;
-      } catch {}
+      } catch { }
     }
     return 'all';
   });
@@ -110,7 +110,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (saved.searchQuery) return saved.searchQuery;
-      } catch {}
+      } catch { }
     }
     return '';
   });
@@ -162,7 +162,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         STORAGE_KEY,
         JSON.stringify({ stageFilter, opFilter, searchQuery: debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks })
       );
-    } catch {}
+    } catch { }
   }, [stageFilter, opFilter, debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks]);
 
   // userRole falls back to 'Staff' for one tick while auth session loads; re-sync
@@ -245,16 +245,13 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
   const handleRecordPaymentAndDeliver = useCallback(async (amount: number, method: PaymentMethod, note?: string) => {
     if (!handoverOrder) return;
-    const { data, error } = await addPayment(handoverOrder.id, amount, method, note);
-    if (error) {
-      showToast(error, 'error');
-      return;
-    }
-    if (data) {
-      const newDeposit = handoverOrder.depositPaid + amount;
-      updateOrder(handoverOrder.id, { depositPaid: newDeposit });
-      showToast(`${formatCurrency(amount, currentShop?.currency)} payment recorded!`, 'success');
-    }
+    const ok = await recordHandoverSinglePayment(
+      { order: handoverOrder, currency: currentShop?.currency, updateOrder, showToast },
+      amount,
+      method,
+      note
+    );
+    if (!ok) return;
     const current = handoverOrder;
     setHandoverOrder(null);
     setAmendmentOrder(current);
@@ -262,20 +259,11 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
   const handleRecordSplitPaymentAndDeliver = useCallback(async (payments: Array<{ amount: number; method: PaymentMethod; note?: string }>) => {
     if (!handoverOrder) return;
-    let totalAdded = 0;
-    for (const p of payments) {
-      const { data, error } = await addPayment(handoverOrder.id, p.amount, p.method, p.note);
-      if (error) {
-        showToast(error, 'error');
-        return;
-      }
-      if (data) totalAdded += p.amount;
-    }
-    if (totalAdded > 0) {
-      const newDeposit = handoverOrder.depositPaid + totalAdded;
-      updateOrder(handoverOrder.id, { depositPaid: newDeposit });
-      showToast(`${formatCurrency(totalAdded, currentShop?.currency)} split tender recorded!`, 'success');
-    }
+    const ok = await recordHandoverSplitPayment(
+      { order: handoverOrder, currency: currentShop?.currency, updateOrder, showToast },
+      payments
+    );
+    if (!ok) return;
     const current = handoverOrder;
     setHandoverOrder(null);
     setAmendmentOrder(current);
@@ -1077,15 +1065,15 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         />
       )}
 
-      <ConfirmDialog
+      <DeliveryFitPromptDialog
         isOpen={!!amendmentOrder}
-        onClose={() => {
+        onDeliverWithoutChanges={() => {
           if (!amendmentOrder) return;
           const orderToDeliver = amendmentOrder;
           setAmendmentOrder(null);
           performDelivery(orderToDeliver.id);
         }}
-        onConfirm={async () => {
+        onDeliverAndUpdateFit={async () => {
           if (!amendmentOrder) return;
           const orderToDeliver = amendmentOrder;
           setAmendmentOrder(null);
@@ -1095,11 +1083,6 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
             router.push(ROUTES.customerDetail(targetCust || orderToDeliver.customerId));
           }
         }}
-        title="Any Fit Amendments?"
-        description="Since you're delivering this order, did you make any final adjustments to the garment? You can record them now so the customer's next outfit fits perfectly from the start."
-        confirmLabel="Record Amendments"
-        cancelLabel="No, Fits Perfectly"
-        destructive={false}
       />
 
       <ProductionFilterSheet

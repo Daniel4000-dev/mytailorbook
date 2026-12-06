@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import Button from '@/components/ui/Button/Button';
@@ -40,6 +40,7 @@ export default function OrderPayments({
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [isMuted, setIsMuted] = useState(Boolean(initialMuteBalance));
   const [togglingMute, setTogglingMute] = useState(false);
   const { showToast } = useToast();
@@ -94,6 +95,7 @@ export default function OrderPayments({
 
   async function handleAddPayment(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
     const numAmount = parseInt(amount) || 0;
     if (numAmount <= 0) return;
 
@@ -107,41 +109,46 @@ export default function OrderPayments({
     const balance = Math.max(0, totalBill - totalPaid);
     const overpayment = (method !== 'store_credit' && numAmount > balance) ? numAmount - balance : 0;
 
+    submittingRef.current = true;
     setIsSubmitting(true);
-    const { data, error } = await addPayment(orderId, numAmount, method, note);
-    
-    if (data) {
-      if (method === 'store_credit') {
-        // Deduct the store credit used
-        await updateCustomerWallet(customerId, -numAmount);
-      } else if (overpayment > 0) {
-        // Add the overpayment to store credit
-        const walletRes = await updateCustomerWallet(customerId, overpayment);
-        if (!walletRes.success) {
-          showToast('Payment logged, but failed to add store credit.', 'error');
-        } else {
-          showToast(`Payment logged! ${formatCurrency(overpayment, currency)} added to customer's wallet as Store Credit.`, 'success');
+    try {
+      const paymentId = crypto.randomUUID();
+      const { data, error } = await addPayment(orderId, numAmount, method, note, paymentId);
+
+      if (data) {
+        if (method === 'store_credit') {
+          // Deduct the store credit used
+          await updateCustomerWallet(customerId, -numAmount);
+        } else if (overpayment > 0) {
+          // Add the overpayment to store credit
+          const walletRes = await updateCustomerWallet(customerId, overpayment);
+          if (!walletRes.success) {
+            showToast('Payment logged, but failed to add store credit.', 'error');
+          } else {
+            showToast(`Payment logged! ${formatCurrency(overpayment, currency)} added to customer's wallet as Store Credit.`, 'success');
+          }
         }
       }
-    }
-    
-    setIsSubmitting(false);
 
-    if (error) {
-      showToast(error, 'error');
-      return;
-    }
-
-    if (data) {
-      const newPayments = [data, ...payments];
-      setPayments(newPayments);
-      setAmount('');
-      setNote('');
-      const newTotal = newPayments.reduce((sum, p) => sum + p.amount, 0);
-      onPaymentAdded(newTotal);
-      if (overpayment <= 0) {
-        showToast('Payment logged successfully', 'success');
+      if (error) {
+        showToast(error, 'error');
+        return;
       }
+
+      if (data) {
+        const newPayments = [data, ...payments];
+        setPayments(newPayments);
+        setAmount('');
+        setNote('');
+        const newTotal = newPayments.reduce((sum, p) => sum + p.amount, 0);
+        onPaymentAdded(newTotal);
+        if (overpayment <= 0) {
+          showToast('Payment logged successfully', 'success');
+        }
+      }
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
     }
   }
 

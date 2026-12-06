@@ -4,30 +4,64 @@ import { createClient } from '@/lib/supabase/server';
 import { Expense } from '@/lib/types';
 import { revalidatePath } from 'next/cache';
 
-export async function addExpense(data: Omit<Expense, 'id' | 'createdAt'>) {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function addExpense(data: Omit<Expense, 'id' | 'createdAt'> & { id?: string }) {
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) throw new Error('Not authenticated');
 
-  const { data: newExpense, error } = await supabase
-    .from('expenses')
-    .insert([
-      {
-        shop_id: data.shopId,
-        order_id: data.orderId || null,
-        amount: data.amount,
-        category: data.category,
-        description: data.description,
-        date: data.date,
-        method: data.method,
-      }
-    ])
-    .select()
-    .single();
+  const clientId = typeof data.id === 'string' && UUID_RE.test(data.id) ? data.id : undefined;
+  const row = {
+    ...(clientId ? { id: clientId } : {}),
+    shop_id: data.shopId,
+    order_id: data.orderId || null,
+    amount: data.amount,
+    category: data.category,
+    description: data.description,
+    date: data.date,
+    method: data.method,
+  };
 
-  if (error) {
-    console.error('Add expense error:', error);
-    throw new Error('Failed to add expense');
+  let newExpense: any = null;
+  if (clientId) {
+    const { data: inserted, error } = await supabase
+      .from('expenses')
+      .upsert([row], { onConflict: 'id', ignoreDuplicates: true })
+      .select()
+      .maybeSingle();
+
+    if (error) {
+      console.error('Add expense error:', error);
+      throw new Error('Failed to add expense');
+    }
+
+    if (inserted) {
+      newExpense = inserted;
+    } else {
+      const { data: existing, error: fetchErr } = await supabase
+        .from('expenses')
+        .select('*')
+        .eq('id', clientId)
+        .single();
+      if (fetchErr || !existing) {
+        console.error('Fetch existing expense error:', fetchErr);
+        throw new Error('Failed to add expense');
+      }
+      newExpense = existing;
+    }
+  } else {
+    const { data: inserted, error } = await supabase
+      .from('expenses')
+      .insert([row])
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Add expense error:', error);
+      throw new Error('Failed to add expense');
+    }
+    newExpense = inserted;
   }
   
   if (data.orderId) {
