@@ -7,6 +7,9 @@
 
 set -e
 
+# 0. Pre-execution static integrity guard (blocks pushing any injected payload files)
+sh scripts/security-integrity-check.sh
+
 echo "Running Pre-Push test suite (npm run test)..."
 npm run test
 
