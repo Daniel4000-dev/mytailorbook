@@ -376,17 +376,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const addOrder = useCallback(
     async (orderData: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt'>) => {
       if (!activeBranchId) return;
+      const orderWithId = { ...orderData, id: crypto.randomUUID() };
       try {
         if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
-        const updated = await addOrderAction(activeBranchId, orderData);
+        const updated = await addOrderAction(activeBranchId, orderWithId);
         if (updated && 'error' in updated) throw new Error(updated.error);
         mutate((current) => (current ? { ...current, orders: updated as Order[] } : current), { revalidate: false });
       } catch (err: any) {
-        if (typeof navigator !== 'undefined' && (!navigator.onLine || err?.message === 'Offline' || err?.message?.includes('fetch failed'))) {
-          enqueueOfflineMutation('ADD_ORDER', { shopId: activeBranchId, order: orderData });
+        if (typeof navigator !== 'undefined' && isOfflineOrNetworkError(err)) {
+          enqueueOfflineMutation('ADD_ORDER', { shopId: activeBranchId, order: orderWithId });
           const offlineOrder: Order = {
-            ...orderData,
-            id: `offline_ord_${Date.now()}`,
+            ...orderWithId,
             shopId: activeBranchId,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),

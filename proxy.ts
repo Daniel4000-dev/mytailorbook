@@ -72,6 +72,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/sounds/') ||
     pathname.startsWith('/mascots/') ||
     pathname.startsWith('/images/') ||
+    pathname.startsWith('/illustrations/') ||
     pathname.startsWith('/icons/') ||
     pathname.startsWith('/models/') ||
     pathname === '/manifest.webmanifest' ||
@@ -199,6 +200,6 @@ export const config = {
      *   Googlebot has no session cookie and must see the raw file, not a
      *   /login redirect)
      */
-    '/((?!_next/static|_next/image|sw\\.js|swe-worker-.*\\.js|workbox-.*\\.js|favicon\\.ico|app-icon-light\\.ico|app-icon-dark\\.ico|apple-touch-icon\\.png|images/|icons/|models/|mascots/|sounds/|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|llms\\.txt|api/|google[a-z0-9]+\\.html).*)',
+    '/((?!_next/static|_next/image|sw\\.js|swe-worker-.*\\.js|workbox-.*\\.js|favicon\\.ico|app-icon-light\\.ico|app-icon-dark\\.ico|apple-touch-icon\\.png|images/|illustrations/|icons/|models/|mascots/|sounds/|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml|llms\\.txt|api/|google[a-z0-9]+\\.html).*)',
   ],
 };

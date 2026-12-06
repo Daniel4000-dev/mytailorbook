@@ -248,6 +248,24 @@ export default function UnifiedNewOrderForm() {
   // Gender filter state for garment styles
   const [styleGenderFilter, setStyleGenderFilter] = useState<'all' | 'male' | 'female'>('all');
 
+  // Match the collapsed Style & Design row count to the active CSS grid column count
+  // so wider mobile devices (400px+), tablets (680px+), and desktop (960px+) always
+  // display a balanced full row instead of trailing empty columns.
+  const [collapsedStyleCount, setCollapsedStyleCount] = useState<number>(2);
+  useEffect(() => {
+    const computeCols = () => {
+      const w = window.innerWidth;
+      if (w >= 960) return 5;
+      if (w >= 680) return 4;
+      if (w >= 400) return 3;
+      return 2;
+    };
+    const update = () => setCollapsedStyleCount(computeCols());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
   useEffect(() => {
     if (selectedCustomer?.gender === 'female') {
       setStyleGenderFilter('female');
@@ -1966,14 +1984,16 @@ export default function UnifiedNewOrderForm() {
                 </div>
 
                 {(() => {
-                  const isSelectedOutsideTopTwo = Boolean(
+                  const isSelectedOutsideTopRow = Boolean(
                     garment.styleName &&
                     !garment.isCustomStyle &&
-                    !orderedDisplayedStyles.slice(0, 2).some((s) => s.name.toLowerCase() === garment.styleName.toLowerCase())
+                    !orderedDisplayedStyles
+                      .slice(0, collapsedStyleCount)
+                      .some((s) => s.name.toLowerCase() === garment.styleName.toLowerCase())
                   );
-                  const isExpanded = Boolean(expandedStylesByGarment[garment.id]) || isSelectedOutsideTopTwo || garment.isCustomStyle;
-                  const visibleStyles = isExpanded ? orderedDisplayedStyles : orderedDisplayedStyles.slice(0, 2);
-                  const remainingCount = Math.max(0, orderedDisplayedStyles.length - 2);
+                  const isExpanded = Boolean(expandedStylesByGarment[garment.id]) || isSelectedOutsideTopRow || garment.isCustomStyle;
+                  const visibleStyles = isExpanded ? orderedDisplayedStyles : orderedDisplayedStyles.slice(0, collapsedStyleCount);
+                  const remainingCount = Math.max(0, orderedDisplayedStyles.length - collapsedStyleCount);
 
                   return (
                     <>

@@ -228,11 +228,11 @@ export default function OwnerDashboard({
                 style={{ cursor: 'pointer' }}
               >
                 <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Uncollected Debt</span>
+                  <span className={styles.heroStatLabel}>Balances Owed</span>
                   <Symbol name="account_balance_wallet" size={13} />
                 </div>
                 <span className={`${styles.heroStatValue} ${debtorsCount > 0 ? styles.heroStatDue : ''}`}>
-                  {hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
+                  {hideCollected || hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
                 </span>
               </div>
 
@@ -260,11 +260,11 @@ export default function OwnerDashboard({
                 style={{ cursor: 'pointer' }}
               >
                 <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Uncollected Debt</span>
+                  <span className={styles.heroStatLabel}>Balances Owed</span>
                   <Symbol name="account_balance_wallet" size={13} />
                 </div>
                 <span className={`${styles.heroStatValue} ${debtorsCount > 0 ? styles.heroStatDue : ''}`}>
-                  {hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
+                  {hideCollected || hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
                 </span>
               </div>
 

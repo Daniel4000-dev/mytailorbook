@@ -30,7 +30,7 @@ import { findByIdOrSlug } from '@/lib/slugs';
 import { formatCurrency, formatNumber, formatDate, getWhatsAppLink, getTelLink, getOrderProgressMessage } from '@/lib/formatters';
 import { getBalanceOwed, getMargin, hasCostData, isOverdue, hasUnreadComment, isOwnerLikeRole } from '@/lib/types';
 import { getOrderCommentsAction, getBatchOrdersAction } from '@/app/actions';
-import { addPayment } from '@/app/actions/order_payments';
+import { recordHandoverSinglePayment, recordHandoverSplitPayment } from '@/lib/handoverPayments';
 import type { Order, OrderStatus, OrderPhoto, OrderComment, Priority, PaymentMethod } from '@/lib/types';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import { compressImage } from '@/lib/compressImage';
@@ -39,6 +39,7 @@ import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import OrderMeasurementsSheet from './_components/OrderMeasurementsSheet';
 import WhatsAppOptionsSheet from './_components/WhatsAppOptionsSheet';
 import HandoverPaymentSheet from './_components/HandoverPaymentSheet';
+import DeliveryFitPromptDialog from '@/components/production/DeliveryFitPromptDialog';
 import OrderExpenses from './_components/OrderExpenses';
 import OrderPayments from './_components/OrderPayments';
 import OrderMaterials from './_components/OrderMaterials';
@@ -369,35 +370,23 @@ export default function OrderDetailPage() {
   };
 
   const handleRecordPaymentAndDeliver = async (amount: number, method: PaymentMethod, note?: string) => {
-    const { data, error } = await addPayment(order.id, amount, method, note);
-    if (error) {
-      showToast(error, 'error');
-      return;
-    }
-    if (data) {
-      const newDeposit = order.depositPaid + amount;
-      updateOrder(order.id, { depositPaid: newDeposit });
-      showToast(`${formatCurrency(amount, currentShop?.currency)} payment recorded!`, 'success');
-    }
+    const ok = await recordHandoverSinglePayment(
+      { order, currency: currentShop?.currency, updateOrder, showToast },
+      amount,
+      method,
+      note
+    );
+    if (!ok) return;
     setHandoverSheetOpen(false);
     setShowAmendmentPrompt(true);
   };
 
   const handleRecordSplitPaymentAndDeliver = async (payments: Array<{ amount: number; method: PaymentMethod; note?: string }>) => {
-    let totalAdded = 0;
-    for (const p of payments) {
-      const { data, error } = await addPayment(order.id, p.amount, p.method, p.note);
-      if (error) {
-        showToast(error, 'error');
-        return;
-      }
-      if (data) totalAdded += p.amount;
-    }
-    if (totalAdded > 0) {
-      const newDeposit = order.depositPaid + totalAdded;
-      updateOrder(order.id, { depositPaid: newDeposit });
-      showToast(`${formatCurrency(totalAdded, currentShop?.currency)} split tender recorded!`, 'success');
-    }
+    const ok = await recordHandoverSplitPayment(
+      { order, currency: currentShop?.currency, updateOrder, showToast },
+      payments
+    );
+    if (!ok) return;
     setHandoverSheetOpen(false);
     setShowAmendmentPrompt(true);
   };
@@ -2084,24 +2073,19 @@ export default function OrderDetailPage() {
         loading={deletingOrder}
       />
 
-      <ConfirmDialog
+      <DeliveryFitPromptDialog
         isOpen={showAmendmentPrompt}
-        onClose={() => {
+        onDeliverWithoutChanges={() => {
           setShowAmendmentPrompt(false);
           performAdvance('Delivered');
         }}
-        onConfirm={async () => {
+        onDeliverAndUpdateFit={async () => {
           setShowAmendmentPrompt(false);
           await performAdvance('Delivered');
           if (order.customerId) {
             router.push(ROUTES.customerDetail(customer || order.customerId));
           }
         }}
-        title="Any Fit Changes?"
-        description="Did you make any final size adjustments during fitting? Save them now so their next outfit fits right away."
-        confirmLabel="Update Fit"
-        cancelLabel="No, All Good"
-        destructive={false}
       />
 
       {/* Stage Album Modal for Workshop Progress Photos */}

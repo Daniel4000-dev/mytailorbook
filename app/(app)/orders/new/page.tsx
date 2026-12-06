@@ -6,7 +6,6 @@ import { useData } from '@/contexts/DataContext';
 import { ROUTES } from '@/lib/routes';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
-import NewOrderWizard from './_components/NewOrderWizard';
 import UnifiedNewOrderForm from './_components/UnifiedNewOrderForm';
 import NewBatchWizard from './_components/NewBatchWizard';
 import Symbol from '@/components/ui/Symbol/Symbol';

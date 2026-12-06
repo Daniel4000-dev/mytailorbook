@@ -46,7 +46,6 @@ export default function Footer() {
           <span className={styles.colLabel}>Product</span>
           <Link href={ROUTES.features}>Features</Link>
           <Link href={ROUTES.pricing}>Pricing</Link>
-          <Link href={ROUTES.portfolioExamples}>Portfolio Examples</Link>
         </div>
 
         <div className={styles.linkCol}>
