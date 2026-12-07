@@ -168,10 +168,9 @@ describe('ReportsPage Component Mount & Integration Tests (Cash-Basis + Month Sw
 
     await waitFor(() => {
       expect(mockGetFinancialReport).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Money Outside')).toBeDefined();
+      expect(screen.getByText(/delivered debt/i)).toBeDefined();
     });
-
-    expect(screen.getByText('Money Outside')).toBeDefined();
-    expect(screen.getByText(/delivered debt/i)).toBeDefined();
 
     // Click Previous month button and verify getFinancialReport is re-queried with earlier [fromIso, toIso)
     const prevBtn = screen.getByLabelText('Previous month');

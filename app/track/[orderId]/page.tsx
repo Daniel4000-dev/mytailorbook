@@ -64,7 +64,7 @@ export async function generateMetadata({
   };
 }
 
-export const revalidate = 60;
+export const dynamic = 'force-dynamic';
 
 const STATUS_ORDER: OrderStatus[] = ['Documented', 'Cutting', 'Sewing', 'Ready', 'Delivered'];
 const PASS_SEGMENTS: { status: OrderStatus; shortLabel: string }[] = [
@@ -81,11 +81,15 @@ function stageDate(history: StatusChange[], status: OrderStatus): Date | null {
 
 export default async function TrackOrderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orderId: string }>;
+  searchParams?: Promise<{ preview?: string }>;
 }) {
   const { orderId } = await params;
-  const view = await getPublicOrderView(orderId, { recordView: true });
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const isStaffPreview = resolvedSearchParams?.preview === '1';
+  const view = await getPublicOrderView(orderId, { recordView: !isStaffPreview });
 
   if (!view) {
     return (

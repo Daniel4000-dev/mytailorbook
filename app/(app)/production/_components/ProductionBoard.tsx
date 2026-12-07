@@ -14,9 +14,9 @@ import type { Order, OrderStatus, Role, PaymentMethod } from '@/lib/types';
 import { isOwnerLikeRole, getBalanceOwed, isOverdue, isDueSoon } from '@/lib/types';
 import { getOrderProgressMessage, getWhatsAppLink, formatCurrency } from '@/lib/formatters';
 import { APP_CONFIG } from '@/lib/config';
-import ConfirmDialog from '@/components/ui/ConfirmDialog/ConfirmDialog';
 import HandoverPaymentSheet from '../[orderId]/_components/HandoverPaymentSheet';
-import { addPayment } from '@/app/actions/order_payments';
+import DeliveryFitPromptDialog from '@/components/production/DeliveryFitPromptDialog';
+import { recordHandoverSinglePayment, recordHandoverSplitPayment } from '@/lib/handoverPayments';
 import KanbanColumns from './desktop/KanbanColumns';
 import StageList, { ALL_FILTER, type StageFilter } from './mobile/StageList';
 import ProductionBoardSkeleton from './ProductionBoardSkeleton';
@@ -61,7 +61,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         if (saved.stageFilter && (saved.stageFilter === ALL_FILTER || (ACTIVE_STATUSES as readonly string[]).includes(saved.stageFilter))) {
           return saved.stageFilter;
         }
-      } catch {}
+      } catch { }
     }
     return ALL_FILTER;
   });
@@ -72,7 +72,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (typeof saved.filterMyTasks === 'boolean') return saved.filterMyTasks;
-      } catch {}
+      } catch { }
     }
     return userRole === 'Staff';
   });
@@ -83,7 +83,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (saved.staffFilterId) return saved.staffFilterId;
-      } catch {}
+      } catch { }
     }
     return null;
   });
@@ -99,7 +99,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (saved.opFilter && ['all', 'rush', 'due', 'hold', 'unpaid'].includes(saved.opFilter)) return saved.opFilter;
-      } catch {}
+      } catch { }
     }
     return 'all';
   });
@@ -110,7 +110,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
         if (saved.searchQuery) return saved.searchQuery;
-      } catch {}
+      } catch { }
     }
     return '';
   });
@@ -162,7 +162,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         STORAGE_KEY,
         JSON.stringify({ stageFilter, opFilter, searchQuery: debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks })
       );
-    } catch {}
+    } catch { }
   }, [stageFilter, opFilter, debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks]);
 
   // userRole falls back to 'Staff' for one tick while auth session loads; re-sync
@@ -201,47 +201,57 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
     const fromStatus = order.status;
-    updateOrderStatus(orderId, 'Delivered', user?.uid || '', user?.name || '');
-    const customer = customers.find(c => c.id === order.customerId);
-    if (customer?.whatsappNumber) {
-      const trackingUrl = ROUTES.publicTrackUrl(order);
-      const includeTrackingLink = order.includeTrackingLink ?? currentShop?.defaultTrackingLinkEnabled ?? true;
-      const msg = getOrderProgressMessage({
-        customerName: customer.fullName,
-        shopName: currentShop?.name || 'us',
-        status: 'Delivered',
-        trackingUrl,
-        customTemplate: currentShop?.stageMessageTemplates?.['Delivered'],
-        includeTrackingLink,
-      });
-      showToast('Moved to Delivered', 'success', {
-        label: 'WhatsApp',
-        onClick: () => {
-          window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
-        },
-      });
-    } else {
-      showToast('Moved to Delivered', 'success', {
-        label: 'Undo',
-        onClick: () => {
-          updateOrderStatus(orderId, fromStatus, user?.uid || '', user?.name || '');
-        },
-      });
+    try {
+      const res = await updateOrderStatus(orderId, 'Delivered', user?.uid || '', user?.name || '');
+      if (res?.queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Delivery status will update for staff and customer tracking once synced.',
+          'info'
+        );
+        return;
+      }
+      const customer = customers.find(c => c.id === order.customerId);
+      if (customer?.whatsappNumber) {
+        const trackingUrl = ROUTES.publicTrackUrl(order);
+        const includeTrackingLink = order.includeTrackingLink ?? currentShop?.defaultTrackingLinkEnabled ?? true;
+        const msg = getOrderProgressMessage({
+          customerName: customer.fullName,
+          shopName: currentShop?.name || 'us',
+          status: 'Delivered',
+          trackingUrl,
+          customTemplate: currentShop?.stageMessageTemplates?.['Delivered'],
+          includeTrackingLink,
+        });
+        showToast('Moved to Delivered', 'success', {
+          label: 'WhatsApp',
+          onClick: () => {
+            window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
+          },
+        });
+      } else {
+        showToast('Moved to Delivered', 'success', {
+          label: 'Undo',
+          onClick: () => {
+            updateOrderStatus(orderId, fromStatus, user?.uid || '', user?.name || '').catch(() => {
+              showToast('Could not undo stage change', 'error');
+            });
+          },
+        });
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not mark order as delivered. Please try again.', 'error');
     }
   }, [orders, customers, currentShop, updateOrderStatus, user, showToast]);
 
   const handleRecordPaymentAndDeliver = useCallback(async (amount: number, method: PaymentMethod, note?: string) => {
     if (!handoverOrder) return;
-    const { data, error } = await addPayment(handoverOrder.id, amount, method, note);
-    if (error) {
-      showToast(error, 'error');
-      return;
-    }
-    if (data) {
-      const newDeposit = handoverOrder.depositPaid + amount;
-      updateOrder(handoverOrder.id, { depositPaid: newDeposit });
-      showToast(`${formatCurrency(amount, currentShop?.currency)} payment recorded!`, 'success');
-    }
+    const ok = await recordHandoverSinglePayment(
+      { order: handoverOrder, currency: currentShop?.currency, updateOrder, showToast },
+      amount,
+      method,
+      note
+    );
+    if (!ok) return;
     const current = handoverOrder;
     setHandoverOrder(null);
     setAmendmentOrder(current);
@@ -249,20 +259,11 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
   const handleRecordSplitPaymentAndDeliver = useCallback(async (payments: Array<{ amount: number; method: PaymentMethod; note?: string }>) => {
     if (!handoverOrder) return;
-    let totalAdded = 0;
-    for (const p of payments) {
-      const { data, error } = await addPayment(handoverOrder.id, p.amount, p.method, p.note);
-      if (error) {
-        showToast(error, 'error');
-        return;
-      }
-      if (data) totalAdded += p.amount;
-    }
-    if (totalAdded > 0) {
-      const newDeposit = handoverOrder.depositPaid + totalAdded;
-      updateOrder(handoverOrder.id, { depositPaid: newDeposit });
-      showToast(`${formatCurrency(totalAdded, currentShop?.currency)} split tender recorded!`, 'success');
-    }
+    const ok = await recordHandoverSplitPayment(
+      { order: handoverOrder, currency: currentShop?.currency, updateOrder, showToast },
+      payments
+    );
+    if (!ok) return;
     const current = handoverOrder;
     setHandoverOrder(null);
     setAmendmentOrder(current);
@@ -300,32 +301,45 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       return;
     }
 
-    updateOrderStatus(orderId, next, user?.uid || '', user?.name || '');
-    const customer = customers.find(c => c.id === order.customerId);
-    if (customer?.whatsappNumber) {
-      const trackingUrl = ROUTES.publicTrackUrl(order);
-      const includeTrackingLink = order.includeTrackingLink ?? currentShop?.defaultTrackingLinkEnabled ?? true;
-      const msg = getOrderProgressMessage({
-        customerName: customer.fullName,
-        shopName: currentShop?.name || 'us',
-        status: next,
-        trackingUrl,
-        customTemplate: currentShop?.stageMessageTemplates?.[next],
-        includeTrackingLink,
-      });
-      showToast(`Moved to ${STATUS_CONFIG[next].label}`, 'success', {
-        label: 'WhatsApp',
-        onClick: () => {
-          window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
-        },
-      });
-    } else {
-      showToast(`Moved to ${STATUS_CONFIG[next].label}`, 'success', {
-        label: 'Undo',
-        onClick: () => {
-          updateOrderStatus(orderId, order.status, user?.uid || '', user?.name || '');
-        },
-      });
+    try {
+      const res = await updateOrderStatus(orderId, next, user?.uid || '', user?.name || '');
+      if (res?.queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+        return;
+      }
+      const customer = customers.find(c => c.id === order.customerId);
+      if (customer?.whatsappNumber) {
+        const trackingUrl = ROUTES.publicTrackUrl(order);
+        const includeTrackingLink = order.includeTrackingLink ?? currentShop?.defaultTrackingLinkEnabled ?? true;
+        const msg = getOrderProgressMessage({
+          customerName: customer.fullName,
+          shopName: currentShop?.name || 'us',
+          status: next,
+          trackingUrl,
+          customTemplate: currentShop?.stageMessageTemplates?.[next],
+          includeTrackingLink,
+        });
+        showToast(`Moved to ${STATUS_CONFIG[next].label}`, 'success', {
+          label: 'WhatsApp',
+          onClick: () => {
+            window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
+          },
+        });
+      } else {
+        showToast(`Moved to ${STATUS_CONFIG[next].label}`, 'success', {
+          label: 'Undo',
+          onClick: () => {
+            updateOrderStatus(orderId, order.status, user?.uid || '', user?.name || '').catch(() => {
+              showToast('Could not undo stage change', 'error');
+            });
+          },
+        });
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update order stage. Please try again.', 'error');
     }
   }, [orders, customers, currentShop, updateOrderStatus, user, showToast, performDelivery]);
 
@@ -333,8 +347,19 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
     const prev = getPreviousStatus(order.status);
-    if (prev) updateOrderStatus(orderId, prev, user?.uid || '', user?.name || '');
-  }, [orders, updateOrderStatus, user]);
+    if (!prev) return;
+    try {
+      const res = await updateOrderStatus(orderId, prev, user?.uid || '', user?.name || '');
+      if (res?.queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not revert order stage. Please try again.', 'error');
+    }
+  }, [orders, updateOrderStatus, user, showToast]);
 
   // Desktop Kanban columns: drop onto any column to set that status
   // directly (not just the adjacent next/previous stage the mobile card's
@@ -367,32 +392,45 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
     }
 
     const fromStatus = order.status;
-    updateOrderStatus(orderId, targetStatus, user?.uid || '', user?.name || '');
-    const customer = customers.find(c => c.id === order.customerId);
-    if (customer?.whatsappNumber) {
-      const trackingUrl = ROUTES.publicTrackUrl(order);
-      const includeTrackingLink = order.includeTrackingLink ?? currentShop?.defaultTrackingLinkEnabled ?? true;
-      const msg = getOrderProgressMessage({
-        customerName: customer.fullName,
-        shopName: currentShop?.name || 'us',
-        status: targetStatus,
-        trackingUrl,
-        customTemplate: currentShop?.stageMessageTemplates?.[targetStatus],
-        includeTrackingLink,
-      });
-      showToast(`Moved to ${STATUS_CONFIG[targetStatus].label}`, 'success', {
-        label: 'WhatsApp',
-        onClick: () => {
-          window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
-        },
-      });
-    } else {
-      showToast(`Moved to ${STATUS_CONFIG[targetStatus].label}`, 'success', {
-        label: 'Undo',
-        onClick: () => {
-          updateOrderStatus(orderId, fromStatus, user?.uid || '', user?.name || '');
-        },
-      });
+    try {
+      const res = await updateOrderStatus(orderId, targetStatus, user?.uid || '', user?.name || '');
+      if (res?.queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+        return;
+      }
+      const customer = customers.find(c => c.id === order.customerId);
+      if (customer?.whatsappNumber) {
+        const trackingUrl = ROUTES.publicTrackUrl(order);
+        const includeTrackingLink = order.includeTrackingLink ?? currentShop?.defaultTrackingLinkEnabled ?? true;
+        const msg = getOrderProgressMessage({
+          customerName: customer.fullName,
+          shopName: currentShop?.name || 'us',
+          status: targetStatus,
+          trackingUrl,
+          customTemplate: currentShop?.stageMessageTemplates?.[targetStatus],
+          includeTrackingLink,
+        });
+        showToast(`Moved to ${STATUS_CONFIG[targetStatus].label}`, 'success', {
+          label: 'WhatsApp',
+          onClick: () => {
+            window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
+          },
+        });
+      } else {
+        showToast(`Moved to ${STATUS_CONFIG[targetStatus].label}`, 'success', {
+          label: 'Undo',
+          onClick: () => {
+            updateOrderStatus(orderId, fromStatus, user?.uid || '', user?.name || '').catch(() => {
+              showToast('Could not undo stage change', 'error');
+            });
+          },
+        });
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update order stage. Please try again.', 'error');
     }
   }, [draggedOrderId, orders, customers, currentShop, updateOrderStatus, user, showToast, performDelivery]);
 
@@ -424,31 +462,53 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         }
       }
 
-      updateOrderStatus(order.id, 'Ready', user?.uid || '', user?.name || '');
-      setFittingPromptOrder(null);
+      try {
+        const res = await updateOrderStatus(order.id, 'Ready', user?.uid || '', user?.name || '');
+        setFittingPromptOrder(null);
 
-      if (sendWhatsApp && customer?.whatsappNumber) {
-        const formattedDate = new Date(date).toLocaleDateString('en-GB', {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'short',
-        });
-        const addrText = address ? `\n\nWorkshop Address: ${address}` : '';
-        const msg = `Hello ${customerName},\n\nWarm greetings from ${shopName}. Your ${order.orderDetails || order.styleName || 'garment'} is ready for your fitting session!\n\nWe have reserved your appointment for ${formattedDate} at ${time}.${addrText}\n\nPlease let us know if this time works for you. Looking forward to seeing you!`;
-        window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
+        if (sendWhatsApp && customer?.whatsappNumber) {
+          const formattedDate = new Date(date).toLocaleDateString('en-GB', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'short',
+          });
+          const addrText = address ? `\n\nWorkshop Address: ${address}` : '';
+          const msg = `Hello ${customerName},\n\nWarm greetings from ${shopName}. Your ${order.orderDetails || order.styleName || 'garment'} is ready for your fitting session!\n\nWe have reserved your appointment for ${formattedDate} at ${time}.${addrText}\n\nPlease let us know if this time works for you. Looking forward to seeing you!`;
+          window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank');
+        }
+
+        if (res?.queuedOffline) {
+          showToast(
+            'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+            'info'
+          );
+        } else {
+          showToast('Moved to Ready and scheduled fitting appointment', 'success');
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not update order stage. Please try again.', 'error');
       }
-
-      showToast('Moved to Ready and scheduled fitting appointment', 'success');
     },
     [fittingPromptOrder, customers, currentShop, user, updateOrderStatus, showToast]
   );
 
-  const handleSkipFittingSchedule = useCallback(() => {
+  const handleSkipFittingSchedule = useCallback(async () => {
     if (!fittingPromptOrder) return;
     const order = fittingPromptOrder;
     setFittingPromptOrder(null);
-    updateOrderStatus(order.id, 'Ready', user?.uid || '', user?.name || '');
-    showToast('Moved to Ready (direct pickup)', 'success');
+    try {
+      const res = await updateOrderStatus(order.id, 'Ready', user?.uid || '', user?.name || '');
+      if (res?.queuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+      } else {
+        showToast('Moved to Ready (direct pickup)', 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update order stage. Please try again.', 'error');
+    }
   }, [fittingPromptOrder, updateOrderStatus, user, showToast]);
 
   const handleWhatsApp = useCallback((order: Order) => {
@@ -573,13 +633,26 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       }
     }
 
-    for (const order of advanceableBatchOrders) {
-      const next = getNextStatus(order.status);
-      if (next) {
-        updateOrderStatus(order.id, next, user?.uid || '', user?.name || '');
+    try {
+      let anyQueuedOffline = false;
+      for (const order of advanceableBatchOrders) {
+        const next = getNextStatus(order.status);
+        if (next) {
+          const res = await updateOrderStatus(order.id, next, user?.uid || '', user?.name || '');
+          if (res?.queuedOffline) anyQueuedOffline = true;
+        }
       }
+      if (anyQueuedOffline) {
+        showToast(
+          'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
+          'info'
+        );
+      } else {
+        showToast(`Advanced ${advanceableBatchOrders.length} garments in batch!`, 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not advance all garments. Please try again.', 'error');
     }
-    showToast(`Advanced ${advanceableBatchOrders.length} garments in batch!`, 'success');
   }, [advanceableBatchOrders, updateOrderStatus, user, showToast]);
 
   const staffFilterName = staffFilterId ? staffMembers.find((s) => s.uid === staffFilterId)?.name : null;
@@ -992,15 +1065,15 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
         />
       )}
 
-      <ConfirmDialog
+      <DeliveryFitPromptDialog
         isOpen={!!amendmentOrder}
-        onClose={() => {
+        onDeliverWithoutChanges={() => {
           if (!amendmentOrder) return;
           const orderToDeliver = amendmentOrder;
           setAmendmentOrder(null);
           performDelivery(orderToDeliver.id);
         }}
-        onConfirm={async () => {
+        onDeliverAndUpdateFit={async () => {
           if (!amendmentOrder) return;
           const orderToDeliver = amendmentOrder;
           setAmendmentOrder(null);
@@ -1010,11 +1083,6 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
             router.push(ROUTES.customerDetail(targetCust || orderToDeliver.customerId));
           }
         }}
-        title="Any Fit Amendments?"
-        description="Since you're delivering this order, did you make any final adjustments to the garment? You can record them now so the customer's next outfit fits perfectly from the start."
-        confirmLabel="Record Amendments"
-        cancelLabel="No, Fits Perfectly"
-        destructive={false}
       />
 
       <ProductionFilterSheet

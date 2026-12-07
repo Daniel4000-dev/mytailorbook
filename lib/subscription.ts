@@ -30,7 +30,62 @@ export const SUBSCRIPTION_PAUSE_MAX_MONTHS = 3;
 /** Days of safety grace after pause expires before catalogue photos can be pruned from server storage */
 export const CATALOGUE_PHOTO_PURGE_GRACE_DAYS = 14;
 
-export function isPremiumSubscription(status?: string): boolean {
+export interface SubscriptionAccessInput {
+  subscriptionStatus?: string | null;
+  subscription_status?: string | null;
+  trialEndsAt?: string | null;
+  trial_ends_at?: string | null;
+  currentPeriodEnd?: string | null;
+  current_period_end?: string | null;
+  graceExpiresAt?: string | null;
+  grace_expires_at?: string | null;
+  paystackSubscriptionCode?: string | null;
+  paystack_subscription_code?: string | null;
+}
+
+/** Authoritative Pro access check enforcing trial expiry, grace window, and
+ *  remaining paid-through access on canceled or paused subscriptions. */
+export function hasActiveProAccess(
+  shop: SubscriptionAccessInput | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!shop) return false;
+  const status = shop.subscriptionStatus ?? shop.subscription_status ?? 'free';
+  const trialEndsAt = shop.trialEndsAt ?? shop.trial_ends_at ?? null;
+  const currentPeriodEnd = shop.currentPeriodEnd ?? shop.current_period_end ?? null;
+  const graceExpiresAt = shop.graceExpiresAt ?? shop.grace_expires_at ?? null;
+  const subCode = shop.paystackSubscriptionCode ?? shop.paystack_subscription_code ?? null;
+
+  if (status === 'active') {
+    if (!subCode && currentPeriodEnd) {
+      return new Date(currentPeriodEnd).getTime() > nowMs;
+    }
+    return true;
+  }
+  if (status === 'trialing') {
+    if (!trialEndsAt) return false;
+    return new Date(trialEndsAt).getTime() > nowMs;
+  }
+  if (status === 'past_due') {
+    if (!graceExpiresAt) return true;
+    return new Date(graceExpiresAt).getTime() > nowMs;
+  }
+  if (status === 'paused') {
+    return Boolean(currentPeriodEnd && new Date(currentPeriodEnd).getTime() > nowMs);
+  }
+  if (status === 'converting') {
+    return true;
+  }
+  return false;
+}
+
+export function isPremiumSubscription(
+  status?: string,
+  timing?: Omit<SubscriptionAccessInput, 'subscriptionStatus' | 'subscription_status'>
+): boolean {
+  if (timing) {
+    return hasActiveProAccess({ subscriptionStatus: status, ...timing });
+  }
   return PREMIUM_STATUSES.includes(status ?? '');
 }
 
@@ -48,6 +103,49 @@ export const HYBRID_ATELIER_MONTHLY_PRICE_NGN = 14999;
 export const HYBRID_ATELIER_YEARLY_PRICE_NGN = 149990;
 
 export type PlanTierType = 'bespoke' | 'rtw' | 'hybrid';
+
+export function normalizePlanTier(businessMode?: string | null): PlanTierType {
+  if (businessMode === 'rtw' || businessMode === 'hybrid') return businessMode;
+  return 'bespoke';
+}
+
+export function getTierPricing(
+  businessMode: string | null | undefined,
+  interval: 'monthly' | 'yearly'
+): {
+  tier: PlanTierType;
+  interval: 'monthly' | 'yearly';
+  paystackInterval: 'monthly' | 'annually';
+  priceNgn: number;
+  amountKobo: number;
+} {
+  const tier = normalizePlanTier(businessMode);
+  const cfg = PLAN_TIERS[tier];
+  const priceNgn = interval === 'yearly' ? cfg.yearlyPriceNgn : cfg.monthlyPriceNgn;
+  return {
+    tier,
+    interval,
+    paystackInterval: interval === 'yearly' ? 'annually' : 'monthly',
+    priceNgn,
+    amountKobo: priceNgn * 100,
+  };
+}
+
+/** Validates whether a Paystack kobo amount matches the expected monthly or yearly
+ *  price for the shop's business mode (and optional explicit interval). */
+export function inferIntervalFromAmountKobo(
+  businessMode: string | null | undefined,
+  amountKobo: number,
+  expectedInterval?: 'monthly' | 'yearly'
+): 'monthly' | 'yearly' | null {
+  const monthly = getTierPricing(businessMode, 'monthly').amountKobo;
+  const yearly = getTierPricing(businessMode, 'yearly').amountKobo;
+  if (expectedInterval === 'monthly') return amountKobo === monthly ? 'monthly' : null;
+  if (expectedInterval === 'yearly') return amountKobo === yearly ? 'yearly' : null;
+  if (amountKobo === monthly) return 'monthly';
+  if (amountKobo === yearly) return 'yearly';
+  return null;
+}
 
 export interface PlanTierConfig {
   id: PlanTierType;
@@ -133,6 +231,33 @@ function monthStartISO(): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 }
 
+const ACCESS_SELECT =
+  'org_id, subscription_status, is_primary, trial_ends_at, current_period_end, grace_expires_at, paystack_subscription_code';
+
+export async function getOrgSubscriptionRecord(
+  supabase: AnySupabaseClient,
+  shopId: string
+): Promise<SubscriptionAccessInput & { org_id?: string }> {
+  const { data: shop, error: shopError } = await supabase
+    .from('shops')
+    .select(ACCESS_SELECT)
+    .eq('id', shopId)
+    .single();
+
+  if (shopError) throw new Error(shopError.message);
+  if (shop?.is_primary) return shop;
+
+  const { data: primary, error: primaryError } = await supabase
+    .from('shops')
+    .select(ACCESS_SELECT)
+    .eq('org_id', shop.org_id)
+    .eq('is_primary', true)
+    .maybeSingle();
+
+  if (primaryError) throw new Error(primaryError.message);
+  return primary ?? shop;
+}
+
 /** Billing lives on the org's primary shop (see migration 0020 — the
  *  Owner's shop is is_primary=true, and that's the row the Paystack
  *  webhook flips to 'active'). A non-primary branch shop's own
@@ -142,24 +267,8 @@ export async function getOrgSubscriptionStatus(
   supabase: AnySupabaseClient,
   shopId: string
 ): Promise<string> {
-  const { data: shop, error: shopError } = await supabase
-    .from('shops')
-    .select('org_id, subscription_status, is_primary')
-    .eq('id', shopId)
-    .single();
-
-  if (shopError) throw new Error(shopError.message);
-  if (shop?.is_primary) return shop.subscription_status;
-
-  const { data: primary, error: primaryError } = await supabase
-    .from('shops')
-    .select('subscription_status')
-    .eq('org_id', shop.org_id)
-    .eq('is_primary', true)
-    .maybeSingle();
-
-  if (primaryError) throw new Error(primaryError.message);
-  return primary?.subscription_status ?? shop?.subscription_status ?? 'free';
+  const record = await getOrgSubscriptionRecord(supabase, shopId);
+  return record.subscription_status ?? 'free';
 }
 
 /** Server-side gate for order creation. Always call this before inserting
@@ -178,8 +287,8 @@ export async function checkOrderQuota(
     .single();
   if (shopError) throw new Error(shopError.message);
 
-  const status = await getOrgSubscriptionStatus(supabase, shopId);
-  if (PREMIUM_STATUSES.includes(status)) {
+  const subRecord = await getOrgSubscriptionRecord(supabase, shopId);
+  if (hasActiveProAccess(subRecord)) {
     return { allowed: true, used: 0, limit: null };
   }
 
@@ -221,8 +330,8 @@ export async function checkOrderQuota(
 /** Gate for staff invites and analytics/insights — both require an active
  *  (premium) subscription at the org level. */
 export async function isOrgPremium(supabase: AnySupabaseClient, shopId: string): Promise<boolean> {
-  const status = await getOrgSubscriptionStatus(supabase, shopId);
-  return PREMIUM_STATUSES.includes(status);
+  const record = await getOrgSubscriptionRecord(supabase, shopId);
+  return hasActiveProAccess(record);
 }
 
 /** Same as isOrgPremium, but for callers that already have org_id on hand
@@ -230,23 +339,23 @@ export async function isOrgPremium(supabase: AnySupabaseClient, shopId: string):
 export async function isOrgPremiumByOrgId(supabase: AnySupabaseClient, orgId: string): Promise<boolean> {
   const { data: primary, error } = await supabase
     .from('shops')
-    .select('subscription_status')
+    .select(ACCESS_SELECT)
     .eq('org_id', orgId)
     .eq('is_primary', true)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
   if (primary) {
-    return PREMIUM_STATUSES.includes(primary.subscription_status);
+    return hasActiveProAccess(primary);
   }
 
   const { data: anyShop } = await supabase
     .from('shops')
-    .select('subscription_status')
+    .select(ACCESS_SELECT)
     .eq('org_id', orgId)
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle();
 
-  return !!anyShop && PREMIUM_STATUSES.includes(anyShop.subscription_status);
+  return hasActiveProAccess(anyShop);
 }

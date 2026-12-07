@@ -10,7 +10,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { createClient } from '@/lib/supabase/client';
 import { compressImage } from '@/lib/compressImage';
 import { savePendingPhoto } from '@/lib/offline/mediaStore';
-import { withNetworkTimeout } from '@/lib/offline/outbox';
+import { isOrderPendingOffline, withNetworkTimeout } from '@/lib/offline/outbox';
 import { formatNumber, formatPhone, getCurrencySymbol, getOrderProgressMessage, getShopCurrency, getWhatsAppLink, normalizePhone, parseMeasurementValue } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
@@ -247,6 +247,24 @@ export default function UnifiedNewOrderForm() {
 
   // Gender filter state for garment styles
   const [styleGenderFilter, setStyleGenderFilter] = useState<'all' | 'male' | 'female'>('all');
+
+  // Match the collapsed Style & Design row count to the active CSS grid column count
+  // so wider mobile devices (400px+), tablets (680px+), and desktop (960px+) always
+  // display a balanced full row instead of trailing empty columns.
+  const [collapsedStyleCount, setCollapsedStyleCount] = useState<number>(2);
+  useEffect(() => {
+    const computeCols = () => {
+      const w = window.innerWidth;
+      if (w >= 960) return 5;
+      if (w >= 680) return 4;
+      if (w >= 400) return 3;
+      return 2;
+    };
+    const update = () => setCollapsedStyleCount(computeCols());
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
 
   useEffect(() => {
     if (selectedCustomer?.gender === 'female') {
@@ -916,6 +934,7 @@ export default function UnifiedNewOrderForm() {
 
   // ── 5. Creation & WhatsApp Receipt ──
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [hasHitOrderLimit, setHasHitOrderLimit] = useState(false);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const DRAFT_STORAGE_KEY = 'mtb_new_order_draft';
@@ -1151,6 +1170,7 @@ export default function UnifiedNewOrderForm() {
     dueDate: string;
     firstOrderId: string;
     priority: Priority;
+    savedOffline?: boolean;
   } | null>(null);
   const [receiptSheetOpen, setReceiptSheetOpen] = useState(false);
   const [cuttingSlipOpen, setCuttingSlipOpen] = useState(false);
@@ -1290,10 +1310,14 @@ export default function UnifiedNewOrderForm() {
   };
 
   const handleCreateOrder = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+
     let activeCustomer = selectedCustomer;
     if (!activeCustomer && newCustomerName.trim() && newCustomerPhone.trim()) {
       const phoneCheck = validatePhoneNumber(newCustomerPhone);
       if (!phoneCheck.isValid) {
+        submittingRef.current = false;
         showToast(phoneCheck.error || 'Please enter a valid phone number with complete digits.', 'error');
         return;
       }
@@ -1308,6 +1332,7 @@ export default function UnifiedNewOrderForm() {
         setShowInlineNewCustomer(false);
         activeCustomer = created;
       } catch (err: any) {
+        submittingRef.current = false;
         showToast(err.message || 'Failed to save customer details', 'error');
         return;
       } finally {
@@ -1316,11 +1341,13 @@ export default function UnifiedNewOrderForm() {
     }
 
     if (!activeCustomer) {
+      submittingRef.current = false;
       showToast('Please select or add a customer first', 'error');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     if (numericTotal <= 0) {
+      submittingRef.current = false;
       showToast('Please enter the price for this order', 'error');
       const pricingEl = document.getElementById('pricing-card');
       if (pricingEl) {
@@ -1331,6 +1358,7 @@ export default function UnifiedNewOrderForm() {
       return;
     }
     if (numericDeposit > numericTotal && numericTotal > 0) {
+      submittingRef.current = false;
       showToast(`Deposit cannot exceed the total order bill (${currencySymbol}${formatNumber(numericTotal)})`, 'error');
       const depositEl = document.getElementById('deposit-paid-input');
       if (depositEl) {
@@ -1340,6 +1368,7 @@ export default function UnifiedNewOrderForm() {
       return;
     }
     if (!dueDate) {
+      submittingRef.current = false;
       showToast('Please choose a delivery / ready date', 'error');
       const dateEl = document.getElementById('due-date-input');
       if (dateEl) {
@@ -1375,9 +1404,10 @@ export default function UnifiedNewOrderForm() {
 
           const fabricNotePrefix = g.fabricNotes.trim() ? ` [Fabric: ${g.fabricNotes.trim()}]` : '';
           const garmentName = g.styleName.trim() || 'Custom Outfit';
+          const batchSuffix = garmentCount > 1 ? ` (${idx + 1} of ${garmentCount})` : '';
           const details = orderNotes.trim()
             ? `${orderNotes.trim()}${fabricNotePrefix}`
-            : `${garmentName} (${idx + 1} of ${garmentCount}) for ${activeCustomer.fullName}${fabricNotePrefix}`;
+            : `${garmentName}${batchSuffix} for ${activeCustomer.fullName}${fabricNotePrefix}`;
 
           return {
             customerId: activeCustomer.id,
@@ -1468,7 +1498,8 @@ export default function UnifiedNewOrderForm() {
         }
       }
 
-      const firstOrderId = createdIds?.[0] || batchId;
+      const firstOrderId = createdIds?.[0] || '';
+      const savedOffline = Boolean(firstOrderId && isOrderPendingOffline(firstOrderId));
 
       setCompletedBatch({
         batchId,
@@ -1490,10 +1521,18 @@ export default function UnifiedNewOrderForm() {
         dueDate: formattedDueDate,
         firstOrderId,
         priority,
+        savedOffline,
       });
 
       setReceiptSheetOpen(true);
-      showToast(garments.length > 1 ? `${garments.length} outfits saved!` : 'Order created successfully!', 'success');
+      if (savedOffline) {
+        showToast(
+          'Saved on this device only (offline). Staff and the customer tracking link will update once you are back online.',
+          'info'
+        );
+      } else {
+        showToast(garments.length > 1 ? `${garments.length} outfits saved!` : 'Order created successfully!', 'success');
+      }
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch { }
@@ -1511,6 +1550,7 @@ export default function UnifiedNewOrderForm() {
       }
       showToast(errMsg, 'error');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -1518,7 +1558,11 @@ export default function UnifiedNewOrderForm() {
   const getWhatsAppReceiptText = () => {
     if (!completedBatch || !selectedCustomer) return '';
     const shopName = currentShop?.name || APP_CONFIG.name;
-    const trackingUrl = ROUTES.publicTrackUrl(completedBatch.firstOrderId);
+    const trackingUrl = ROUTES.publicTrackUrl({
+      id: completedBatch.firstOrderId,
+      customerName: selectedCustomer.fullName,
+      styleName: completedBatch.garments[0]?.styleName,
+    });
 
     // Use shop's customized Documented stage template or the system default
     const customTemplate = currentShop?.stageMessageTemplates?.['Documented'];
@@ -1528,7 +1572,7 @@ export default function UnifiedNewOrderForm() {
       status: 'Documented',
       trackingUrl,
       customTemplate,
-      includeTrackingLink: true,
+      includeTrackingLink: !completedBatch.savedOffline,
       orderId: completedBatch.firstOrderId,
       instagram: currentShop?.socialLinks?.instagram,
       tiktok: currentShop?.socialLinks?.tiktok,
@@ -1949,14 +1993,16 @@ export default function UnifiedNewOrderForm() {
                 </div>
 
                 {(() => {
-                  const isSelectedOutsideTopTwo = Boolean(
+                  const isSelectedOutsideTopRow = Boolean(
                     garment.styleName &&
                     !garment.isCustomStyle &&
-                    !orderedDisplayedStyles.slice(0, 2).some((s) => s.name.toLowerCase() === garment.styleName.toLowerCase())
+                    !orderedDisplayedStyles
+                      .slice(0, collapsedStyleCount)
+                      .some((s) => s.name.toLowerCase() === garment.styleName.toLowerCase())
                   );
-                  const isExpanded = Boolean(expandedStylesByGarment[garment.id]) || isSelectedOutsideTopTwo || garment.isCustomStyle;
-                  const visibleStyles = isExpanded ? orderedDisplayedStyles : orderedDisplayedStyles.slice(0, 2);
-                  const remainingCount = Math.max(0, orderedDisplayedStyles.length - 2);
+                  const isExpanded = Boolean(expandedStylesByGarment[garment.id]) || isSelectedOutsideTopRow || garment.isCustomStyle;
+                  const visibleStyles = isExpanded ? orderedDisplayedStyles : orderedDisplayedStyles.slice(0, collapsedStyleCount);
+                  const remainingCount = Math.max(0, orderedDisplayedStyles.length - collapsedStyleCount);
 
                   return (
                     <>
@@ -2851,11 +2897,15 @@ export default function UnifiedNewOrderForm() {
               <Symbol name="verified" size={32} className={styles.successIcon} />
             </div>
 
-            <h3 className={styles.receiptTitle}>Order Created Successfully</h3>
+            <h3 className={styles.receiptTitle}>
+              {completedBatch.savedOffline ? 'Order Saved on This Device' : 'Order Created Successfully'}
+            </h3>
             <p className={styles.receiptDesc}>
-              {completedBatch.garments.length > 1
-                ? `${completedBatch.garments.length} outfits for ${selectedCustomer.fullName} have been saved and sent to production.`
-                : `${completedBatch.garments[0]?.styleName} for ${selectedCustomer.fullName} has been saved and sent to production.`}
+              {completedBatch.savedOffline
+                ? 'Saved locally while offline. Other staff and customer tracking will only update once this device reconnects and syncs. Once synced, open this order card in Production to share the live tracking link.'
+                : completedBatch.garments.length > 1
+                  ? `${completedBatch.garments.length} outfits for ${selectedCustomer.fullName} have been saved and sent to production.`
+                  : `${completedBatch.garments[0]?.styleName} for ${selectedCustomer.fullName} has been saved and sent to production.`}
             </p>
 
             <div className={styles.receiptSummaryCard} id="order-created-receipt-card">
@@ -2887,7 +2937,7 @@ export default function UnifiedNewOrderForm() {
                   </div>
                   <div className={styles.receiptMetaCol}>
                     <span className={styles.receiptMetaTitle}>Order Receipt</span>
-                    <span className={styles.receiptMetaRef}>#{completedBatch.firstOrderId.slice(-8).toUpperCase()}</span>
+                    <span className={styles.receiptMetaRef}>#{completedBatch.firstOrderId.replace(/-/g, '').slice(0, 8).toUpperCase()}</span>
                   </div>
                 </div>
 
@@ -2992,7 +3042,7 @@ export default function UnifiedNewOrderForm() {
                     <span className={styles.receiptDetailLabel}>Order Reference</span>
                     <div className={styles.receiptDetailValueWrap}>
                       <span className={styles.receiptDetailMono}>
-                        MTB-{completedBatch.firstOrderId.slice(-8).toUpperCase()}
+                        MTB-{completedBatch.firstOrderId.replace(/-/g, '').slice(0, 8).toUpperCase()}
                       </span>
                     </div>
                   </div>
@@ -3005,10 +3055,10 @@ export default function UnifiedNewOrderForm() {
                   <div className={styles.receiptEndorsementHeader}>
                     <div className={styles.receiptPlatformBrand}>
                       <svg className={styles.receiptPlatformLogo} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="24" height="24" rx="6" fill="#4F46E5" />
-                        <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.9" />
-                        <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.9" />
-                        <circle cx="12" cy="12" r="2.2" fill="#10B981" />
+                        <rect width="24" height="24" rx="6" fill="#4338CA" />
+                        <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.92" />
+                        <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.92" />
+                        <circle cx="12" cy="12" r="2.2" fill="#C7D2FE" />
                       </svg>
                       <span className={styles.receiptPlatformName}>MyStitchBook</span>
                     </div>
@@ -3025,7 +3075,7 @@ export default function UnifiedNewOrderForm() {
                   <div className={styles.receiptTrackingBar}>
                     <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
                     <span className={styles.receiptTrackingUrl}>
-                      Live tracking: mystitchbook.com/track/{completedBatch.firstOrderId.slice(-8).toUpperCase()}
+                      Live tracking: {APP_CONFIG.domain}/track/{completedBatch.firstOrderId.replace(/-/g, '').slice(0, 8).toUpperCase()}
                     </span>
                   </div>
                 </div>
@@ -3052,15 +3102,28 @@ export default function UnifiedNewOrderForm() {
               </button>
 
               {selectedCustomer.whatsappNumber && (
-                <a
-                  href={getWhatsAppLink(selectedCustomer.whatsappNumber, getWhatsAppReceiptText())}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.whatsappTextBtn}
-                >
-                  <WhatsappIcon size={16} />
-                  <span>Send via WhatsApp</span>
-                </a>
+                completedBatch.savedOffline ? (
+                  <button
+                    type="button"
+                    disabled
+                    className={styles.whatsappTextBtn}
+                    style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                    title="Order is saved offline. Reconnect and sync first to share the live WhatsApp tracking link."
+                  >
+                    <WhatsappIcon size={16} />
+                    <span>WhatsApp Available After Sync</span>
+                  </button>
+                ) : (
+                  <a
+                    href={getWhatsAppLink(selectedCustomer.whatsappNumber, getWhatsAppReceiptText())}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.whatsappTextBtn}
+                  >
+                    <WhatsappIcon size={16} />
+                    <span>Send via WhatsApp</span>
+                  </a>
+                )
               )}
 
               <button

@@ -53,7 +53,10 @@ export default function ReceiptCard({
       ? 'Deposit Confirmed'
       : 'Order Confirmed';
 
-  const orderRef = order.id.slice(-8).toUpperCase();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(order.id);
+  const orderRef = isUuid
+    ? order.id.replace(/-/g, '').slice(0, 8).toUpperCase()
+    : order.id.slice(-8).toUpperCase();
 
   return (
     <div className={styles.receiptSummaryCard} id="receipt-card">
@@ -237,10 +240,10 @@ export default function ReceiptCard({
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
               >
-                <rect width="24" height="24" rx="6" fill="#4F46E5" />
-                <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.9" />
-                <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.9" />
-                <circle cx="12" cy="12" r="2.2" fill="#10B981" />
+                <rect width="24" height="24" rx="6" fill="#4338CA" />
+                <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.92" />
+                <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.92" />
+                <circle cx="12" cy="12" r="2.2" fill="#C7D2FE" />
               </svg>
               <span className={styles.receiptPlatformName}>MyStitchBook</span>
             </div>

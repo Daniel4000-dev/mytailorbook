@@ -248,10 +248,10 @@ export default function OwnerDashboard({
               >
                 <div className={styles.metricTop}>
                   <span className={styles.metricNum}>
-                    {hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
+                    {hideCollected || hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
                   </span>
                 </div>
-                <span className={styles.metricLabel}>Overdue payment</span>
+                <span className={styles.metricLabel}>Balances Owed</span>
               </button>
 
               {/* Row 2: Counter POS, Public Showroom */}
@@ -360,10 +360,10 @@ export default function OwnerDashboard({
             >
               <div className={styles.metricTop}>
                 <span className={styles.metricNum}>
-                  {hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
+                  {hideCollected || hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
                 </span>
               </div>
-              <span className={styles.metricLabel}>Overdue payment</span>
+              <span className={styles.metricLabel}>Balances Owed</span>
             </button>
           </div>
         ) : (

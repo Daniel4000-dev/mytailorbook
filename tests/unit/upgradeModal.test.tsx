@@ -82,17 +82,17 @@ describe('UpgradeModal Component Mount & Integration Tests', () => {
     expect(screen.getByText(/Live customer order tracking portal with WhatsApp updates/i)).toBeDefined();
     expect(screen.getByText(/Complete client measurement snapshots & fitting verdicts/i)).toBeDefined();
 
-    // Trial banner for eligible shop
-    expect(screen.getByText(/Includes 30-day free trial. ₦0 today, cancel anytime./i)).toBeDefined();
+    // Trial banner for eligible shop discloses refundable ₦50 verification charge
+    expect(screen.getByText(/Includes 30-day free trial\. Refundable ₦50 card verification charge/i)).toBeDefined();
 
     // Default Monthly price (PREMIUM_MONTHLY_PRICE_NGN = 2,699)
-    expect(screen.getByText(/2,699/)).toBeDefined();
+    expect(screen.getAllByText(/2,699/).length).toBeGreaterThan(0);
 
     // Switch to Yearly interval (PREMIUM_YEARLY_PRICE_NGN = 26,990)
     const yearlyBtn = screen.getByText('Yearly');
     fireEvent.click(yearlyBtn);
     expect(screen.getByText('Save 20%')).toBeDefined();
-    expect(screen.getByText(/26,990/)).toBeDefined();
+    expect(screen.getAllByText(/26,990/).length).toBeGreaterThan(0);
 
     // Click primary trial action button
     const ctaBtn = screen.getByText('Start 30-Day Free Trial');

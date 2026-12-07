@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import ToastViewport from '@/components/ui/Toast/ToastViewport';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 
@@ -30,8 +30,22 @@ const AUTO_DISMISS_WITH_ACTION_MS = 6000;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((timerId) => clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
 
   const dismiss = useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
@@ -39,9 +53,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const safeMessage = type === 'error' ? formatUserFriendlyError(message, message) : message;
     setToasts((prev) => [...prev, { id, message: safeMessage, type, action }]);
-    window.setTimeout(() => {
+    const timer = setTimeout(() => {
+      timersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, action ? AUTO_DISMISS_WITH_ACTION_MS : AUTO_DISMISS_MS);
+    timersRef.current.set(id, timer);
   }, []);
 
   return (

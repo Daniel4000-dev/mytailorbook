@@ -71,7 +71,8 @@ async function resolvePublicOrderRow(admin: ReturnType<typeof createAdminClient>
   }
 
   // Fallback for 6-to-12-char short hex tail slugs (e.g. `chief-adebayo-senator-550e84`)
-  const shortHexMatch = decodeURIComponent(orderIdOrSlug).trim().match(/-([0-9a-f]{6,12})$/i);
+  // or bare 6-to-8-char hex refs printed on receipt cards (e.g. `550E8400`)
+  const shortHexMatch = decodeURIComponent(orderIdOrSlug).trim().match(/(?:^|-)([0-9a-f]{6,12})$/i);
   if (shortHexMatch) {
     const shortHex = shortHexMatch[1].toLowerCase();
     // If at least 8 hex chars, we can construct a UUID prefix range query directly
@@ -190,6 +191,21 @@ export async function getPublicOrderView(
 
         if (isShopOrTailorDevice) {
           return;
+        }
+
+        // Cross-container PWA / Capacitor App Store & Play Store / WhatsApp WebView check:
+        // If this IP recently sent an authenticated heartbeat for this shop (within 6 hours),
+        // treat the visit as the tailor or workshop staff checking their own link.
+        if (ip && ip !== 'unknown') {
+          const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
+          const { count: staffIpHits } = await admin
+            .from('rate_limit_hits')
+            .select('id', { count: 'exact', head: true })
+            .eq('key', `staff_ip:${row.shop_id}:${ip}`)
+            .gte('created_at', sixHoursAgo);
+          if ((staffIpHits ?? 0) > 0) {
+            return;
+          }
         }
 
         if (viewerUid) {

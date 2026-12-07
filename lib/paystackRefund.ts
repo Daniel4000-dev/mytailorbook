@@ -2,49 +2,133 @@ import type { createAdminClient } from '@/lib/supabase/admin';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-/** Refunds the nominal trial-verification charge (see startFreeTrial in
- *  app/actions/payments.ts) exactly once, no matter which of the two
- *  racing callers gets here first — the Paystack webhook's charge.success
- *  handler, or confirmFreeTrial's faster client-driven path. Both call
- *  this with the same reference; reusing the payment_webhook_events
- *  dedupe table (already used for webhook-body and confirm-payment replay
- *  protection) means whichever one wins the insert is the one that
- *  actually calls Paystack, so the card is never refunded twice.
+export interface TrialRefundResult {
+  ok: boolean;
+  status: 'processing' | 'processed' | 'failed' | 'already_requested';
+  error?: string;
+}
+
+/** Checks Paystack to see if a refund already exists for this transaction reference.
+ *  Used to recover cleanly when a previous refund request timed out or failed halfway. */
+async function checkExistingPaystackRefund(
+  reference: string,
+  secretKey: string
+): Promise<'processing' | 'processed' | null> {
+  try {
+    const res = await fetch(
+      `https://api.paystack.co/refund?reference=${encodeURIComponent(reference)}`,
+      { headers: { Authorization: `Bearer ${secretKey}` } }
+    );
+    const data = await res.json();
+    if (res.ok && data?.status && Array.isArray(data.data) && data.data.length > 0) {
+      const latest = data.data[0];
+      const st = String(latest?.status || '').toLowerCase();
+      if (st === 'processed') return 'processed';
+      if (st === 'pending' || st === 'processing' || st === 'needs-attention') return 'processing';
+    }
+  } catch (err) {
+    console.warn(`checkExistingPaystackRefund failed for ${reference}:`, err);
+  }
+  return null;
+}
+
+/** Refunds the nominal ₦50 trial-verification charge exactly once across competing
+ *  callers (Paystack webhook vs. client return callback), while remaining recoverable
+ *  if Paystack returns an error or network timeout:
  *
- *  Must be called unconditionally once the nominal charge is confirmed
- *  successful — including when the trial itself is then rejected (e.g. a
- *  non-reusable authorization) — since the charge already happened on the
- *  customer's real card either way. A refund is not instant: Paystack
- *  takes 5-10 business days for card refunds and reports final outcome
- *  asynchronously via refund.processed/refund.failed webhooks (see
- *  app/api/webhooks/paystack), not the response to this call. */
-export async function refundTrialChargeOnce(admin: AdminClient, reference: string) {
+ *  - Claims `trial_refund:${reference}` in `payment_webhook_events` first.
+ *  - Before calling `POST /refund`, checks if Paystack already recorded a refund for
+ *    this reference (halfway-failure recovery).
+ *  - If Paystack rejects or the network call throws, deletes the dedupe row so a
+ *    subsequent retry or cron recovery pass can re-attempt without charging another ₦50. */
+export async function refundTrialChargeOnce(
+  admin: AdminClient,
+  reference: string,
+  shopId?: string
+): Promise<TrialRefundResult> {
+  const dedupeKey = `trial_refund:${reference}`;
   const { error: dedupeError } = await admin
     .from('payment_webhook_events')
-    .insert({ body_hash: `trial_refund:${reference}`, event_type: 'trial_refund' });
-  if (dedupeError) return; // already refunded (or being refunded) by the other path
-
-  const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
-  if (!PAYSTACK_SECRET) {
-    console.error(`Trial refund skipped for ${reference}: missing PAYSTACK_SECRET_KEY`);
-    return;
+    .insert({ body_hash: dedupeKey, event_type: 'trial_refund' });
+  if (dedupeError) {
+    if (dedupeError.code === '23505') {
+      return { ok: true, status: 'already_requested' };
+    }
+    return { ok: false, status: 'failed', error: dedupeError.message };
   }
 
+  const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim();
+  if (!PAYSTACK_SECRET) {
+    await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+    console.error(`Trial refund skipped for ${reference}: missing PAYSTACK_SECRET_KEY`);
+    return { ok: false, status: 'failed', error: 'Missing PAYSTACK_SECRET_KEY' };
+  }
+
+  const updateRefundStatus = async (status: 'processing' | 'processed' | 'failed') => {
+    if (!shopId) return;
+    try {
+      await admin.from('shops').update({ trial_refund_status: status }).eq('id', shopId);
+    } catch {
+      // best-effort status tracking
+    }
+  };
+
   try {
+    // Recovery check: did an earlier timed-out attempt already create the refund on Paystack?
+    const existingStatus = await checkExistingPaystackRefund(reference, PAYSTACK_SECRET);
+    if (existingStatus) {
+      await updateRefundStatus(existingStatus);
+      return { ok: true, status: existingStatus };
+    }
+
     const refundResponse = await fetch('https://api.paystack.co/refund', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${PAYSTACK_SECRET}`, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${PAYSTACK_SECRET}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ transaction: reference }),
     });
     const refundData = await refundResponse.json();
-    if (!refundResponse.ok || !refundData.status) {
-      // This is the synchronous accept/reject only — Paystack still
-      // reports final success/failure later via webhook. Not fatal to
-      // trial activation, but needs a human to notice and manually refund
-      // a real card charge if it never completes.
-      console.error(`Trial refund request REJECTED for ${reference} — needs manual refund:`, refundData);
+
+    if (refundResponse.ok && refundData?.status) {
+      const st = String(refundData.data?.status || '').toLowerCase() === 'processed'
+        ? 'processed'
+        : 'processing';
+      await updateRefundStatus(st);
+      return { ok: true, status: st };
     }
+
+    const msg = String(refundData?.message || '').toLowerCase();
+    if (msg.includes('already') && msg.includes('refund')) {
+      await updateRefundStatus('processed');
+      return { ok: true, status: 'processed' };
+    }
+
+    // Refund failed: release the dedupe key so a retry or cron recovery can re-attempt
+    await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+    await updateRefundStatus('failed');
+    console.error(`Trial refund request REJECTED for ${reference} — recoverable on retry:`, refundData);
+    return {
+      ok: false,
+      status: 'failed',
+      error: refundData?.message || 'Paystack rejected refund request',
+    };
   } catch (err) {
-    console.error(`Trial refund request FAILED for ${reference} — needs manual refund:`, err);
+    // Ambiguous network error: check if Paystack actually created the refund before releasing lock
+    const recoveredStatus = await checkExistingPaystackRefund(reference, PAYSTACK_SECRET);
+    if (recoveredStatus) {
+      await updateRefundStatus(recoveredStatus);
+      return { ok: true, status: recoveredStatus };
+    }
+
+    await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+    await updateRefundStatus('failed');
+    console.error(`Trial refund request FAILED for ${reference} — recoverable on retry:`, err);
+    return {
+      ok: false,
+      status: 'failed',
+      error: err instanceof Error ? err.message : 'Network error requesting refund',
+    };
   }
 }

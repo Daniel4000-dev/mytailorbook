@@ -7,8 +7,8 @@ import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { initializeSubscription, startFreeTrial } from '@/app/actions/payments';
 import {
-  PREMIUM_MONTHLY_PRICE_NGN,
-  PREMIUM_YEARLY_PRICE_NGN,
+  TRIAL_VERIFICATION_AMOUNT_NGN,
+  getTierPricing,
 } from '@/lib/subscription';
 import { formatCurrency } from '@/lib/formatters';
 import styles from './UpgradeModal.module.css';
@@ -75,7 +75,8 @@ export default function UpgradeModal({
     }
   };
 
-  const priceAmount = billingInterval === 'yearly' ? PREMIUM_YEARLY_PRICE_NGN : PREMIUM_MONTHLY_PRICE_NGN;
+  const tierPricing = getTierPricing(currentShop?.businessMode, billingInterval);
+  const priceAmount = tierPricing.priceNgn;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
@@ -141,7 +142,9 @@ export default function UpgradeModal({
           {trialEligible && (
             <div className={styles.trialCallout}>
               <Symbol name="verified" size={16} />
-              <span>Includes 30-day free trial. ₦0 today, cancel anytime.</span>
+              <span>
+                Includes 30-day free trial. Refundable ₦{TRIAL_VERIFICATION_AMOUNT_NGN} card verification charge, then {formatCurrency(priceAmount, 'NGN')}/{billingInterval === 'yearly' ? 'yr' : 'mo'} unless canceled.
+              </span>
             </div>
           )}
         </div>

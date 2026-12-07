@@ -18,7 +18,7 @@ import { logStreakAction } from '@/lib/streakClient';
 import { isXpSystemEnabled } from '@/lib/xp';
 import { createStaffAccount } from '@/app/auth-actions';
 import { createClient } from '@/lib/supabase/client';
-import { enqueueOfflineMutation, withNetworkTimeout } from '@/lib/offline/outbox';
+import { enqueueOfflineMutation, isOfflineOrNetworkError } from '@/lib/offline/outbox';
 import { getClientCookie, setClientCookie } from '@/lib/client-cookies';
 import { resolveCanonicalStyleName } from '@/lib/constants';
 import { triggerHaptic } from '@/lib/haptics';
@@ -83,7 +83,7 @@ interface DataContextValue {
   toggleDemoMode?: (enabled?: boolean) => void;
   addOrder: (order: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   addOrderBatch: (garments: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'batchId'>[]) => Promise<string[]>;
-  updateOrderStatus: (orderId: string, newStatus: OrderStatus, changedBy: string, changedByName: string) => Promise<void>;
+  updateOrderStatus: (orderId: string, newStatus: OrderStatus, changedBy: string, changedByName: string) => Promise<{ queuedOffline?: boolean } | void>;
   updateOrder: (orderId: string, updates: Partial<Order>) => Promise<void>;
   addCustomer: (customer: Omit<Customer, 'id' | 'shopId' | 'createdAt'>) => Promise<Customer>;
   updateCustomerMeasurements: (customerId: string, measurements: Measurements) => Promise<void>;
@@ -376,17 +376,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const addOrder = useCallback(
     async (orderData: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt'>) => {
       if (!activeBranchId) return;
+      const orderWithId = { ...orderData, id: crypto.randomUUID() };
       try {
         if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
-        const updated = await addOrderAction(activeBranchId, orderData);
+        const updated = await addOrderAction(activeBranchId, orderWithId);
         if (updated && 'error' in updated) throw new Error(updated.error);
         mutate((current) => (current ? { ...current, orders: updated as Order[] } : current), { revalidate: false });
       } catch (err: any) {
-        if (typeof navigator !== 'undefined' && (!navigator.onLine || err?.message === 'Offline' || err?.message?.includes('fetch failed'))) {
-          enqueueOfflineMutation('ADD_ORDER', { shopId: activeBranchId, order: orderData });
+        if (typeof navigator !== 'undefined' && isOfflineOrNetworkError(err)) {
+          enqueueOfflineMutation('ADD_ORDER', { shopId: activeBranchId, order: orderWithId });
           const offlineOrder: Order = {
-            ...orderData,
-            id: `offline_ord_${Date.now()}`,
+            ...orderWithId,
             shopId: activeBranchId,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -420,10 +420,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async (garments: Omit<Order, 'id' | 'shopId' | 'createdAt' | 'updatedAt' | 'batchId'>[]) => {
       if (!activeBranchId) return [];
 
+      // Pre-generate deterministic real UUIDs on the client so:
+      // 1) Server upserts (ON CONFLICT id DO NOTHING) guarantee zero duplicate orders on retry/replay
+      // 2) Offline-created orders already hold their final permanent UUID (no fake `offline_ord_` IDs)
+      // 3) Offline stage updates and customer tracking links reference the exact same UUID once synced
+      const batchId = garments.length > 1 ? crypto.randomUUID() : undefined;
+      const garmentsWithIds = garments.map((g) => ({
+        ...g,
+        id: crypto.randomUUID(),
+        ...(batchId ? { batchId } : {}),
+      }));
+
       try {
         if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
 
-        const res = await withNetworkTimeout(addOrderBatchAction(activeBranchId, garments), 4500);
+        const res = await addOrderBatchAction(activeBranchId, garmentsWithIds);
         if (res && 'error' in res) throw new Error(res.error);
         mutate((current) => (current ? { ...current, orders: res.orders as Order[] } : current), { revalidate: false });
 
@@ -432,36 +443,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
         });
         return res.insertedIds;
       } catch (err: any) {
-        if (
-          typeof navigator !== 'undefined' &&
-          (!navigator.onLine || err?.message === 'Offline' || err?.message === 'OfflineTimeout' || err?.message?.includes('fetch failed'))
-        ) {
-          const batchId = `offline_batch_${Date.now()}`;
-          const insertedIds: string[] = [];
-          const offlineOrders: Order[] = garments.map((g, idx) => {
-            const id = `offline_ord_${Date.now()}_${idx}`;
-            insertedIds.push(id);
-            return {
-              ...g,
-              id,
-              batchId,
-              shopId: activeBranchId,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              priority: g.priority || 'normal',
-              statusHistory: [
-                {
-                  from: 'Documented' as OrderStatus,
-                  to: g.status,
-                  changedBy: 'self',
-                  changedByName: 'You',
-                  timestamp: new Date().toISOString(),
-                },
-              ],
-            };
-          });
+        if (typeof navigator !== 'undefined' && isOfflineOrNetworkError(err)) {
+          const insertedIds = garmentsWithIds.map((g) => g.id);
+          const nowIso = new Date().toISOString();
+          const offlineOrders: Order[] = garmentsWithIds.map((g) => ({
+            ...g,
+            shopId: activeBranchId,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            priority: g.priority || 'normal',
+            statusHistory: g.statusHistory?.length
+              ? g.statusHistory
+              : [
+                  {
+                    from: null,
+                    to: g.status,
+                    changedBy: 'self',
+                    changedByName: 'You',
+                    timestamp: nowIso,
+                  },
+                ],
+          }));
 
-          enqueueOfflineMutation('ADD_ORDER_BATCH', { shopId: activeBranchId, garments });
+          enqueueOfflineMutation('ADD_ORDER_BATCH', { shopId: activeBranchId, garments: garmentsWithIds });
           mutate(
             (current) =>
               current ? { ...current, orders: [...offlineOrders, ...current.orders] } : current,
@@ -481,10 +485,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const updateOrderStatus = useCallback(
-    async (orderId: string, newStatus: OrderStatus, changedBy: string, changedByName: string) => {
+    async (orderId: string, newStatus: OrderStatus, changedBy: string, changedByName: string): Promise<{ queuedOffline?: boolean } | void> => {
       triggerHaptic('medium');
 
       if (!activeBranchId) return;
+      let queuedOffline = false;
       await mutate(
         async (current) => {
           if (!current) return current;
@@ -494,7 +499,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             if (updated && 'error' in updated) throw new Error(updated.error);
             return { ...current, orders: updated as Order[] };
           } catch (err: any) {
-            if (typeof navigator !== 'undefined' && (!navigator.onLine || err?.message === 'Offline' || err?.message?.includes('fetch failed'))) {
+            if (typeof navigator !== 'undefined' && isOfflineOrNetworkError(err)) {
+              queuedOffline = true;
               enqueueOfflineMutation('UPDATE_ORDER_STATUS', {
                 orderId,
                 newStatus,
@@ -518,7 +524,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
               orders: state.orders.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)),
             };
           },
-          rollbackOnError: false,
+          rollbackOnError: true,
           revalidate: false,
         }
       );
@@ -532,6 +538,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       logStreakAction(streakAction, streakXp, false).then(handleStreakBump).catch(() => {
         enqueueOfflineMutation('LOG_STREAK_ACTION', { action: streakAction, xpAmount: streakXp });
       });
+
+      return { queuedOffline };
     },
     [activeBranchId, mutate, isDemoMode]
   );
