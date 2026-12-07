@@ -151,12 +151,12 @@
      Libre Caslon Text (heading) and Hanken Grotesk (body) in favor of
      this single, native-app-standard family (Linear/GitHub/Figma all
      use it) for a more "real app," less "web brochure" feel. */
-   --sf-font-heading: var(--font-inter), -apple-system, sans-serif;
-   --sf-font-body: var(--font-inter), -apple-system, sans-serif;
+   --sf-font-heading: var(--font-inter, 'Inter'), -apple-system, BlinkMacSystemFont, sans-serif;
+   --sf-font-body: var(--font-inter, 'Inter'), -apple-system, BlinkMacSystemFont, sans-serif;
    /* Rounder, softer terminals than Inter's numerals — used specifically
      for money/stat figures (Dashboard balances, Reports, Reconciliation,
      Order pricing & measurements). */
-   --sf-font-numeric: var(--font-manrope), var(--font-inter), -apple-system, sans-serif;
+   --sf-font-numeric: var(--font-manrope, 'Manrope'), var(--font-inter, 'Inter'), -apple-system, BlinkMacSystemFont, sans-serif;
    /* Dedicated monospace strictly for reference codes, printable cutting slips,
      invite codes, and admin telemetry logs. */
    --sf-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;

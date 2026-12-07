@@ -11,7 +11,7 @@ export const HOMEPAGE_FAQS = [
   },
   {
     q: 'If I add my cutter, tailor, or apprentice, will they see how much I charge customers or steal my client list?',
-    a: 'No. You assign each team member a specific workshop role (Cutter, Tailor, Beader/Embellisher, Quality Control, Branch Manager, or Accountant). Cutters and tailors only see the measurements, style photos, and digital cutting slips for the garments assigned to them — never your shop’s total revenue, pricing history, or private financial ledger.',
+    a: 'No. You assign each team member a specific workshop role (Cutter, Tailor, Beader/Embellisher, Quality Control, Branch Manager, or Accountant). Cutters and tailors only see the measurements, style photos, and digital cutting slips for the garments assigned to them, never your shop’s total revenue, pricing history, or private financial ledger.',
   },
   {
     q: 'If I start on the Free plan and don’t upgrade, will you lock my customer measurements later?',
@@ -19,7 +19,7 @@ export const HOMEPAGE_FAQS = [
   },
   {
     q: 'Do my customers need to download an app or create an account to see their receipt or track their outfit?',
-    a: 'Not at all. When you share a digital receipt, formal quote, lookbook catalogue, or live order-tracking link over WhatsApp, your customer simply taps the link and views a clean, professional page right inside their phone browser — no app download and no login required.',
+    a: 'Not at all. When you share a digital receipt, formal quote, lookbook catalogue, or live order-tracking link over WhatsApp, your customer simply taps the link and views a clean, professional page right inside their phone browser. No app download and no login required.',
   },
   {
     q: 'I sew custom orders for clients, but I also sell Ready-to-Wear outfits off the rack. Does it handle both?',
@@ -27,7 +27,7 @@ export const HOMEPAGE_FAQS = [
   },
   {
     q: 'Every tailor measures differently. Am I forced to use fixed measurement names?',
-    a: 'No. You can use our built-in male and female body measurement points or create your own custom style templates — such as Senator, Agbada, Corset Gown, Two-Piece, Bridal, Suit, or Children’s Wear — with the exact measurement names you use in your workshop.',
+    a: 'No. You can use our built-in male and female body measurement points or create your own custom style templates (such as Senator, Agbada, Corset Gown, Two-Piece, Bridal, Suit, or Children’s Wear) with the exact measurement names you use in your workshop.',
   },
   {
     q: 'I already have hundreds of customers in my paper notebooks. Do I have to type all of them in on day one?',

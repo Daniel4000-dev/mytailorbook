@@ -60,7 +60,7 @@ const FEATURES_LIST: FeatureHighlightItem[] = [
   {
     eyebrow: 'Your work deserves a stage',
     title: 'A public portfolio that grows from the work you finish.',
-    body: 'Every shop gets a public portfolio page generated from finished orders. Choose a presentation style that fits your studio — Modern, Editorial, or Heritage — and share it with customers.',
+    body: 'Every shop gets a public portfolio page generated from finished orders. Choose a presentation style that fits your studio (Modern, Editorial, or Heritage) and share it with customers.',
     artSrc: '/illustrations/feature-portfolio.svg',
     artAlt: 'A digital fashion portfolio and lookbook.',
     bullets: [
@@ -119,8 +119,8 @@ export default function FeaturesPageContent() {
               Your craft creates beauty. <em>Now your shop runs with calm, undeniable control.</em>
             </h1>
             <p>
-              See how everyday workshop bottlenecks — mixed-up fabrics, lost measurements, fitting
-              confusion, and awkward balance reminders — become a smoother, more dignified workflow.
+              See how everyday workshop bottlenecks like mixed-up fabrics, lost measurements, fitting
+              confusion, and awkward balance reminders become a smoother, more dignified workflow.
             </p>
             <div className={styles.actions}>
               <Link href={ROUTES.signup} className={styles.button}>

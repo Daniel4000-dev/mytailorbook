@@ -25,11 +25,11 @@ export const metadata: Metadata = {
 const FAQ_JSONLD_ITEMS = [
   {
     q: 'What happens if my payment fails?',
-    a: 'You keep every Premium feature for a 3-day grace period, with reminders along the way. If payment still has not gone through after that, your shop reverts to the Free plan — your data is never locked or deleted.',
+    a: 'You keep every Premium feature for a 3-day grace period, with reminders along the way. If payment still has not gone through after that, your shop reverts to the Free plan. Your data is never locked or deleted.',
   },
   {
     q: 'Is there really no limit on customers?',
-    a: `Yes — unlimited customers and unlimited custom style templates on the Free plan, forever. The only Free-plan limit is order volume, at ${FREE_MONTHLY_ORDER_LIMIT} orders a month.`,
+    a: `Yes. You get unlimited customers and unlimited custom style templates on the Free plan, forever. The only Free-plan limit is order volume, at ${FREE_MONTHLY_ORDER_LIMIT} orders a month.`,
   },
   {
     q: 'Can I cancel anytime?',

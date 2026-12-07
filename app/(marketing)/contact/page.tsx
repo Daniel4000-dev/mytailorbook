@@ -6,7 +6,7 @@ import ContactPageContent from './_components/ContactPageContent';
 
 export const metadata: Metadata = {
   title: `Contact — ${APP_CONFIG.name}`,
-  description: `Get in touch with the ${APP_CONFIG.name} team — questions, feedback, or support, we read every message.`,
+  description: `Get in touch with the ${APP_CONFIG.name} team. Questions, feedback, or support, we read every message.`,
   robots: { index: true, follow: true },
   alternates: { canonical: '/contact' },
   openGraph: {

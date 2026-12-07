@@ -76,7 +76,7 @@ export default function AboutPageContent() {
           <div className={styles.storyCopy}>
             <p>
               One of us placed a simple order with a simple deadline. Days passed. Then a week. No
-              update, no message — just silence. When the piece finally arrived, it wasn&apos;t quite
+              update, no message, just silence. When the piece finally arrived, it wasn&apos;t quite
               right, and by then, neither was our trust.
             </p>
             <p>
@@ -94,7 +94,7 @@ export default function AboutPageContent() {
               <em>It was a system missing.</em>
             </blockquote>
             <p>
-              When we shared the story with our team, everyone had their own version of it — some
+              When we shared the story with our team, everyone had their own version of it: some
               from the customer&apos;s side, wondering; some from the tailor&apos;s side, quietly
               doing their best. It was happening on both sides of the counter.
             </p>
