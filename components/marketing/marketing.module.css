@@ -16,8 +16,8 @@
   --mkt-border: var(--sf-border-light, rgba(67, 56, 202, 0.09));
   --mkt-dark-panel: var(--sf-brand-indigo-dark, #312E81);
   --mkt-max: 1200px;
-  --mkt-sans: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif;
-  --mkt-serif: var(--font-dm-serif), Georgia, serif;
+  --mkt-sans: var(--sf-font-body);
+  --mkt-serif: var(--sf-font-heading);
 
   background: var(--mkt-surface);
   color: var(--mkt-text);
@@ -192,11 +192,11 @@
 .storyCopy blockquote em,
 .closing h2 em,
 .contactPage h1 em {
-  font-family: var(--mkt-serif);
-  font-style: italic;
-  font-weight: 400;
+  font-family: var(--sf-font-heading);
+  font-style: normal;
+  font-weight: 800;
   color: var(--mkt-accent);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
 }
 
 .heroCopy > p {
@@ -779,6 +779,7 @@
 }
 
 .price {
+  font-family: var(--sf-font-numeric);
   font-size: 40px;
   letter-spacing: -0.04em;
   font-weight: 800;
