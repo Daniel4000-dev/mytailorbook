@@ -79,6 +79,7 @@ export async function completeOnboarding(
     .from('shops')
     .select('id, org_id')
     .eq('owner_id', user.id)
+    .limit(1)
     .maybeSingle();
 
   const cookieStore = await cookies();
@@ -236,7 +237,14 @@ export async function createStaffAccount(
     return { error: 'Adding staff requires a premium subscription. Upgrade from Settings to add team members.' };
   }
 
+  const trimmedName = name.trim();
   const normalizedEmail = email.trim().toLowerCase();
+  if (!trimmedName) {
+    return { error: 'Please enter the team member\'s full name.' };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+    return { error: 'Please enter a valid email address.' };
+  }
   const origin = await resolveAppOrigin();
   const inviteRedirectTo = `${origin}${ROUTES.authConfirm(`${ROUTES.resetPassword}?welcome=1`)}`;
 
@@ -276,10 +284,15 @@ export async function createStaffAccount(
         };
       }
 
-      const { data: listed } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-      const detachedUser = listed?.users?.find(
-        (u) => u.email?.toLowerCase() === normalizedEmail
-      );
+      // Paginate safely across auth.users so detached former staff are always found
+      // even as the platform grows past 1,000 total users.
+      let detachedUser: { id: string; email?: string } | undefined;
+      for (let page = 1; page <= 20; page++) {
+        const { data: listed } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        const users = listed?.users || [];
+        detachedUser = users.find((u) => u.email?.toLowerCase() === normalizedEmail);
+        if (detachedUser || users.length < 1000) break;
+      }
       if (!detachedUser) {
         return {
           error:

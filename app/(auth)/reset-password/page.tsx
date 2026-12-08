@@ -80,7 +80,16 @@ export default function ResetPasswordPage() {
         throw new Error(formatUserFriendlyError(updateError, 'Could not update your password. Please try again.'));
       }
       setDone(true);
-      setTimeout(() => router.push(ROUTES.dashboard), 1500);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('mtb-swr-cache');
+      }
+      setTimeout(() => {
+        if (typeof window !== 'undefined') {
+          window.location.href = ROUTES.dashboard;
+        } else {
+          router.push(ROUTES.dashboard);
+        }
+      }, 1500);
     } catch (err) {
       setApiError(formatUserFriendlyError(err, 'Could not reset password. The link may have expired — request a new one.'));
     } finally {

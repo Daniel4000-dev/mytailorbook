@@ -200,6 +200,9 @@ export default function OnboardingPage() {
         return;
       }
 
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('mtb-swr-cache');
+      }
       await refreshProfile();
       window.location.href = ROUTES.dashboard;
     } catch (err) {

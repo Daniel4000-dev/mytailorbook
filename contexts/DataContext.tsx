@@ -886,7 +886,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const addStaff = useCallback(
     async (name: string, email: string, password?: string, role: 'Staff' | 'BranchManager' | 'Accountant' = 'Staff', craftRole?: AtelierCraftRole) => {
-      if (!activeBranchId) return;
+      if (!activeBranchId) {
+        throw new Error('Your workshop is still loading. Please try again in a moment.');
+      }
       const { error } = await createStaffAccount(activeBranchId, name, email, password, role, craftRole);
       if (error) throw new Error(error);
       const updated = await getStaff(activeBranchId);
@@ -898,7 +900,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const updateStaff = useCallback(
     async (uid: string, updates: Partial<User>) => {
-      if (!activeBranchId) return;
+      if (!activeBranchId) {
+        throw new Error('Your workshop is still loading. Please try again in a moment.');
+      }
       const updated = await updateStaffAction(uid, updates, activeBranchId);
       if (updated && 'error' in updated) throw new Error(updated.error as string);
       mutate((current) => (current ? { ...current, staffMembers: updated as User[] } : current), { revalidate: false });
