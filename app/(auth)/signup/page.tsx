@@ -8,6 +8,7 @@ import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/AuthContext';
+import { createClient } from '@/lib/supabase/client';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
 import { signupSchema, type SignupInput } from '@/lib/validations';
@@ -21,6 +22,11 @@ export default function SignupPage() {
   const { signup, signInWithGoogle } = useAuth();
   const [apiError, setApiError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendNotice, setResendNotice] = useState('');
+  const [resendError, setResendError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -71,12 +77,23 @@ export default function SignupPage() {
     }
   };
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((prev) => Math.max(0, prev - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
   const onSubmit = async (data: SignupInput) => {
     setApiError('');
     setSubmitting(true);
     try {
-      const { needsEmailConfirmation } = await signup(data.name, data.email, data.password);
+      const normalizedEmail = data.email.trim();
+      const { needsEmailConfirmation } = await signup(data.name, normalizedEmail, data.password);
       if (needsEmailConfirmation) {
+        setSubmittedEmail(normalizedEmail);
+        setResendNotice('');
+        setResendError('');
+        setResendCooldown(0);
         setSubmitted(true);
       } else {
         router.push(ROUTES.onboarding);
@@ -88,7 +105,36 @@ export default function SignupPage() {
     }
   };
 
+  const handleResendConfirmation = async () => {
+    const targetEmail = (submittedEmail || emailWatcher || '').trim();
+    if (!targetEmail || resendingEmail || resendCooldown > 0) return;
+    setResendingEmail(true);
+    setResendNotice('');
+    setResendError('');
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: targetEmail,
+        options: {
+          emailRedirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.onboarding)}`,
+        },
+      });
+      if (error) {
+        setResendError(formatUserFriendlyError(error, 'Could not resend confirmation email right now.'));
+      } else {
+        setResendNotice(`Confirmation link resent to ${targetEmail}. Check your inbox or spam folder.`);
+        setResendCooldown(60);
+      }
+    } catch (err) {
+      setResendError(formatUserFriendlyError(err, 'Could not resend confirmation email. Please check your connection.'));
+    } finally {
+      setResendingEmail(false);
+    }
+  };
+
   if (submitted) {
+    const displayEmail = (submittedEmail || emailWatcher || '').trim();
     return (
       <div className={styles.container}>
         <div className={styles.logoWrapper}>
@@ -106,10 +152,59 @@ export default function SignupPage() {
           </div>
           <h2 className={styles.successHeading}>Check your email</h2>
           <p className={styles.successText}>
-            We&apos;ve sent a confirmation link to <br /><strong>{emailWatcher}</strong><br />
+            We&apos;ve sent a confirmation link to <br /><strong>{displayEmail}</strong><br />
             Click it to finish setting up your workspace.
           </p>
-          <Link href={ROUTES.login} className={styles.registerButton} style={{ marginTop: '24px' }}>
+          {resendNotice && (
+            <p
+              role="status"
+              style={{
+                marginTop: '14px',
+                fontSize: '0.875rem',
+                color: 'var(--sf-brand-indigo, #4338CA)',
+                fontWeight: 500,
+              }}
+            >
+              {resendNotice}
+            </p>
+          )}
+          {resendError && (
+            <p
+              role="alert"
+              style={{
+                marginTop: '14px',
+                fontSize: '0.875rem',
+                color: 'var(--sf-error, #DC2626)',
+                fontWeight: 500,
+              }}
+            >
+              {resendError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleResendConfirmation}
+            disabled={resendingEmail || resendCooldown > 0 || !displayEmail}
+            style={{
+              marginTop: '18px',
+              background: 'transparent',
+              border: '1px solid var(--sf-border-light, rgba(67, 56, 202, 0.22))',
+              borderRadius: '10px',
+              padding: '10px 18px',
+              fontSize: '0.9rem',
+              fontWeight: 600,
+              color: resendingEmail || resendCooldown > 0 ? 'var(--sf-text-secondary)' : 'var(--sf-brand-indigo, #4338CA)',
+              cursor: resendingEmail || resendCooldown > 0 ? 'default' : 'pointer',
+              opacity: resendingEmail || resendCooldown > 0 ? 0.65 : 1,
+            }}
+          >
+            {resendingEmail
+              ? 'Sending confirmation link...'
+              : resendCooldown > 0
+                ? `Resend available in ${resendCooldown}s`
+                : 'Resend confirmation email'}
+          </button>
+          <Link href={ROUTES.login} className={styles.registerButton} style={{ marginTop: '16px' }}>
             Back to Login
           </Link>
         </div>

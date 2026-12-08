@@ -21,8 +21,11 @@ import {
   resolveCanonicalStyleName,
   FULL_BODY_MEASUREMENTS,
   MEASUREMENT_LABELS,
+  MEASUREMENT_ALIAS_FALLBACKS,
+  resolveMeasurementValue,
   type StyleMeasurePoint,
 } from '@/lib/constants';
+import { handleMeasurementGridKeyDown } from '@/lib/measurementKeyboardNav';
 import { getWorkshopCrestDataUrl, loadShopLogoAsDataUrl, formatReceiptTimestamp } from '@/lib/receipt';
 import { confirmSubscriptionPayment, confirmFreeTrial } from '@/app/actions/payments';
 import UpgradeModal from '@/components/settings/UpgradeModal/UpgradeModal';
@@ -489,6 +492,23 @@ export default function UnifiedNewOrderForm() {
           const num = typeof v === 'number' ? v : parseFloat(String(v));
           if (!isNaN(num) && num > 0) stringified[k] = String(num);
         }
+      }
+      // Hydrate canonical keys from retired legacy duplicate keys if needed
+      for (const canonicalKey of Object.keys(MEASUREMENT_ALIAS_FALLBACKS)) {
+        if (!stringified[canonicalKey]) {
+          const resolved = resolveMeasurementValue(stringified, canonicalKey);
+          if (resolved) stringified[canonicalKey] = resolved;
+        }
+      }
+      // Backward-compatible Kaftan fallback: pre-fill kaftanLength from legacy shirtLength
+      // only for Kaftan orders when kaftanLength has not yet been recorded separately
+      if (
+        styleName &&
+        styleName.toLowerCase().includes('kaftan') &&
+        !stringified.kaftanLength &&
+        stringified.shirtLength
+      ) {
+        stringified.kaftanLength = stringified.shirtLength;
       }
       return { measures: stringified, isFitLoaded: Object.keys(stringified).length > 0, notes: cust.measurementNotes || '' };
     }
@@ -2336,20 +2356,19 @@ export default function UnifiedNewOrderForm() {
                                   onFocus={() => setActiveMeasureFocus({ garmentId: garment.id, key: pt.key })}
                                   onChange={(e) => handleMeasureChange(garment.id, pt.key, e.target.value)}
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.preventDefault();
-                                      const nextPoint = specPoints[ptIdx + 1];
-                                      if (nextPoint && measureInputRefs.current[garment.id]?.[nextPoint.key]) {
-                                        measureInputRefs.current[garment.id][nextPoint.key]?.focus();
-                                      } else {
+                                    handleMeasurementGridKeyDown(e, {
+                                      getInputs: () =>
+                                        specPoints.map((p) => measureInputRefs.current[garment.id]?.[p.key] ?? null),
+                                      currentIndex: ptIdx,
+                                      onLastEnter: (ev) => {
                                         const notesEl = document.getElementById(`notes-${garment.id}`);
                                         if (notesEl) {
                                           notesEl.focus();
                                         } else {
-                                          e.currentTarget.blur();
+                                          ev.currentTarget.blur();
                                         }
-                                      }
-                                    }
+                                      },
+                                    });
                                   }}
                                 />
                                 <span className={styles.inchSymbol}>IN</span>

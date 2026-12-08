@@ -144,6 +144,7 @@ export const MEASUREMENT_LABELS: Record<string, string> = {
   frontLength: 'Front Length',
   backLength: 'Back Length',
   shirtLength: 'Shirt / Top Length',
+  kaftanLength: 'Kaftan Length',
   dressLength: 'Dress Length',
   gownLength: 'Gown / Agbada Length',
   trouserLength: 'Trouser Length (Full)',
@@ -155,7 +156,7 @@ export const MEASUREMENT_LABELS: Record<string, string> = {
   thigh: 'Thigh (Lap)',
   thighCircumference: 'Round Thigh (Lap)',
   thighLength: 'Waist to Thigh',
-  knee: 'Knee',
+  knee: 'Round Knee',
   kneeLength: 'Waist to Knee',
   kneeCircumference: 'Round Knee',
   calf: 'Calf',
@@ -166,6 +167,46 @@ export const MEASUREMENT_LABELS: Record<string, string> = {
   capHeight: 'Cap Height',
   heelHeight: 'Heel Height',
 };
+
+/**
+ * Backward-compatible read aliases for retired duplicate measurement keys
+ * and newly separated garment lengths (e.g., kaftanLength falling back to
+ * shirtLength for returning prod customers). Ensures zero data loss on prod.
+ */
+export const MEASUREMENT_ALIAS_FALLBACKS: Record<string, string[]> = {
+  thigh: ['thighCircumference'],
+  knee: ['kneeCircumference'],
+  halfLength: ['shoulderToWaist'],
+  backLength: ['napeToWaist'],
+  sleeveLength: ['armLength'],
+  trouserLength: ['outseam'],
+  roundSleeve: ['bicep'],
+  trouserBottom: ['ankle'],
+};
+
+/**
+ * Resolves a canonical measurement value from a measurements record, falling
+ * back to any retired legacy alias keys if the canonical key is empty.
+ */
+export function resolveMeasurementValue<T extends string | number>(
+  record: Record<string, T | undefined | null> | undefined | null,
+  key: string
+): T | undefined {
+  if (!record) return undefined;
+  const direct = record[key];
+  if (direct !== undefined && direct !== null && String(direct).trim() !== '') {
+    return direct;
+  }
+  const aliases = MEASUREMENT_ALIAS_FALLBACKS[key];
+  if (!aliases) return undefined;
+  for (const alias of aliases) {
+    const val = record[alias];
+    if (val !== undefined && val !== null && String(val).trim() !== '') {
+      return val;
+    }
+  }
+  return undefined;
+}
 
 /** Gets the next status in the pipeline, or null if completed */
 export function getNextStatus(current: OrderStatus): OrderStatus | null {
@@ -326,7 +367,7 @@ export const STYLE_MEASUREMENTS: Record<string, StyleMeasureSpec> = {
 
       { key: 'sleeveLength', label: 'Sleeve Length', hint: 'Shoulder seam to wrist', gx: 152, gy: 92 },
 
-      { key: 'shirtLength', label: 'Kaftan Length', hint: 'Shoulder to hem', gx: 100, gy: 182 },
+      { key: 'kaftanLength', label: 'Kaftan Length', hint: 'Shoulder to hem', gx: 100, gy: 182 },
       { key: 'trouserLength', label: 'Trouser Length', hint: 'Waist to ankle', gx: 100, gy: 262 },
     ],
   },
@@ -705,11 +746,12 @@ export const FULL_BODY_MEASUREMENTS: Record<'male' | 'female', StyleMeasureSpec>
       { key: 'roundElbow', label: 'Round Elbow', hint: 'Around the elbow joint', gx: 0, gy: 0 },
       { key: 'wrist', label: 'Wrist', hint: 'Around wrist bone', gx: 0, gy: 0 },
       { key: 'shirtLength', label: 'Shirt / Top Length', hint: 'Shoulder to top hem', gx: 0, gy: 0 },
+      { key: 'kaftanLength', label: 'Kaftan Length', hint: 'Shoulder to kaftan hem (knee or mid-calf)', gx: 0, gy: 0 },
       { key: 'trouserLength', label: 'Trouser Length', hint: 'Waist to shoe top', gx: 0, gy: 0 },
       { key: 'shortTrouserLength', label: 'Shorts Length', hint: 'Waist to above/below knee', gx: 0, gy: 0 },
       { key: 'thigh', label: 'Thigh (Lap)', hint: 'Widest part of the thigh', gx: 0, gy: 0 },
       { key: 'kneeLength', label: 'Waist to Knee', hint: 'Waist down to center of kneecap', gx: 0, gy: 0 },
-      { key: 'knee', label: 'Knee Circumference', hint: 'Around the knee', gx: 0, gy: 0 },
+      { key: 'knee', label: 'Round Knee', hint: 'Around the knee', gx: 0, gy: 0 },
       { key: 'calf', label: 'Calf', hint: 'Around the fullest part of calf', gx: 0, gy: 0 },
       { key: 'ankle', label: 'Ankle / Leg Opening', hint: 'Bottom width or around ankle', gx: 0, gy: 0 },
       { key: 'headCircumference', label: 'Cap / Hat Size', hint: 'Around forehead and back of head', gx: 0, gy: 0 },
@@ -742,7 +784,7 @@ export const FULL_BODY_MEASUREMENTS: Record<'male' | 'female', StyleMeasureSpec>
       { key: 'shortTrouserLength', label: 'Shorts Length', hint: 'Waist to above/below knee', gx: 0, gy: 0 },
       { key: 'thigh', label: 'Thigh (Lap)', hint: 'Widest part of the thigh', gx: 0, gy: 0 },
       { key: 'kneeLength', label: 'Waist to Knee', hint: 'Waist down to center of kneecap', gx: 0, gy: 0 },
-      { key: 'knee', label: 'Knee Circumference', hint: 'Around the knee', gx: 0, gy: 0 },
+      { key: 'knee', label: 'Round Knee', hint: 'Around the knee', gx: 0, gy: 0 },
       { key: 'calf', label: 'Calf', hint: 'Around the fullest part of calf', gx: 0, gy: 0 },
       { key: 'ankle', label: 'Ankle / Hem Opening', hint: 'Around the ankle or leg opening', gx: 0, gy: 0 },
       { key: 'headCircumference', label: 'Head / Cap Size', hint: 'Around forehead and back of head', gx: 0, gy: 0 },

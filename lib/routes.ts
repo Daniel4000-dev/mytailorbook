@@ -135,7 +135,8 @@ export const ROUTES = {
   resetPassword: '/reset-password',
   /** Server route handler — email links AND the Google OAuth redirect both
    *  land here (see app/auth/confirm/route.ts). */
-  authConfirm: (next?: string) => (next ? `/auth/confirm?next=${next}` : '/auth/confirm'),
+  authConfirm: (next?: string) =>
+    next ? `/auth/confirm?next=${next.includes('?') ? encodeURIComponent(next) : next}` : '/auth/confirm',
 
   // ---- Authenticated app (app.<domain>) ----
   dashboard: '/dashboard',
@@ -154,10 +155,10 @@ export const ROUTES = {
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => `/production/${toOrderSlug(orderOrId)}`,
   catalogues: '/catalogues',
   catalogueDetail: (catalogueOrId: string | (Pick<StyleCatalogue, 'id'> & { title?: string | null })) =>
@@ -210,37 +211,37 @@ export const ROUTES = {
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => `/track/${toOrderSlug(orderOrId, { publicToken: true })}`,
   publicTrackUrl: (
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => getCanonicalPublicUrl(ROUTES.track(orderOrId)),
   receipt: (
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => `/receipt/${toOrderSlug(orderOrId, { publicToken: true })}`,
   publicReceiptUrl: (
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => getCanonicalPublicUrl(ROUTES.receipt(orderOrId)),
 
   // ---- Public tenant content (bare domain, indexed) ----

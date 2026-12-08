@@ -289,6 +289,7 @@ export interface Measurements {
   frontLength?: number;
   backLength?: number;
   shirtLength?: number;
+  kaftanLength?: number;
   dressLength?: number;
   gownLength?: number;
   trouserLength?: number;
