@@ -10,7 +10,9 @@ const mockShowToast = vi.fn();
 const mockAddStaff = vi.fn();
 const mockUpdateStaff = vi.fn();
 const mockResendInvite = vi.fn();
+const mockGetPendingStaffInviteIds = vi.fn();
 const mockResetStaffPassword = vi.fn();
+const mockGetSession = vi.fn();
 const mockUpdateUser = vi.fn();
 
 vi.mock('next/navigation', () => ({
@@ -63,11 +65,13 @@ vi.mock('@/app/actions', () => ({
 
 vi.mock('@/app/auth-actions', () => ({
   resendStaffInviteAction: (...args: unknown[]) => mockResendInvite(...args),
+  getPendingStaffInviteIdsAction: (...args: unknown[]) => mockGetPendingStaffInviteIds(...args),
 }));
 
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
     auth: {
+      getSession: (...args: unknown[]) => mockGetSession(...args),
       updateUser: (...args: unknown[]) => mockUpdateUser(...args),
     },
   }),
@@ -131,6 +135,8 @@ import ResetPasswordPage from '@/app/(auth)/reset-password/page';
 describe('Staff Email Verification Invite Flow (Option 1)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetPendingStaffInviteIds.mockResolvedValue({ pendingIds: ['staff-1'] });
+    mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'staff-1' } } } });
     window.history.replaceState({}, '', '/settings/staff');
   });
 
@@ -199,6 +205,42 @@ describe('Staff Email Verification Invite Flow (Option 1)', () => {
       screen.getByText(/Welcome to MyStitchBook\. Create your password to finish joining your workshop\./i)
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create Password/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Back to Login/i })).toBeTruthy();
+  });
+
+  it('Edge-Case State: /reset-password with missing session shows expired-link notice and request-new-link exit', async () => {
+    mockGetSession.mockResolvedValueOnce({ data: { session: null } });
+    window.history.replaceState({}, '', '/reset-password');
+
+    render(<ResetPasswordPage />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/This password reset link has expired or was already used/i)
+      ).toBeTruthy();
+    });
+    expect(screen.getByRole('link', { name: /Request a new password reset link/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Back to Login/i })).toBeTruthy();
+  });
+
+  it('Rich State: shows Pending Invite badge for unverified staff and hides Resend Invite for verified staff', async () => {
+    mockGetPendingStaffInviteIds.mockResolvedValueOnce({ pendingIds: ['staff-1'] });
+
+    const { unmount } = render(<StaffSettingsPage />);
+    await waitFor(() => {
+      expect(screen.getByText('Pending Invite')).toBeTruthy();
+    });
+    unmount();
+
+    mockGetPendingStaffInviteIds.mockResolvedValueOnce({ pendingIds: [] });
+    render(<StaffSettingsPage />);
+    await waitFor(() => {
+      expect(mockGetPendingStaffInviteIds).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByText('Pending Invite')).toBeNull();
+    fireEvent.click(screen.getByText('Chioma Eze'));
+    expect(screen.queryByRole('button', { name: /Resend Invite Email/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Send Password Reset Email/i })).toBeTruthy();
   });
 
   it('Rich State: owner can invite an Accountant (hiding floor specialty) and Front Desk / Storekeeper specialties', async () => {

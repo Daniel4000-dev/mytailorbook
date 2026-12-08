@@ -253,21 +253,51 @@ export async function createStaffAccount(
       },
     }
   );
-  if (authError || !authData.user) {
+
+  let targetUserId: string | null = authData.user?.id || null;
+  let reusedDetachedAuthUser = false;
+
+  if (authError || !targetUserId) {
     const rawMsg = authError?.message || '';
     if (/already\s+(been\s+)?registered|already\s+exists|duplicate/i.test(rawMsg)) {
-      return {
-        error:
-          'This email is already registered on MyStitchBook. Ask them to use another email or leave their current workshop first.',
-      };
+      // Check whether this existing auth user currently belongs to any workshop.
+      // If they previously left another workshop (so they have no `profiles` row),
+      // we can cleanly attach them to this workshop instead of blocking them.
+      const { data: existingProfile } = await admin
+        .from('profiles')
+        .select('id, shop_id')
+        .ilike('email', normalizedEmail)
+        .maybeSingle();
+
+      if (existingProfile) {
+        return {
+          error:
+            'This email is already registered on MyStitchBook. Ask them to use another email or leave their current workshop first.',
+        };
+      }
+
+      const { data: listed } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+      const detachedUser = listed?.users?.find(
+        (u) => u.email?.toLowerCase() === normalizedEmail
+      );
+      if (!detachedUser) {
+        return {
+          error:
+            'This email is already registered on MyStitchBook. Ask them to use another email or leave their current workshop first.',
+        };
+      }
+
+      targetUserId = detachedUser.id;
+      reusedDetachedAuthUser = true;
+    } else {
+      return { error: formatUserFriendlyError(authError, 'Could not send team invite. Please try again.') };
     }
-    return { error: formatUserFriendlyError(authError, 'Could not send team invite. Please try again.') };
   }
 
   const { error: profileError } = await admin
     .from('profiles')
     .insert({
-      id: authData.user.id,
+      id: targetUserId,
       shop_id: shopId,
       name: name.trim(),
       role,
@@ -275,10 +305,20 @@ export async function createStaffAccount(
       craft_role: craftRole,
     });
   if (profileError) {
-    // Roll back the newly created auth user so we never leave an orphaned account
-    // that blocks future retries or drops the user into owner onboarding.
-    await admin.auth.admin.deleteUser(authData.user.id).catch(() => { });
+    // Only roll back if we just created this auth user — never delete an existing
+    // detached user's auth account on a transient profile insert error.
+    if (!reusedDetachedAuthUser) {
+      await admin.auth.admin.deleteUser(targetUserId).catch(() => { });
+    }
     return { error: formatUserFriendlyError(profileError, 'Could not save staff profile. Please try again.') };
+  }
+
+  if (reusedDetachedAuthUser) {
+    // Notify the returning user via a password/welcome link so they can jump straight in
+    // (or sign in with their existing password). Best-effort so it never fails the invite.
+    await admin.auth
+      .resetPasswordForEmail(normalizedEmail, { redirectTo: inviteRedirectTo })
+      .catch(() => { });
   }
 
   const { data: actorProfile } = await admin.from('profiles').select('name').eq('id', caller.id).single();
@@ -288,11 +328,11 @@ export async function createStaffAccount(
     actorName: actorProfile?.name || 'Unknown',
     action: 'staff.invited',
     entityType: 'profile',
-    entityId: authData.user.id,
-    diff: { staffName: name.trim(), email: normalizedEmail, role },
+    entityId: targetUserId,
+    diff: { staffName: name.trim(), email: normalizedEmail, role, reusedDetachedAuthUser },
   });
 
-  return { userId: authData.user.id, invited: true };
+  return { userId: targetUserId, invited: true };
 }
 
 /**
@@ -330,7 +370,7 @@ export async function resendStaffInviteAction(
   if (authUserRes?.user?.email_confirmed_at) {
     return {
       error:
-        'This team member has already verified their email. Use Reset Password if they need help signing in.',
+        'This team member has already verified their email. Use Send Password Reset Email if they need help signing in.',
     };
   }
 
@@ -360,6 +400,55 @@ export async function resendStaffInviteAction(
   }
 
   return {};
+}
+
+/**
+ * Returns the UIDs of staff members in `shopId` who have not yet verified
+ * their email address (i.e. pending invitation), so Staff Settings can display
+ * a clear "Pending Invite" badge and only show "Resend Invite Email" when needed.
+ */
+export async function getPendingStaffInviteIdsAction(
+  shopId: string
+): Promise<{ pendingIds: string[] }> {
+  const supabase = await createClient();
+  const { data: { user: caller } } = await supabase.auth.getUser();
+  if (!caller) return { pendingIds: [] };
+
+  const { data: callerProfile } = await supabase
+    .from('profiles')
+    .select('org_id, role')
+    .eq('id', caller.id)
+    .single();
+  if (!callerProfile || !isOwnerLikeRole(callerProfile.role)) {
+    return { pendingIds: [] };
+  }
+
+  const admin = createAdminClient();
+  const { data: targetShop } = await admin
+    .from('shops')
+    .select('org_id')
+    .eq('id', shopId)
+    .single();
+  if (!targetShop || targetShop.org_id !== callerProfile.org_id) {
+    return { pendingIds: [] };
+  }
+
+  const { data: profiles } = await admin
+    .from('profiles')
+    .select('id, role')
+    .eq('shop_id', shopId)
+    .neq('role', 'OrgAdmin');
+
+  if (!profiles || profiles.length === 0) return { pendingIds: [] };
+
+  const checks = await Promise.all(
+    profiles.map(async (p) => {
+      const { data } = await admin.auth.admin.getUserById(p.id).catch(() => ({ data: null }));
+      return data?.user && !data.user.email_confirmed_at ? p.id : null;
+    })
+  );
+
+  return { pendingIds: checks.filter((id): id is string => Boolean(id)) };
 }
 
 /**

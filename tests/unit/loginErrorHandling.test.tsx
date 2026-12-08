@@ -128,5 +128,18 @@ describe('LoginPage intuitive error mapping & resend confirmation flow', () => {
     );
     expect(mapLoginError(null).message).toContain('Could not sign you in right now');
   });
+
+  it('Edge-Case State: displays expired-link alert when redirected to /login?error=confirmation_failed', async () => {
+    window.history.replaceState({}, '', '/login?error=confirmation_failed');
+
+    render(<LoginPage />);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain(
+        'That email link has expired or was already used'
+      );
+    });
+    expect(window.location.search).toBe('');
+  });
 });
 

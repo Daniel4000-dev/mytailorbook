@@ -10,6 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/AuthContext';
 import { createClient } from '@/lib/supabase/client';
 import { mapLoginError } from '@/lib/authErrors';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
 import { loginSchema, type LoginInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
@@ -25,6 +26,7 @@ export default function LoginPage() {
   const [apiError, setApiError] = useState('');
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [resendNotice, setResendNotice] = useState('');
 
   const {
@@ -38,9 +40,21 @@ export default function LoginPage() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
+      const urlError = url.searchParams.get('error');
+      let shouldCleanUrl = false;
+      if (urlError === 'confirmation_failed') {
+        setApiError(
+          'That email link has expired or was already used. Sign in below, or request a new link.'
+        );
+        url.searchParams.delete('error');
+        shouldCleanUrl = true;
+      }
       if (url.searchParams.has('password') || url.searchParams.has('email')) {
         url.searchParams.delete('password');
         url.searchParams.delete('email');
+        shouldCleanUrl = true;
+      }
+      if (shouldCleanUrl) {
         window.history.replaceState({}, '', url.pathname + (url.search || ''));
       }
     }
@@ -55,6 +69,12 @@ export default function LoginPage() {
       window.removeEventListener('focus', handleFocus);
     };
   }, []);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((prev) => Math.max(0, prev - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   const onSubmit = async (data: LoginInput) => {
     setApiError('');
@@ -76,7 +96,7 @@ export default function LoginPage() {
   };
 
   const handleResendConfirmation = async () => {
-    if (!unconfirmedEmail || resendingEmail) return;
+    if (!unconfirmedEmail || resendingEmail || resendCooldown > 0) return;
     setResendingEmail(true);
     setResendNotice('');
     try {
@@ -89,12 +109,13 @@ export default function LoginPage() {
         },
       });
       if (error) {
-        setResendNotice(error.message || 'Could not resend confirmation email right now.');
+        setResendNotice(formatUserFriendlyError(error, 'Could not resend confirmation email right now.'));
       } else {
         setResendNotice(`Confirmation email resent to ${unconfirmedEmail}. Check your inbox.`);
+        setResendCooldown(60);
       }
-    } catch {
-      setResendNotice('Could not resend confirmation email — please check your connection.');
+    } catch (err) {
+      setResendNotice(formatUserFriendlyError(err, 'Could not resend confirmation email — please check your connection.'));
     } finally {
       setResendingEmail(false);
     }
@@ -139,7 +160,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={handleResendConfirmation}
-                  disabled={resendingEmail}
+                  disabled={resendingEmail || resendCooldown > 0}
                   style={{
                     background: 'none',
                     border: 'none',
@@ -148,10 +169,15 @@ export default function LoginPage() {
                     textDecoration: 'underline',
                     fontWeight: 600,
                     fontSize: '13px',
-                    cursor: resendingEmail ? 'default' : 'pointer',
+                    cursor: resendingEmail || resendCooldown > 0 ? 'default' : 'pointer',
+                    opacity: resendingEmail || resendCooldown > 0 ? 0.7 : 1,
                   }}
                 >
-                  {resendingEmail ? 'Sending confirmation link...' : 'Resend confirmation email'}
+                  {resendingEmail
+                    ? 'Sending confirmation link...'
+                    : resendCooldown > 0
+                      ? `Resend available in ${resendCooldown}s`
+                      : 'Resend confirmation email'}
                 </button>
                 {resendNotice && (
                   <div style={{ marginTop: '4px', fontSize: '12px', opacity: 0.9 }}>

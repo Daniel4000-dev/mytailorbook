@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { resetStaffPasswordAction } from '@/app/actions';
-import { resendStaffInviteAction } from '@/app/auth-actions';
+import { resendStaffInviteAction, getPendingStaffInviteIdsAction } from '@/app/auth-actions';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import CircleIconButton from '@/components/ui/CircleIconButton/CircleIconButton';
@@ -82,6 +82,26 @@ export default function StaffSettingsPage() {
   const [addError, setAddError] = useState('');
   const [invitedStaff, setInvitedStaff] = useState<{ name: string; email: string } | null>(null);
   const [resendingInvite, setResendingInvite] = useState(false);
+  const [pendingInviteIds, setPendingInviteIds] = useState<string[]>([]);
+  const [pendingInviteLoaded, setPendingInviteLoaded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!currentShop?.id || !isOwner || typeof getPendingStaffInviteIdsAction !== 'function') {
+      return;
+    }
+    getPendingStaffInviteIdsAction(currentShop.id)
+      .then((res) => {
+        if (!cancelled && res && Array.isArray(res.pendingIds)) {
+          setPendingInviteIds(res.pendingIds);
+          setPendingInviteLoaded(true);
+        }
+      })
+      .catch(() => { });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentShop?.id, isOwner, staffMembers.length]);
 
   const openStaffSheet = (staff: User) => {
     setActiveStaff(staff);
@@ -308,6 +328,9 @@ export default function StaffSettingsPage() {
                       >
                         {craftLabel}
                       </span>
+                      {pendingInviteIds.includes(staff.uid) && (
+                        <span className={styles.pendingBadge}>Pending Invite</span>
+                      )}
                       {!isActive && <span className={styles.inactiveBadge}>Inactive</span>}
                     </span>
                     <span className={styles.subtitle}>
@@ -381,15 +404,17 @@ export default function StaffSettingsPage() {
               <Symbol name="lock_reset" size={20} className={styles.actionIcon} />
               <span>Send Password Reset Email</span>
             </button>
-            <button
-              type="button"
-              className={styles.actionRow}
-              disabled={resendingInvite}
-              onClick={() => handleResendInvite(activeStaff)}
-            >
-              <Symbol name="mail" size={20} className={styles.actionIcon} />
-              <span>{resendingInvite ? 'Sending Invite...' : 'Resend Invite Email'}</span>
-            </button>
+            {(!pendingInviteLoaded || pendingInviteIds.includes(activeStaff.uid)) && (
+              <button
+                type="button"
+                className={styles.actionRow}
+                disabled={resendingInvite}
+                onClick={() => handleResendInvite(activeStaff)}
+              >
+                <Symbol name="mail" size={20} className={styles.actionIcon} />
+                <span>{resendingInvite ? 'Sending Invite...' : 'Resend Invite Email'}</span>
+              </button>
+            )}
             <button
               type="button"
               className={styles.actionRow}

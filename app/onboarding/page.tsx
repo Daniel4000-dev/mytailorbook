@@ -86,7 +86,7 @@ function getMonogram(name: string): string {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { googleUserInfo, needsOnboarding, loading, refreshProfile } = useAuth();
+  const { googleUserInfo, needsOnboarding, loading, refreshProfile, logout } = useAuth();
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -728,6 +728,32 @@ export default function OnboardingPage() {
             )}
           </AnimatePresence>
         </form>
+        <div
+          style={{
+            marginTop: '18px',
+            textAlign: 'center',
+            fontSize: '13px',
+            color: 'var(--sf-text-secondary, #64748B)',
+          }}
+        >
+          {googleUserInfo?.email ? `Signed in as ${googleUserInfo.email} · ` : ''}
+          <button
+            type="button"
+            onClick={() => logout()}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              color: 'var(--sf-brand-indigo, #4338CA)',
+              fontWeight: 600,
+              fontSize: '13px',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            Use a different account
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -210,6 +210,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           },
         });
         if (error) throw new Error(formatUserFriendlyError(error, 'Could not create your account. Please try again.'));
+        // When email confirmation is enabled, Supabase returns a synthetic user
+        // with an empty `identities` array (and sends no email) if the address is
+        // already registered. Surface a clear message instead of stranding the user
+        // on the "Check your email" screen forever.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          throw new Error('An account with this email already exists. Try signing in or resetting your password.');
+        }
         // If "Confirm email" is off in the Supabase project, signUp() already
         // returns a live session — no email step needed, log them straight in.
         // onAuthStateChange picks up that session automatically.
