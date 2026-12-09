@@ -466,6 +466,59 @@ export async function getBranchStats(shopId: string): Promise<{
   };
 }
 
+/** Server-paginated Cold Archive for historical Delivered orders.
+ *  Ready for high-volume shops once delivered history exceeds the hot bundle window. */
+export async function getDeliveredOrdersArchiveAction({
+  shopId,
+  search,
+  page = 0,
+  pageSize = 25,
+}: {
+  shopId: string;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{ orders: Order[]; total: number; hasMore: boolean; error?: string }> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { orders: [], total: 0, hasMore: false, error: 'Unauthorized' };
+
+  const safePage = Math.max(0, Math.floor(page));
+  const safeSize = Math.min(50, Math.max(1, Math.floor(pageSize)));
+  const from = safePage * safeSize;
+  const to = from + safeSize - 1;
+
+  let query = supabase
+    .from('orders')
+    .select('*', { count: 'exact' })
+    .eq('shop_id', shopId)
+    .eq('status', 'Delivered')
+    .order('updated_at', { ascending: false })
+    .range(from, to);
+
+  const trimmed = search?.trim();
+  if (trimmed) {
+    const escaped = trimmed.replace(/[%_,]/g, '');
+    if (escaped) {
+      query = query.or(`customer_name.ilike.%${escaped}%,order_details.ilike.%${escaped}%,style_name.ilike.%${escaped}%`);
+    }
+  }
+
+  const { data, count, error } = await query;
+  if (error) {
+    console.error('Failed to fetch delivered orders archive:', error);
+    return { orders: [], total: 0, hasMore: false, error: 'Failed to load delivered archive' };
+  }
+
+  const mapped = (data || []).map(orderFromRow);
+  const total = count ?? mapped.length;
+  return {
+    orders: mapped,
+    total,
+    hasMore: from + mapped.length < total,
+  };
+}
+
 /** Server-side paginated + searched customer list — keyset pagination on
  *  (created_at, id), search hits the database (ilike on name/phone)
  *  instead of filtering an in-memory array. New infrastructure, not yet

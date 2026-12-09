@@ -146,6 +146,10 @@ export const ROUTES = {
     `/customers/${toCustomerSlug(customerOrId)}`,
   orderNew: '/orders/new',
   orderNewForCustomer: (customerId: string) => `/orders/new?customer=${customerId}`,
+  orderRepeat: (order: Pick<Order, 'id' | 'customerId'>) =>
+    order.customerId
+      ? `/orders/new?customer=${order.customerId}&repeatOrder=${order.id}`
+      : `/orders/new?repeatOrder=${order.id}`,
   /** No bare /orders page exists — this is a prefix-only entry (used by
    *  APP_PREFIXES below) so /orders/new and any future /orders/[id] stay
    *  grouped as one auth/domain rule in proxy.ts. */

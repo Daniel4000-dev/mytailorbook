@@ -22,6 +22,7 @@ import FixedBottomPortal from '@/components/ui/FixedBottomPortal/FixedBottomPort
 import Input from '@/components/ui/Input/Input';
 import MoneyInput from '@/components/ui/MoneyInput/MoneyInput';
 import Select from '@/components/ui/Select/Select';
+import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import { ORDER_STATUSES, STATUS_CONFIG, MEASUREMENT_LABELS, getNextStatus } from '@/lib/constants';
 import { APP_CONFIG } from '@/lib/config';
@@ -211,7 +212,84 @@ export default function OrderDetailPage() {
   }
 
   if (!order) {
-    return <PageLayout header={<TopBar title="Order" showBack />}><div /></PageLayout>;
+    return (
+      <PageLayout
+        header={
+          <div className={styles.mobileHeaderOnly}>
+            <TopBar title="Order" showBack />
+          </div>
+        }
+      >
+        <div className={styles.detailWrapper} data-testid="order-detail-skeleton" aria-hidden="true">
+          <div className={styles.mobileSkeletonOnly}>
+            <div className={styles.heroCard}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Skeleton width={96} height={22} borderRadius={999} />
+                <Skeleton width={110} height={26} borderRadius={999} />
+              </div>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <Skeleton width={48} height={48} borderRadius={14} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <Skeleton width="65%" height={20} borderRadius={6} />
+                  <Skeleton width="85%" height={14} borderRadius={4} />
+                </div>
+              </div>
+              <Skeleton width="100%" height={36} borderRadius={12} />
+            </div>
+            <Skeleton width="100%" height={42} borderRadius={12} />
+            <div className={styles.card}>
+              <Skeleton width="45%" height={18} borderRadius={6} />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10, marginTop: 12 }}>
+                <Skeleton width="100%" height={96} borderRadius={10} />
+                <Skeleton width="100%" height={96} borderRadius={10} />
+                <Skeleton width="100%" height={96} borderRadius={10} />
+              </div>
+            </div>
+          </div>
+
+          <div className={styles.desktopSkeletonOnly}>
+            <div className={styles.desktopBreadcrumbBar}>
+              <Skeleton width={220} height={22} borderRadius={6} />
+              <Skeleton width={120} height={36} borderRadius={10} />
+            </div>
+            <div className={styles.desktopWorkspaceGrid}>
+              <div className={styles.desktopLeftRail}>
+                <div className={styles.heroCard}>
+                  <Skeleton width="45%" height={20} borderRadius={999} />
+                  <Skeleton width="75%" height={26} borderRadius={6} />
+                  <Skeleton width="90%" height={16} borderRadius={4} />
+                  <Skeleton width="100%" height={40} borderRadius={10} />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Skeleton width="65%" height={34} borderRadius={999} />
+                    <Skeleton width="35%" height={34} borderRadius={999} />
+                  </div>
+                </div>
+              </div>
+              <div className={styles.desktopRightMain}>
+                <Skeleton width={280} height={42} borderRadius={12} />
+                <div className={styles.card}>
+                  <Skeleton width="35%" height={20} borderRadius={6} />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginTop: 14 }}>
+                    <Skeleton width="100%" height={140} borderRadius={12} />
+                    <Skeleton width="100%" height={140} borderRadius={12} />
+                    <Skeleton width="100%" height={140} borderRadius={12} />
+                  </div>
+                </div>
+                <div className={styles.card}>
+                  <Skeleton width="40%" height={20} borderRadius={6} />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 14 }}>
+                    <Skeleton width="100%" height={64} borderRadius={10} />
+                    <Skeleton width="100%" height={64} borderRadius={10} />
+                    <Skeleton width="100%" height={64} borderRadius={10} />
+                    <Skeleton width="100%" height={64} borderRadius={10} />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </PageLayout>
+    );
   }
 
   const next = getNextStatus(order.status);
@@ -802,40 +880,78 @@ export default function OrderDetailPage() {
   return (
     <PageLayout
       header={
-        <TopBar
-          title={`Order #${orderRef}`}
-          showBack
-          onBack={handleSmartBack}
-          rightAction={
-            <>
-              {/* Desktop counterpart to the mobile WhatsApp FAB below — a
-                  floating thumb-reachable bubble is a phone pattern; on a
-                  mouse-driven screen the same action belongs in the
-                  toolbar next to the other header actions instead. */}
-              {customer && (
-                <button
-                  type="button"
-                  onClick={() => setWhatsAppSheetOpen(true)}
-                  className={styles.whatsappTopBarBtn}
-                  aria-label={`WhatsApp ${customer.fullName}`}
-                >
-                  <WhatsappIcon size={18} />
-                </button>
-              )}
-              <NotificationBell />
-            </>
-          }
-        />
+        <div className={styles.mobileHeaderOnly}>
+          <TopBar
+            title={`Order #${orderRef}`}
+            showBack
+            onBack={handleSmartBack}
+            rightAction={
+              <>
+                {customer && (
+                  <button
+                    type="button"
+                    onClick={() => setWhatsAppSheetOpen(true)}
+                    className={styles.whatsappTopBarBtn}
+                    aria-label={`WhatsApp ${customer.fullName}`}
+                  >
+                    <WhatsappIcon size={18} />
+                  </button>
+                )}
+                <NotificationBell />
+              </>
+            }
+          />
+        </div>
       }
     >
       <div className={styles.detailWrapper}>
-        {/* Desktop: a real two-column detail view — main column (the
-           actual work: photos, notes, measurements) on the left, a
-           persistent rail (order properties, money, history, destructive
-           action) on the right — the same split Linear/GitHub issue views
-           use. Placement is pure CSS grid-area, fully decoupled from DOM
-           order, so mobile's flex-column stacking below is completely
-           untouched — same source order as always. */}
+        {/* Desktop-Only Breadcrumb Bar (>= 1024px) */}
+        <header className={styles.desktopBreadcrumbBar}>
+          <div className={styles.desktopBreadcrumbLeft}>
+            <button
+              type="button"
+              className={styles.desktopBackLink}
+              onClick={handleSmartBack}
+            >
+              <Symbol name="arrow_back" size={16} />
+              <span>Production</span>
+            </button>
+            <span className={styles.desktopBreadcrumbSep} aria-hidden="true">/</span>
+            <span className={styles.desktopBreadcrumbCurrent}>
+              #{orderRef} · {order.customerName || 'Workshop Batch'}
+            </span>
+          </div>
+          <div className={styles.desktopBreadcrumbActions}>
+            {order.status === 'Delivered' && (
+              <>
+                <Link href={ROUTES.receipt(order)} className={styles.desktopSlipBtn}>
+                  <Symbol name="receipt_long" size={15} />
+                  <span>Receipt</span>
+                </Link>
+                {!order.isInternalBatch && (
+                  <Link
+                    href={ROUTES.orderRepeat(order)}
+                    className={styles.desktopSlipBtn}
+                  >
+                    <Symbol name="add" size={15} />
+                    <span>Repeat Outfit</span>
+                  </Link>
+                )}
+              </>
+            )}
+            <button
+              type="button"
+              className={styles.desktopSlipBtn}
+              onClick={() => setCuttingSlipOpen(true)}
+            >
+              <Symbol name="content_cut" size={15} />
+              <span>Cutting Slip</span>
+            </button>
+          </div>
+        </header>
+
+        <div className={styles.desktopWorkspaceGrid}>
+          <div className={styles.desktopLeftRail}>
         {/* 1. Master Workshop Command Hero Card */}
         <section className={styles.heroCard + ' ' + styles.gaHeader}>
           {/* Top Row: Ref Badge + Client Profile Link & Stage Selector */}
@@ -963,6 +1079,22 @@ export default function OrderDetailPage() {
                   </a>
                 </div>
               )}
+
+              {/* Mobile-only Delivered quick actions (desktop renders them in the top breadcrumb bar) */}
+              {!isDesktop && order.status === 'Delivered' && (
+                <div className={styles.mobileDeliveredActions}>
+                  <Link href={ROUTES.receipt(order)} className={styles.mobileDeliveredActionBtn}>
+                    <Symbol name="receipt_long" size={14} />
+                    <span>Receipt</span>
+                  </Link>
+                  {!order.isInternalBatch && (
+                    <Link href={ROUTES.orderRepeat(order)} className={styles.mobileDeliveredActionBtnPrimary}>
+                      <Symbol name="add" size={14} />
+                      <span>Repeat Outfit</span>
+                    </Link>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1043,7 +1175,9 @@ export default function OrderDetailPage() {
             </div>
           )}
         </section>
+          </div>
 
+          <div className={styles.desktopRightMain}>
         {/* 2. Dossier Segmented Tab Control */}
         <div className={styles.dossierTabBar}>
           <button
@@ -1200,7 +1334,7 @@ export default function OrderDetailPage() {
                   <div className={styles.sectionActions}>
                     <button
                       type="button"
-                      className={styles.cuttingSlipBtn}
+                      className={`${styles.cuttingSlipBtn} ${styles.mobileOnlyCuttingSlip}`}
                       onClick={() => setCuttingSlipOpen(true)}
                       title="Open full-screen cutter slip"
                     >
@@ -1376,6 +1510,98 @@ export default function OrderDetailPage() {
                   </button>
                 </div>
               </section>
+
+              {/* Desktop: Order Production Settings directly accessible on Overview */}
+              {isDesktop && (
+                <section className={styles.card + ' ' + styles.gaMeta}>
+                  <div className={styles.sectionHeaderRow}>
+                    <div className={styles.sectionTitleGroup}>
+                      <h3 className={styles.sectionTitle}>Order Production Settings</h3>
+                      <span className={styles.measureSubtitle}>Due date, assigned cutter/tailor, and priority</span>
+                    </div>
+                    {isOwnerView && !isEditing && (
+                      <button type="button" className={styles.actionPillBtn} onClick={startEditing}>
+                        <Symbol name="edit" size={14} />
+                        <span>Edit Settings</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className={styles.metaGrid}>
+                    <div className={styles.metaItem}>
+                      <span className={styles.metaLabel}>Assigned Tailor</span>
+                      <div className={styles.metaAssignee}>
+                        <span className={styles.metaAvatar}>
+                          {(order.assignedToName || '—').slice(0, 2).toUpperCase()}
+                        </span>
+                        <span className={styles.metaValueBold}>{order.assignedToName || 'Unassigned'}</span>
+                      </div>
+                    </div>
+                    <div className={styles.metaItem}>
+                      <span className={styles.metaLabel}>Due Date</span>
+                      <span className={`${styles.metaValueBold} ${isOverdue(order) ? styles.overdueText : ''}`}>
+                        {order.dueDate
+                          ? new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
+                          : 'Not set'}
+                      </span>
+                    </div>
+                    <div className={styles.metaItem}>
+                      <span className={styles.metaLabel}>Intake Date</span>
+                      <span className={styles.metaValue}>{formatDate(order.createdAt)}</span>
+                    </div>
+                    <div className={styles.metaItem}>
+                      <span className={styles.metaLabel}>Current Stage Entry</span>
+                      <span className={styles.metaValue}>
+                        {stageEntry ? `Entered ${STATUS_CONFIG[order.status]?.label || order.status} on ${formatDate(stageEntry.timestamp)}` : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {isEditing && (
+                    <div className={styles.editForm}>
+                      <div className={styles.editRow}>
+                        <Input label="Due Date" type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
+                        <Select
+                          label="Priority"
+                          options={priorityOptions}
+                          value={editPriority}
+                          onChange={(e) => setEditPriority(e.target.value as Priority)}
+                        />
+                      </div>
+                      <div className={styles.editRow}>
+                        <Select
+                          label="Assign To"
+                          options={staffOptions}
+                          value={editAssignedTo}
+                          onChange={(e) => setEditAssignedTo(e.target.value)}
+                        />
+                        <MoneyInput
+                          label={`Total Bill (${currentShop?.currency || 'NGN'})`}
+                          value={editTotalBill}
+                          onChange={setEditTotalBill}
+                        />
+                      </div>
+                      {FEATURE_FLAGS.costMarginTracking && (
+                        <div className={styles.editRow}>
+                          <Select
+                            label="Material Supplied By"
+                            options={[
+                              { value: 'shop', label: 'Shop' },
+                              { value: 'customer', label: 'Customer' },
+                            ]}
+                            value={editMaterialSuppliedBy}
+                            onChange={(e) => setEditMaterialSuppliedBy(e.target.value as 'shop' | 'customer')}
+                          />
+                        </div>
+                      )}
+                      <div className={styles.editActions}>
+                        <Button variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
+                        <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save Changes</Button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
 
               {/* Batch siblings */}
               {batchSiblings.length > 0 && (
@@ -1674,6 +1900,7 @@ export default function OrderDetailPage() {
                   initialAmountPaid={order.depositPaid}
                   currency={currentShop?.currency}
                   initialMuteBalance={Boolean(order.metadata?.mute_balance_reminders)}
+                  defaultOpen={isDesktop}
                   onPaymentAdded={(newTotal) => {
                     updateOrder(order.id, { depositPaid: newTotal });
                   }}
@@ -1733,7 +1960,8 @@ export default function OrderDetailPage() {
               {/* Materials Inventory */}
               <OrderMaterials orderId={order.id} shopId={order.shopId} />
 
-              {/* Production Metadata & Assignment Settings */}
+              {/* Production Metadata & Assignment Settings (mobile keeps it on Ledger; desktop shows it on Overview) */}
+              {!isDesktop && (
               <section className={styles.card + ' ' + styles.gaMeta}>
                 <div className={styles.sectionHeaderRow}>
                   <div className={styles.sectionTitleGroup}>
@@ -1822,6 +2050,7 @@ export default function OrderDetailPage() {
                   </div>
                 )}
               </section>
+              )}
 
               {/* Activity timeline — full pipeline (premium feature) */}
               {isPremium && (
@@ -1898,6 +2127,8 @@ export default function OrderDetailPage() {
               )}
             </div>
           )}
+        </div>
+          </div>
         </div>
         {!isDesktop && <div className={styles.mobileBottomClearance} />}
       </div>

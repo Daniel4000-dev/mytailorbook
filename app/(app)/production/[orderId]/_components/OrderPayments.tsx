@@ -21,6 +21,7 @@ interface OrderPaymentsProps {
   initialAmountPaid: number;
   currency?: string;
   initialMuteBalance?: boolean;
+  defaultOpen?: boolean;
   onPaymentAdded: (newTotalPaid: number) => void;
   onMuteToggled?: (muted: boolean) => void;
 }
@@ -33,10 +34,11 @@ export default function OrderPayments({
   initialAmountPaid,
   currency,
   initialMuteBalance,
+  defaultOpen = false,
   onPaymentAdded,
   onMuteToggled,
 }: OrderPaymentsProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -104,10 +106,11 @@ export default function OrderPayments({
       return;
     }
 
-    // Calculate overpayment (only for non-store-credit methods)
-    const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0) + initialAmountPaid;
-    const balance = Math.max(0, totalBill - totalPaid);
-    const overpayment = (method !== 'store_credit' && numAmount > balance) ? numAmount - balance : 0;
+    // Calculate overpayment (only for non-store-credit methods) using the same
+    // single source of truth as the displayed balance (never double-counting initialAmountPaid).
+    const currentTotalPaid = payments.reduce((sum, p) => sum + p.amount, 0) || initialAmountPaid;
+    const currentBalance = Math.max(0, totalBill - currentTotalPaid);
+    const overpayment = (method !== 'store_credit' && numAmount > currentBalance) ? numAmount - currentBalance : 0;
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -154,7 +157,7 @@ export default function OrderPayments({
 
   return (
     <section className={`${styles.card} ${styles.gaPayment}`}>
-      <div 
+      <div
         style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
         onClick={() => setIsOpen(!isOpen)}
       >
@@ -233,7 +236,7 @@ export default function OrderPayments({
           {balance > 0 && (
             <form onSubmit={handleAddPayment} className={styles.payForm}>
               <label className={styles.capsLabel}>Log New Payment</label>
-              
+
               <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                 <div style={{ flex: 1 }}>
                   <MoneyInput
@@ -282,7 +285,7 @@ export default function OrderPayments({
 
           <div className={styles.payHistory}>
             <span className={styles.capsLabel}>Payment History</span>
-            
+
             {loading ? (
               <div style={{ padding: '20px', textAlign: 'center', color: 'var(--sf-text-tertiary)', fontSize: '13px' }}>
                 Loading payments...

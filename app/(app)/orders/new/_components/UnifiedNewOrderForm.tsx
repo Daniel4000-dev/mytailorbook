@@ -113,6 +113,7 @@ export default function UnifiedNewOrderForm() {
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [isContactPickerSupported, setIsContactPickerSupported] = useState(false);
   const hasAutoOpenedInlineRef = useRef(false);
+  const hasAppliedRepeatOrderRef = useRef(false);
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && 'contacts' in navigator) {
@@ -221,6 +222,56 @@ export default function UnifiedNewOrderForm() {
       });
     }
   }, [searchParams]);
+
+  // Deep Repeat Outfit pre-fill when launched with ?repeatOrder=<orderId>
+  useEffect(() => {
+    const repeatOrderId = searchParams.get('repeatOrder');
+    if (!repeatOrderId || hasAppliedRepeatOrderRef.current || !isLoaded) return;
+    const sourceOrder = orders.find((o) => o.id === repeatOrderId);
+    if (!sourceOrder) return;
+    hasAppliedRepeatOrderRef.current = true;
+
+    if (sourceOrder.customerId && !selectedCustomer) {
+      const match = customers.find((c) => c.id === sourceOrder.customerId);
+      if (match) setSelectedCustomer(match);
+    }
+
+    const mappedMeasures: Record<string, string> = {};
+    if (sourceOrder.measurements) {
+      for (const [k, v] of Object.entries(sourceOrder.measurements)) {
+        if (k !== 'notes' && v !== undefined && v !== null && v !== '') {
+          mappedMeasures[k] = String(v);
+        }
+      }
+    }
+
+    const cleanNotes = (sourceOrder.orderDetails || '')
+      .replace(/\[Alteration[^\]]*\]:?\s*/gi, '')
+      .trim();
+
+    setGarments((prev) => {
+      if (prev.length === 0) return prev;
+      const first = prev[0];
+      const styleName = sourceOrder.styleName || first.styleName;
+      const isCustom = styleName
+        ? !GARMENT_STYLES.some((s) => s.name.toLowerCase() === styleName.toLowerCase())
+        : first.isCustomStyle;
+      const updated: GarmentDraft = {
+        ...first,
+        styleName,
+        isCustomStyle: isCustom,
+        price: sourceOrder.totalBill ? formatInputWithCommas(sourceOrder.totalBill) : first.price,
+        measures: Object.keys(mappedMeasures).length > 0 ? mappedMeasures : first.measures,
+        isFitLoaded: Object.keys(mappedMeasures).length > 0 || first.isFitLoaded,
+        fabricNotes: cleanNotes || first.fabricNotes,
+        materialSuppliedBy: sourceOrder.materialSuppliedBy || first.materialSuppliedBy,
+        styleReferenceImage: sourceOrder.inspirationImages?.[0] || first.styleReferenceImage,
+      };
+      return [updated, ...prev.slice(1)];
+    });
+
+    showToast('Loaded previous outfit specs — adjust fabric or measurements as needed', 'info');
+  }, [searchParams, isLoaded, orders, customers, selectedCustomer, showToast]);
 
   // Smart local phone number search normalization
   const filteredCustomers = useMemo(() => {

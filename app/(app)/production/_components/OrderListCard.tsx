@@ -31,6 +31,8 @@ interface OrderListCardProps {
   /** Desktop Kanban columns replace Move Back/Move to X with drag-and-drop
    *  between columns — the footer buttons would be redundant there. */
   hideFooterActions?: boolean;
+  /** Compact desktop Kanban card layout (shorter photo + sleek 1-click advance bar). */
+  compactDesktop?: boolean;
   draggable?: boolean;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragEnd?: () => void;
@@ -53,6 +55,7 @@ export default function OrderListCard({
   onBatchClick,
   index = 0,
   hideFooterActions = false,
+  compactDesktop = false,
   draggable = false,
   onDragStart,
   onDragEnd,
@@ -239,7 +242,7 @@ export default function OrderListCard({
       )}
 
       <div
-        className={`${styles.card} ${draggable ? styles.draggableCard : ''}`}
+        className={`${styles.card} ${draggable ? styles.draggableCard : ''} ${compactDesktop ? styles.compactDesktopCard : ''}`}
         style={{
           transform: swipeOffset ? `translate3d(${swipeOffset}px, 0, 0)` : undefined,
           transition: isSwiping ? 'none' : 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -262,7 +265,7 @@ export default function OrderListCard({
                 <Symbol name="content_cut" size={24} />
               </div>
               <span className={styles.fallbackStyleName}>{order.styleName || 'Custom Garment'}</span>
-              <span className={styles.fallbackHint}>Tap to view details</span>
+              <span className={styles.fallbackHint}>{compactDesktop ? 'View details' : 'Tap to view details'}</span>
             </div>
           )}
 
@@ -309,8 +312,8 @@ export default function OrderListCard({
                 className={styles.artisanBadge}
                 title={
                   isCraftOutsourced
-                    ? `At External Artisan: ${craftVendorName || 'Vendor'}. Expected return: ${order.craftTask?.expectedReturnDate || 'Pending'}`
-                    : `Craft Artisan: ${craftType}. Status: ${craftStatus || 'Active'}`
+                    ? `At External Craft Vendor: ${craftVendorName || 'Vendor'}. Expected return: ${order.craftTask?.expectedReturnDate || 'Pending'}`
+                    : `Craft Work: ${craftType}. Status: ${craftStatus || 'Active'}`
                 }
               >
                 <Symbol name="palette" size={10} fill />
@@ -493,6 +496,24 @@ export default function OrderListCard({
             </span>
           </div>
         </div>
+
+        {/* Compact desktop Kanban 1-click advance bar (keyboard & trackpad friendly) */}
+        {compactDesktop && next && onAdvance && order.status !== 'Delivered' && (
+          <div className={styles.kanbanQuickFooter}>
+            <button
+              type="button"
+              className={styles.kanbanAdvanceBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAdvance();
+              }}
+              title={`Move to ${next}`}
+            >
+              <span>{next === 'Delivered' ? 'Mark Delivered' : `Move to ${next}`}</span>
+              <Symbol name="arrow_forward" size={13} />
+            </button>
+          </div>
+        )}
 
         {/* Move actions */}
         {!hideFooterActions && (prev || next) && order.status !== 'Delivered' && (

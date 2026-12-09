@@ -34,6 +34,7 @@ interface KanbanColumnProps {
   staffMembers: User[];
   isDropTarget: boolean;
   onOpen: (orderId: string) => void;
+  onAdvance?: (orderId: string) => void;
   onReassign: (orderId: string, staffUid: string, staffName: string) => void;
   onDragStart: (orderId: string) => void;
   onDragEnd: () => void;
@@ -42,6 +43,8 @@ interface KanbanColumnProps {
   onBatchClick?: (batchId: string) => void;
   onViewCuttingSlip?: (order: Order) => void;
   onWhatsApp?: (order: Order) => void;
+  archiveFooterCount?: number;
+  onOpenArchive?: () => void;
 }
 
 /** One stage as a real Kanban column — desktop only. Cards are dragged
@@ -56,6 +59,7 @@ export default function KanbanColumn({
   staffMembers,
   isDropTarget,
   onOpen,
+  onAdvance,
   onReassign,
   onDragStart,
   onDragEnd,
@@ -64,6 +68,8 @@ export default function KanbanColumn({
   onBatchClick,
   onViewCuttingSlip,
   onWhatsApp,
+  archiveFooterCount,
+  onOpenArchive,
 }: KanbanColumnProps) {
   return (
     <div
@@ -101,10 +107,12 @@ export default function KanbanColumn({
               userRole={userRole}
               index={i}
               onOpen={() => onOpen(order.id)}
+              onAdvance={onAdvance ? () => onAdvance(order.id) : undefined}
               staffMembers={staffMembers}
               onReassign={onReassign}
               onBatchClick={onBatchClick}
               hideFooterActions
+              compactDesktop
               draggable
               onDragStart={(e) => {
                 e.dataTransfer.effectAllowed = 'move';
@@ -119,6 +127,12 @@ export default function KanbanColumn({
         {totalCount > orders.length && (
           <button type="button" className={styles.showMoreBtn} onClick={onShowMore}>
             Show {Math.min(orders.length + 15, totalCount) - orders.length} more ({totalCount - orders.length} remaining)
+          </button>
+        )}
+        {status === 'Delivered' && onOpenArchive && (archiveFooterCount ?? 0) > totalCount && (
+          <button type="button" className={styles.archiveJumpBtn} onClick={onOpenArchive}>
+            <span>View all {archiveFooterCount} in Archive</span>
+            <Symbol name="arrow_forward" size={13} />
           </button>
         )}
       </div>
