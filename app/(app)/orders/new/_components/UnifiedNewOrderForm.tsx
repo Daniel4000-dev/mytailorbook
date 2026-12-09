@@ -1699,29 +1699,86 @@ export default function UnifiedNewOrderForm() {
     }
   };
 
+  const handleBackNavigation = () => {
+    const custIdParam = searchParams.get('customer');
+    if (custIdParam) {
+      router.push(ROUTES.customerDetail(custIdParam));
+    } else if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(ROUTES.production);
+    }
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById(sectionId);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const assignedStaffName = staffMembers.find((s) => s.uid === assignedStaff)?.name || 'Unassigned';
+  const hasAnyGarmentStyle = garments.some((g) => Boolean(g.styleName?.trim()));
+  const totalMeasuresCount = garments.reduce(
+    (sum, g) => sum + Object.values(g.measures || {}).filter((v) => String(v || '').trim() !== '').length,
+    0
+  );
+
   return (
     <PageLayout
       width="full"
       padding="none"
       header={
-        <TopBar
-          title="New Order"
-          subtitle="Record customer order and measurements"
-          showBack
-          onBack={() => {
-            const custIdParam = searchParams.get('customer');
-            if (custIdParam) {
-              router.push(ROUTES.customerDetail(custIdParam));
-            } else if (typeof window !== 'undefined' && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push(ROUTES.production);
-            }
-          }}
-        />
+        <div className={styles.mobileHeaderOnly}>
+          <TopBar
+            title="New Order"
+            subtitle="Record customer order and measurements"
+            showBack
+            onBack={handleBackNavigation}
+          />
+        </div>
       }
     >
       <div className={styles.container}>
+        {/* Desktop-Only Executive Breadcrumb Header (>= 1024px) */}
+        <header className={styles.desktopPageHeader}>
+          <div className={styles.desktopHeaderLeft}>
+            <button type="button" className={styles.desktopBackLink} onClick={handleBackNavigation}>
+              <Symbol name="arrow_back" size={16} />
+              <span>{searchParams.get('customer') ? 'Client Profile' : 'Production'}</span>
+            </button>
+            <div className={styles.desktopTitleGroup}>
+              <h1 className={styles.desktopPageTitle}>New Order</h1>
+              <p className={styles.desktopPageSubtitle}>
+                Record client details, garment specs, measurements, and deposit
+              </p>
+            </div>
+          </div>
+          <div className={styles.desktopHeaderActions}>
+            {restoredDraftInfo && (
+              <button
+                type="button"
+                className={styles.desktopSecondaryBtn}
+                onClick={handleDiscardDraft}
+              >
+                <Symbol name="delete" size={15} />
+                <span>Start Fresh</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.desktopSecondaryBtn}
+              onClick={handleAddGarment}
+            >
+              <Symbol name="add" size={16} />
+              <span>Add Outfit</span>
+            </button>
+          </div>
+        </header>
+
+        <div className={styles.desktopWorkspaceGrid}>
+          <div className={styles.desktopFormColumn}>
         {/* Draft Restored Banner */}
         {restoredDraftInfo && (
           <div className={styles.draftRestoredBanner} role="status" aria-live="polite">
@@ -1765,7 +1822,7 @@ export default function UnifiedNewOrderForm() {
         )}
 
         {/* ── CARD 1: CUSTOMER SELECTION ── */}
-        <section className={styles.card}>
+        <section className={styles.card} id="client-card">
           <div className={styles.cardHeader}>
             <div className={styles.cardHeaderLeft}>
               <div>
@@ -2002,7 +2059,7 @@ export default function UnifiedNewOrderForm() {
           const extraAvailablePoints = allPoolPoints.filter((p) => !activePointKeys.has(p.key));
 
           return (
-            <div key={garment.id} className={styles.garmentSectionWrap}>
+            <div key={garment.id} id={idx === 0 ? 'garment-card-0' : undefined} className={styles.garmentSectionWrap}>
               {/* Garment Header if multiple */}
               {isMultiple && (
                 <div className={styles.multiGarmentBar}>
@@ -2782,7 +2839,7 @@ export default function UnifiedNewOrderForm() {
           </div>
 
           {/* Delivery Date & Workload Awareness */}
-          <div className={styles.deliverySection}>
+          <div className={styles.deliverySection} id="schedule-section">
             <label className={styles.label}>Ready Date / Delivery</label>
             <div className={styles.quickDates}>
               <button
@@ -2903,8 +2960,198 @@ export default function UnifiedNewOrderForm() {
             )}
           </div>
         </section>
+          </div>
 
-        {/* ── LUXURY FLOATING DOCK ── */}
+          {/* Desktop-Only Sticky Live Summary Rail with Clickable Section-Jump Checklist (>= 1024px) */}
+          <aside className={styles.desktopSummaryRail} aria-label="Live order summary">
+            <div className={styles.summaryRailCard}>
+              <div className={styles.summaryRailHeader}>
+                <h2 className={styles.summaryRailTitle}>Order Summary</h2>
+                <span className={styles.summaryRailBadge}>
+                  {garments.length} {garments.length === 1 ? 'outfit' : 'outfits'}
+                </span>
+              </div>
+
+              {/* Option C: Clickable 4-Step Section-Jump Checklist */}
+              <nav className={styles.sectionJumpNav} aria-label="Order sections">
+                <button
+                  type="button"
+                  className={`${styles.sectionJumpItem} ${selectedCustomer ? styles.sectionJumpDone : ''}`}
+                  onClick={() => scrollToSection('client-card')}
+                >
+                  <span className={styles.sectionJumpIcon}>
+                    {selectedCustomer ? <Symbol name="check" size={12} /> : '1'}
+                  </span>
+                  <span className={styles.sectionJumpLabel}>Client</span>
+                  <span className={styles.sectionJumpMeta}>
+                    {selectedCustomer ? selectedCustomer.fullName : 'Required'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.sectionJumpItem} ${hasAnyGarmentStyle ? styles.sectionJumpDone : ''}`}
+                  onClick={() => scrollToSection('garment-card-0')}
+                >
+                  <span className={styles.sectionJumpIcon}>
+                    {hasAnyGarmentStyle ? <Symbol name="check" size={12} /> : '2'}
+                  </span>
+                  <span className={styles.sectionJumpLabel}>Outfits &amp; Fit</span>
+                  <span className={styles.sectionJumpMeta}>
+                    {totalMeasuresCount > 0 ? `${totalMeasuresCount} measures` : 'Style & fit'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.sectionJumpItem} ${numericTotal > 0 ? styles.sectionJumpDone : ''}`}
+                  onClick={() => scrollToSection('pricing-card')}
+                >
+                  <span className={styles.sectionJumpIcon}>
+                    {numericTotal > 0 ? <Symbol name="check" size={12} /> : '3'}
+                  </span>
+                  <span className={styles.sectionJumpLabel}>Pricing</span>
+                  <span className={styles.sectionJumpMeta}>
+                    {numericTotal > 0 ? `${currencySymbol}${formatNumber(numericTotal)}` : 'Required'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.sectionJumpItem} ${dueDate ? styles.sectionJumpDone : ''}`}
+                  onClick={() => scrollToSection('schedule-section')}
+                >
+                  <span className={styles.sectionJumpIcon}>
+                    {dueDate ? <Symbol name="check" size={12} /> : '4'}
+                  </span>
+                  <span className={styles.sectionJumpLabel}>Schedule</span>
+                  <span className={styles.sectionJumpMeta}>
+                    {dueDate ? formatSafeDate(dueDate) : 'Required'}
+                  </span>
+                </button>
+              </nav>
+
+              <div className={styles.summaryDivider} />
+
+              {/* Outfits Breakdown */}
+              <div className={styles.summarySection}>
+                <span className={styles.summarySectionLabel}>Outfits</span>
+                <div className={styles.summaryOutfitList}>
+                  {garments.map((g, idx) => {
+                    const count = Object.values(g.measures || {}).filter((v) => String(v || '').trim() !== '').length;
+                    const unitAmt = g.price ? parseInt(g.price.replace(/,/g, '')) || 0 : 0;
+                    return (
+                      <div key={g.id} className={styles.summaryOutfitRow}>
+                        <div className={styles.summaryOutfitLeft}>
+                          <span className={styles.summaryOutfitName}>
+                            {idx + 1}. {g.styleName?.trim() || 'Custom Outfit'}
+                          </span>
+                          <span className={styles.summaryOutfitMeta}>
+                            {count > 0 ? `${count} measurements` : 'Measurements optional'} ·{' '}
+                            {g.materialSuppliedBy === 'shop' ? 'Shop fabric' : 'Client fabric'}
+                          </span>
+                        </div>
+                        {garments.length > 1 && unitAmt > 0 && (
+                          <span className={styles.summaryOutfitPrice}>
+                            {currencySymbol}{formatNumber(unitAmt)}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className={styles.summaryDivider} />
+
+              {/* Schedule & Assignment Strip */}
+              <div className={styles.summaryMetaList}>
+                <div className={styles.summaryMetaRow}>
+                  <span className={styles.summaryMetaKey}>Delivery Date</span>
+                  <span className={styles.summaryMetaVal}>
+                    {dueDate ? formatSafeDate(dueDate) : 'Not set'}
+                  </span>
+                </div>
+                <div className={styles.summaryMetaRow}>
+                  <span className={styles.summaryMetaKey}>Priority</span>
+                  <span className={`${styles.summaryMetaVal} ${priority === 'urgent' ? styles.summaryUrgentText : ''}`}>
+                    {priority === 'urgent' ? 'Urgent / Rush' : 'Normal'}
+                  </span>
+                </div>
+                {staffMembers.length > 0 && (
+                  <div className={styles.summaryMetaRow}>
+                    <span className={styles.summaryMetaKey}>Assigned Tailor</span>
+                    <span className={styles.summaryMetaVal}>{assignedStaffName}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.summaryDivider} />
+
+              {/* Financial Breakdown */}
+              <div className={styles.summaryFinance}>
+                <div className={styles.summaryFinanceRow}>
+                  <span>Total Bill</span>
+                  <strong>{currencySymbol}{formatNumber(numericTotal)}</strong>
+                </div>
+                <div className={styles.summaryFinanceRow}>
+                  <span>Deposit Paid</span>
+                  <span className={styles.summaryDepositText}>
+                    {currencySymbol}{formatNumber(numericDeposit)}
+                  </span>
+                </div>
+                <div className={styles.summaryBalanceRow}>
+                  <span>Balance Due</span>
+                  <span className={numericBalance > 0 ? styles.summaryBalanceDue : styles.summaryBalancePaid}>
+                    {numericTotal > 0 && numericBalance === 0
+                      ? 'Paid in Full'
+                      : `${currencySymbol}${formatNumber(numericBalance)}`}
+                  </span>
+                </div>
+              </div>
+
+              {isDepositExceedingTotal && (
+                <p className={styles.summaryErrorNote}>
+                  Deposit cannot exceed total bill ({currencySymbol}{formatNumber(numericTotal)}).
+                </p>
+              )}
+
+              {/* Desktop Primary Submit CTA */}
+              {hasHitOrderLimit ? (
+                <button
+                  type="button"
+                  className={`${styles.summarySubmitBtn} ${styles.upgradeCtaBtn}`}
+                  onClick={() => {
+                    saveCurrentOrderDraft();
+                    setUpgradeModalOpen(true);
+                  }}
+                >
+                  <span>Upgrade Plan</span>
+                  <Symbol name="arrow_forward" size={16} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.summarySubmitBtn}
+                  disabled={submitting || isDepositExceedingTotal}
+                  onClick={handleCreateOrder}
+                >
+                  {submitting ? (
+                    <span>Saving Order…</span>
+                  ) : (
+                    <>
+                      <span>
+                        {garments.length > 1
+                          ? `Create ${garments.length} Outfits`
+                          : 'Create Order'}
+                      </span>
+                      <Symbol name="arrow_forward" size={16} />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+
+        {/* ── LUXURY FLOATING DOCK (Mobile only; desktop uses Sticky Summary Rail) ── */}
         <div className={styles.floatingDock}>
           <div className={styles.dockInner}>
             <div className={styles.dockSummary}>

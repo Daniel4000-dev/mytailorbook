@@ -32,6 +32,9 @@ export function useVoiceTape({
 
   const recognitionRef = useRef<any>(null);
   const isListeningRef = useRef(false);
+  const didStartRef = useRef(false);
+  const startTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const silentEndCountRef = useRef(0);
   const latestInterimRef = useRef('');
   const lastCommittedInterimRef = useRef('');
   const interimTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -57,18 +60,17 @@ export function useVoiceTape({
     }
   }, []);
 
-  const handleSpeechResult = useCallback((transcript: string): boolean => {
+  const handleSpeechResult = useCallback((transcript: string, options?: { isInterim?: boolean }): boolean => {
     const clean = transcript.trim();
     if (!clean) return false;
 
-    // 1. Try multi-point extraction with style-specific allowed keys first
-    let parsedList = parseVoiceTapeSpeechMultiple(clean, allowedKeysRef.current);
-    // 2. Fallback to global tailor dictionary if no allowed key matched
+    const allowed = allowedKeysRef.current;
+    const labels = keyLabelsRef.current;
+
+    // Strictly match against the active garment's measurement list when provided
+    let parsedList = parseVoiceTapeSpeechMultiple(clean, allowed, labels);
     if (parsedList.length === 0) {
-      parsedList = parseVoiceTapeSpeechMultiple(clean);
-    }
-    if (parsedList.length === 0) {
-      const single = parseVoiceTapeSpeech(clean, allowedKeysRef.current) || parseVoiceTapeSpeech(clean);
+      const single = parseVoiceTapeSpeech(clean, allowed, labels);
       if (single) parsedList = [single];
     }
     if (parsedList.length === 0) return false;
@@ -84,9 +86,13 @@ export function useVoiceTape({
         setLastCapture({ key, label, value });
         onPointCapturedRef.current(key, value);
         capturedAny = true;
-      } else if (!parsed.matchedKey && !parsed.isCustomNote && parsed.value) {
-        // Standalone spoken number (e.g. "42" or "38.5") -> assign to active focused field or first allowed field
-        const targetKey = activeKeyRef.current || allowedKeysRef.current?.[0];
+      } else if (!options?.isInterim && !parsed.matchedKey && !parsed.isCustomNote && parsed.value) {
+        // Standalone spoken number (e.g. "42"): ONLY apply when the tailor's cursor is
+        // actively focused inside a specific measurement input — NEVER guess or overwrite
+        // an unfocused field (prevents wrong cutting numbers!).
+        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+        const isInputFocused = activeEl instanceof HTMLInputElement && activeEl.type !== 'search';
+        const targetKey = isInputFocused ? activeKeyRef.current : null;
         if (targetKey) {
           const value = parsed.value;
           const label = keyLabelsRef.current[targetKey] || targetKey;
@@ -95,7 +101,7 @@ export function useVoiceTape({
           onPointCapturedRef.current(targetKey, value);
           capturedAny = true;
         }
-      } else if (parsed.isCustomNote && parsed.value && onCustomNoteCapturedRef.current) {
+      } else if (!options?.isInterim && parsed.isCustomNote && parsed.value && onCustomNoteCapturedRef.current) {
         triggerHaptic('selection');
         onCustomNoteCapturedRef.current(parsed.value);
         capturedAny = true;
@@ -115,6 +121,12 @@ export function useVoiceTape({
       clearTimeout(interimTimerRef.current);
       interimTimerRef.current = null;
     }
+    if (startTimeoutRef.current) {
+      clearTimeout(startTimeoutRef.current);
+      startTimeoutRef.current = null;
+    }
+    didStartRef.current = false;
+    silentEndCountRef.current = 0;
     // Commit any pending interim speech before closing microphone
     if (latestInterimRef.current && latestInterimRef.current !== lastCommittedInterimRef.current) {
       const pending = latestInterimRef.current;
@@ -161,19 +173,50 @@ export function useVoiceTape({
       setErrorMessage(null);
       latestInterimRef.current = '';
       lastCommittedInterimRef.current = '';
+      didStartRef.current = false;
+      silentEndCountRef.current = 0;
+
+      const isStandalonePwa =
+        (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)')?.matches) ||
+        Boolean((navigator as any)?.standalone);
 
       const rec = new SpeechRec();
       rec.continuous = true;
       rec.interimResults = true;
+      rec.maxAlternatives = 5;
       // Use device/browser English locale so iOS WebKit never rejects with language-not-supported
       const browserLang = (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
       rec.lang = browserLang.startsWith('en') ? browserLang : 'en-US';
 
-      // Set listening state immediately for responsive button feedback
+      // Set listening state immediately for responsive button feedback, guarded by startup watchdog
       isListeningRef.current = true;
       setIsListening(true);
 
+      if (startTimeoutRef.current) clearTimeout(startTimeoutRef.current);
+      startTimeoutRef.current = setTimeout(() => {
+        if (isListeningRef.current && !didStartRef.current) {
+          isListeningRef.current = false;
+          setIsListening(false);
+          try {
+            rec.abort();
+          } catch {
+            // ignore
+          }
+          setErrorMessage(
+            isStandalonePwa
+              ? 'Voice Tape is blocked or unsupported inside installed web apps on this OS. Check microphone permissions in Settings or open in Chrome/Safari.'
+              : 'Microphone did not respond. Check microphone permissions and tap again.'
+          );
+        }
+      }, 3500);
+
       rec.onstart = () => {
+        didStartRef.current = true;
+        silentEndCountRef.current = 0;
+        if (startTimeoutRef.current) {
+          clearTimeout(startTimeoutRef.current);
+          startTimeoutRef.current = null;
+        }
         isListeningRef.current = true;
         setIsListening(true);
         setErrorMessage(null);
@@ -184,14 +227,26 @@ export function useVoiceTape({
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           const item = event.results[i];
           if (item.isFinal) {
-            const transcript = (item[0]?.transcript || '').trim();
-            if (transcript && transcript !== lastCommittedInterimRef.current) {
-              if (interimTimerRef.current) {
-                clearTimeout(interimTimerRef.current);
-                interimTimerRef.current = null;
+            // Check all speech recognition alternatives (up to 5) so accent/homophone candidates
+            // that match an active measurement point win over a misheard top-1 transcript.
+            let capturedFromFinal = false;
+            const altCount = Math.min(item.length || 1, 5);
+            for (let a = 0; a < altCount; a++) {
+              const transcript = (item[a]?.transcript || '').trim();
+              if (transcript && transcript !== lastCommittedInterimRef.current) {
+                if (interimTimerRef.current) {
+                  clearTimeout(interimTimerRef.current);
+                  interimTimerRef.current = null;
+                }
+                if (handleSpeechResult(transcript)) {
+                  lastCommittedInterimRef.current = transcript;
+                  capturedFromFinal = true;
+                  break;
+                }
               }
-              lastCommittedInterimRef.current = transcript;
-              handleSpeechResult(transcript);
+            }
+            if (!capturedFromFinal && item[0]?.transcript) {
+              lastCommittedInterimRef.current = item[0].transcript.trim();
             }
           } else {
             currentInterim += item[0]?.transcript || '';
@@ -204,16 +259,16 @@ export function useVoiceTape({
           if (interimTimerRef.current) {
             clearTimeout(interimTimerRef.current);
           }
-          // On iOS Safari, continuous SpeechRecognition often delays isFinal; commit valid measurements after 1s pause
+          // On iOS Safari, continuous SpeechRecognition often delays isFinal; commit ONLY explicit key+value hits after 1.1s pause
           interimTimerRef.current = setTimeout(() => {
             if (latestInterimRef.current && latestInterimRef.current !== lastCommittedInterimRef.current) {
               const candidate = latestInterimRef.current;
-              const captured = handleSpeechResult(candidate);
+              const captured = handleSpeechResult(candidate, { isInterim: true });
               if (captured) {
                 lastCommittedInterimRef.current = candidate;
               }
             }
-          }, 1000);
+          }, 1100);
         }
       };
 
@@ -246,14 +301,35 @@ export function useVoiceTape({
       };
 
       rec.onend = () => {
+        if (startTimeoutRef.current) {
+          clearTimeout(startTimeoutRef.current);
+          startTimeoutRef.current = null;
+        }
         // Flush any uncommitted interim transcript when recognition session ends
         if (latestInterimRef.current && latestInterimRef.current !== lastCommittedInterimRef.current) {
           const pending = latestInterimRef.current;
           lastCommittedInterimRef.current = pending;
           handleSpeechResult(pending);
         }
-        // If user didn't explicitly call stopListening and no fatal error occurred, auto-restart
+        // If recognition ended without ever starting (common in standalone PWAs), stop instead of looping
+        if (!didStartRef.current) {
+          isListeningRef.current = false;
+          setIsListening(false);
+          setErrorMessage(
+            isStandalonePwa
+              ? 'Voice dictation could not start in this installed app window. Check microphone permission in System Settings or use Chrome/Safari.'
+              : 'Microphone could not start. Check microphone permission and tap again.'
+          );
+          return;
+        }
+        // If user didn't explicitly call stopListening and no fatal error occurred, auto-restart (capped)
         if (isListeningRef.current) {
+          silentEndCountRef.current += 1;
+          if (silentEndCountRef.current > 3) {
+            isListeningRef.current = false;
+            setIsListening(false);
+            return;
+          }
           try {
             rec.start();
           } catch {
@@ -293,6 +369,9 @@ export function useVoiceTape({
     return () => {
       if (interimTimerRef.current) {
         clearTimeout(interimTimerRef.current);
+      }
+      if (startTimeoutRef.current) {
+        clearTimeout(startTimeoutRef.current);
       }
       isListeningRef.current = false;
       if (recognitionRef.current) {

@@ -1,25 +1,20 @@
-import Skeleton from '@/components/ui/Skeleton/Skeleton';
+import PageLayout from '@/components/layout/PageLayout/PageLayout';
+import TopBar from '@/components/layout/TopBar/TopBar';
+import ProductionBoardSkeleton from './_components/ProductionBoardSkeleton';
+import styles from './page.module.css';
 
 export default function ProductionLoading() {
   return (
-    <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {/* TopBar placeholder */}
-      <Skeleton width="100%" height={56} borderRadius={0} />
-
-      {/* Tab bar placeholder */}
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <Skeleton width={90} height={36} borderRadius={100} />
-        <Skeleton width={90} height={36} borderRadius={100} />
-        <Skeleton width={90} height={36} borderRadius={100} />
-        <Skeleton width={90} height={36} borderRadius={100} />
+    <PageLayout
+      header={
+        <div className={styles.mobileHeader}>
+          <TopBar title="Production Board" subtitle="From first cut to final stitch." showLogo />
+        </div>
+      }
+    >
+      <div className={styles.boardWrapper}>
+        <ProductionBoardSkeleton />
       </div>
-
-      {/* Card placeholders */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <Skeleton width="100%" height={100} />
-        <Skeleton width="100%" height={100} />
-        <Skeleton width="100%" height={100} />
-      </div>
-    </div>
+    </PageLayout>
   );
 }

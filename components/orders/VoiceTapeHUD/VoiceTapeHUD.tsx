@@ -23,9 +23,6 @@ export default function VoiceTapeHUD({
   onToggleListening,
   lastCapture,
   onUndoLastCapture,
-  activePoint,
-  onNudgeActive,
-  onNextActive,
   isSupported = true,
   interimTranscript,
   errorMessage,
@@ -33,16 +30,6 @@ export default function VoiceTapeHUD({
   const handleBarToggle = () => {
     triggerHaptic('medium');
     onToggleListening();
-  };
-
-  const handleNudge = (delta: number) => {
-    triggerHaptic('light');
-    onNudgeActive?.(delta);
-  };
-
-  const handleNext = () => {
-    triggerHaptic('medium');
-    onNextActive?.();
   };
 
   const subText = errorMessage
@@ -115,36 +102,6 @@ export default function VoiceTapeHUD({
           )}
         </div>
       </div>
-
-      {activePoint && onNudgeActive && (
-        <div className={styles.thumbStepperBar}>
-          <button type="button" className={styles.stepperBtn} onClick={() => handleNudge(-1)} aria-label="Decrease by 1 inch">
-            -1
-          </button>
-          <button type="button" className={styles.stepperBtn} onClick={() => handleNudge(-0.5)} aria-label="Decrease by half inch">
-            -½
-          </button>
-
-          <div className={styles.stepperCenter}>
-            <span className={styles.stepperLabel}>{activePoint.label}</span>
-            <span className={styles.stepperValue}>{activePoint.value || '0.0'}″</span>
-          </div>
-
-          <button type="button" className={styles.stepperBtn} onClick={() => handleNudge(0.5)} aria-label="Increase by half inch">
-            +½
-          </button>
-          <button type="button" className={styles.stepperBtn} onClick={() => handleNudge(1)} aria-label="Increase by 1 inch">
-            +1
-          </button>
-
-          {onNextActive && (
-            <button type="button" className={styles.stepperNextBtn} onClick={handleNext} aria-label="Next measurement point">
-              <span>Next</span>
-              <Symbol name="arrow_forward" size={15} />
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
