@@ -1,30 +1,34 @@
 #!/bin/sh
 # -----------------------------------------------------------------------------
-# Pre-Commit CI Pipeline Hook
-# Mirrors GitHub Actions CI pipeline:
-# 1. Typecheck: npx tsc --noEmit
-# 2. Linting: npm run lint
-# 3. Unit + Integration Tests: npm run test
-# Blocks commits that would break GitHub Actions CI or Vercel builds.
+# Fast Staged-Only Pre-Commit Hook (Optimized for Dual-Core Local Dev)
+# 1. Pre-execution static integrity guard (~0.1s)
+# 2. ESLint on staged JS/TS files only (~2-5s)
+# 3. Vitest related tests for staged files only (~5-20s)
+# Full-repo `tsc --noEmit`, `eslint`, and full `vitest run` continue running
+# automatically in GitHub Actions CI on every push.
 # -----------------------------------------------------------------------------
 
 set -e
 
-echo "Running Pre-Commit CI checks..."
+echo "Running fast pre-commit checks..."
 
 # 0. Pre-execution static integrity guard (blocks injected payloads before running Node/ESLint)
 sh scripts/security-integrity-check.sh
 
-# 1. Typecheck: catch all missing props, broken imports, and TypeScript errors
-echo "Checking TypeScript types (tsc --noEmit)..."
-npx tsc --noEmit
+# Collect staged JS/TS files (Added, Copied, Modified, Renamed)
+STAGED_CODE=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' || true)
 
-# 2. Lint: catch syntax and lint regressions
-echo "Checking ESLint rules (npm run lint)..."
-npm run lint
+if [ -z "$STAGED_CODE" ]; then
+  echo "No JS/TS files staged — skipping lint and related tests."
+  exit 0
+fi
 
-# 3. Unit + Integration tests: catch regressions across all test suites
-echo "Running full test suite (npm run test)..."
-npm run test
+# 1. Lint staged files only
+echo "Linting staged files..."
+npx eslint --no-warn-ignored $STAGED_CODE
 
-echo "All CI checks passed! Commit allowed."
+# 2. Run only unit/integration tests related to staged files
+echo "Running related tests for staged files..."
+npx vitest related --run --passWithNoTests $STAGED_CODE
+
+echo "Pre-commit checks passed! Commit allowed."

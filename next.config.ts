@@ -8,6 +8,9 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  // Explicitly acknowledge Turbopack for fast local `next dev --turbopack`
+  // while production `next build --webpack` continues compiling Serwist SW.
+  turbopack: {},
   images: {
     // Deliver ultra-compressed modern AVIF images to modern iPhones & Android devices,
     // with automatic WebP fallback, saving 25-35% image bandwidth.

@@ -51,9 +51,12 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Mobile native build directories:
+    // Mobile native build directories & local Python venv:
     "android/**",
     "ios/**",
+    "venv/**",
+    "playwright-report/**",
+    "demo-video/**",
     // Built and public assets:
     "public/**",
     // Utility and test scripts:

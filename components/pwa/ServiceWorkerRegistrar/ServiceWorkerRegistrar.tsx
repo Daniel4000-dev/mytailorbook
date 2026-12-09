@@ -13,6 +13,24 @@ import { useEffect } from 'react';
 export default function ServiceWorkerRegistrar() {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
+
+    // Never register the production PWA service worker during local `next dev`:
+    // caching webpack chunks on localhost causes stale JS bundles to hydrate
+    // against newly compiled SSR HTML. Unregister any leftover local SW cleanly.
+    if (process.env.NODE_ENV === 'development') {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+          .catch(() => {});
+      }
+      return;
+    }
+
     navigator.serviceWorker
       .register('/sw.js?v=4', { scope: '/' })
       .then((reg) => {

@@ -209,20 +209,19 @@
   }
 
   .appShell, .appShell.menuOpen {
-    width: calc(100% - 280px);
-    margin-left: 280px; /* Width of the sidebar */
+    width: 100%;
+    margin-left: 0;
     transform: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     max-width: none !important;
     min-height: 100dvh;
     background-color: var(--sf-bg-primary) !important;
-    transition: margin-left 0.3s cubic-bezier(0.16, 1, 0.3, 1), width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   }
   
   .appShell.sidebarCollapsed, .appShell.menuOpen.sidebarCollapsed {
-    margin-left: 80px;
-    width: calc(100% - 80px);
+    margin-left: 0;
+    width: 100%;
   }
 
   .main {

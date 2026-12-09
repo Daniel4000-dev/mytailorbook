@@ -504,12 +504,22 @@
      counts like an extra class) regardless of source order, which was
      silently keeping this bar at its mobile auto-height/small-padding
      even on desktop. */
-  .topBar,
-  .topBar:has(.profileHeaderContent) {
-    height: 72px;
-    /* standard dashboard topbar height */
+  .topBar {
+    position: relative;
+    top: auto;
+    height: 64px;
     padding: 0 var(--sf-space-lg);
-    background-color: var(--sf-bg-primary) !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    border-bottom: none !important;
+  }
+
+  /* Dashboard's brandMode TopBar is superseded on desktop by DesktopTopNav */
+  .topBar:has(.profileHeaderContent) {
+    display: none !important;
   }
 
   .center {

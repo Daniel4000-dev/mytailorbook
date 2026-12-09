@@ -3,13 +3,12 @@
 import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import { useData } from '@/contexts/DataContext';
-import type { Order } from '@/lib/types';
-import { CRAFT_ROLE_LABELS } from '@/lib/types';
+import type { Order, OrderStatus } from '@/lib/types';
+import { CRAFT_ROLE_LABELS, getBalanceOwed, isOverdue } from '@/lib/types';
 import { formatCurrency, getCurrencySymbol, getShopCurrency } from '@/lib/formatters';
 import { useOwnerDashboardData } from '../../_hooks/useOwnerDashboardData';
 import { useOpenLoops } from '../../_hooks/useOpenLoops';
 import { useShowroomStockMetrics } from '../../_hooks/useShowroomStockMetrics';
-import QuickCommandHub from '../QuickCommandHub';
 import TodayPrioritiesWidget from '../TodayPrioritiesWidget';
 import ProfileSetupProgress from '../ProfileSetupProgress';
 import AtelierFirstWinCard from '../AtelierFirstWinCard';
@@ -19,8 +18,41 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import { ROUTES } from '@/lib/routes';
 
 // ============================================================
-// Owner Dashboard — desktop (Executive Atelier Command Center)
+// Owner Dashboard — Desktop Executive Workspace
+// (Strictly desktop-only; mobile/OwnerDashboard.tsx is untouched)
 // ============================================================
+
+const ACTIVE_STAGES: Array<{
+  key: 'All' | 'Documented' | 'Cutting' | 'Sewing' | 'Ready';
+  label: string;
+  colorClass?: string;
+}> = [
+    { key: 'All', label: 'All' },
+    { key: 'Documented', label: 'Documented', colorClass: 'stageDocumented' },
+    { key: 'Cutting', label: 'Cutting', colorClass: 'stageCutting' },
+    { key: 'Sewing', label: 'Sewing', colorClass: 'stageSewing' },
+    { key: 'Ready', label: 'Ready', colorClass: 'stageReady' },
+  ];
+
+function formatShortDueDate(dueDate?: string): { label: string; tone: 'overdue' | 'today' | 'normal' } {
+  if (!dueDate) return { label: 'No date', tone: 'normal' };
+  const d = new Date(dueDate);
+  if (Number.isNaN(d.getTime())) return { label: 'No date', tone: 'normal' };
+  const today = new Date();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const dueStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  if (dueStart < todayStart) {
+    const days = Math.round((todayStart - dueStart) / (24 * 60 * 60 * 1000));
+    return { label: `${days}d overdue`, tone: 'overdue' };
+  }
+  if (dueStart === todayStart) {
+    return { label: 'Due today', tone: 'today' };
+  }
+  return {
+    label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    tone: 'normal',
+  };
+}
 
 export default function OwnerDashboard({
   orders,
@@ -36,6 +68,7 @@ export default function OwnerDashboard({
   const isRtw = businessMode === 'rtw';
   const isHybrid = businessMode === 'hybrid';
   const [hybridLens, setHybridLens] = useState<'bespoke' | 'rtw'>('bespoke');
+  const [stageFilter, setStageFilter] = useState<'All' | 'Documented' | 'Cutting' | 'Sewing' | 'Ready'>('All');
 
   const showroomMetrics = useShowroomStockMetrics(currentShop?.id, isRtw || isHybrid);
 
@@ -48,7 +81,6 @@ export default function OwnerDashboard({
     urgentCount,
     dueTodayCount,
     uncutFabricsCount,
-    inProductionCount,
     debtTotal,
     debtorsCount,
     teamSnapshot,
@@ -81,359 +113,349 @@ export default function OwnerDashboard({
   }, [orders, todayStr]);
 
   const recentRegisterSales = useMemo(() => {
-    if (todayRegisterSales.length > 0) return todayRegisterSales.slice(0, 5);
-    return orders.slice(0, 5);
+    if (todayRegisterSales.length > 0) return todayRegisterSales.slice(0, 6);
+    return orders.slice(0, 6);
   }, [orders, todayRegisterSales]);
+
+  // Live stage counts for the Production Pipeline strip
+  const stageCounts = useMemo(() => {
+    const counts: Record<OrderStatus, number> = {
+      Documented: 0,
+      Cutting: 0,
+      Sewing: 0,
+      Ready: 0,
+      Delivered: 0,
+    };
+    for (const o of orders) {
+      if (counts[o.status] !== undefined) {
+        counts[o.status] += 1;
+      }
+    }
+    return counts;
+  }, [orders]);
+
+  const activeOrdersCount = useMemo(
+    () => orders.filter((o) => o.status !== 'Delivered').length,
+    [orders]
+  );
+
+  const staffNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const member of staffMembers || []) {
+      if (member.uid && member.name) {
+        map.set(member.uid, member.name);
+      }
+    }
+    return map;
+  }, [staffMembers]);
+
+  const sortedTeamSnapshot = useMemo(() => {
+    return [...teamSnapshot].sort((a, b) => {
+      if (b.overdue !== a.overdue) return b.overdue - a.overdue;
+      return b.active - a.active;
+    });
+  }, [teamSnapshot]);
+
+  const visibleTeamSnapshot = sortedTeamSnapshot.slice(0, 8);
+  const hiddenTeamCount = Math.max(0, sortedTeamSnapshot.length - visibleTeamSnapshot.length);
+
+  const unassignedActiveCount = useMemo(
+    () => orders.filter((o) => o.status !== 'Delivered' && !o.assignedTo).length,
+    [orders]
+  );
+
+  // Top 6 active orders (filterable by stage right inside the Active Orders card)
+  const filteredActiveOrders = useMemo(() => {
+    return orders
+      .filter((o) => {
+        if (o.status === 'Delivered') return false;
+        if (stageFilter !== 'All' && o.status !== stageFilter) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const aOverdue = isOverdue(a) ? 0 : 1;
+        const bOverdue = isOverdue(b) ? 0 : 1;
+        if (aOverdue !== bOverdue) return aOverdue - bOverdue;
+        const aUrgent = a.priority === 'rush' || a.priority === 'urgent' ? 0 : 1;
+        const bUrgent = b.priority === 'rush' || b.priority === 'urgent' ? 0 : 1;
+        if (aUrgent !== bUrgent) return aUrgent - bUrgent;
+        const aDue = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+        const bDue = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+        return aDue - bDue;
+      })
+      .slice(0, 6);
+  }, [orders, stageFilter]);
+
+  const showRtwView = isRtw || (isHybrid && hybridLens === 'rtw');
+  const goalPct = currentShop?.monthlyRevenueTarget
+    ? Math.min(100, Math.round((monthlyRevenue / currentShop.monthlyRevenueTarget) * 100))
+    : 0;
 
   return (
     <div className={styles.content}>
-      {/* Hero: Dominant Atelier Financial & Operational Command */}
-      <div className={styles.hero}>
-        {/* Tailor's Hand-Basting Pick-Stitch Border */}
-        <div className={styles.heroStitchBorder} aria-hidden="true" />
-
-        {/* Sartorial Heritage Watermark Crest */}
-        <div className={styles.heroWatermark} aria-hidden="true">
-          {isRtw ? (
-            <svg width="220" height="220" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="90" cy="90" r="82" stroke="white" strokeWidth="1" strokeDasharray="3 3" opacity="0.4" />
-              <circle cx="90" cy="90" r="70" stroke="white" strokeWidth="0.7" opacity="0.3" />
-              <circle cx="90" cy="90" r="54" stroke="white" strokeWidth="1" strokeDasharray="6 4" opacity="0.35" />
-              {/* Boutique Hanger Hook */}
-              <path d="M90 46 C83 46 78 51 78 58 C78 65 88 67 90 75 L90 82" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
-              {/* Boutique Hanger Body & Crossbar */}
-              <path d="M90 82 L38 122 C35 124 37 128 41 128 L139 128 C143 128 145 124 142 122 Z" stroke="white" strokeWidth="2.5" strokeLinejoin="round" opacity="0.65" />
-              <line x1="46" y1="128" x2="134" y2="128" stroke="white" strokeWidth="1.5" strokeDasharray="4 3" opacity="0.5" />
-              {/* Center Diamond Gem */}
-              <circle cx="90" cy="105" r="3.5" fill="white" opacity="0.8" />
-              {/* Vertical boutique axis */}
-              <path d="M90 20V160" stroke="white" strokeWidth="1" strokeDasharray="4 3" opacity="0.3" />
-            </svg>
-          ) : (
-            <svg width="220" height="220" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="90" cy="90" r="82" stroke="white" strokeWidth="1" strokeDasharray="3 3" opacity="0.4" />
-              <circle cx="90" cy="90" r="70" stroke="white" strokeWidth="0.7" opacity="0.3" />
-              <circle cx="90" cy="90" r="54" stroke="white" strokeWidth="1" strokeDasharray="6 4" opacity="0.35" />
-              <circle cx="90" cy="90" r="38" stroke="white" strokeWidth="0.7" opacity="0.25" />
-              <path d="M50 130L130 50" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
-              <path d="M130 130L50 50" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
-              <circle cx="48" cy="132" r="14" stroke="white" strokeWidth="2" opacity="0.5" />
-              <circle cx="132" cy="132" r="14" stroke="white" strokeWidth="2" opacity="0.5" />
-              <circle cx="90" cy="90" r="4.5" fill="white" opacity="0.8" />
-              <path d="M90 20V160" stroke="white" strokeWidth="1.2" strokeDasharray="4 3" opacity="0.45" />
-              <ellipse cx="90" cy="30" rx="3" ry="7" stroke="white" strokeWidth="1.2" opacity="0.7" />
-            </svg>
-          )}
-        </div>
-
-        <div className={styles.heroTop}>
-          <div className={styles.heroIdentity}>
-            <span className={styles.heroShopName}>{currentShop?.name || 'My Shop'}</span>
+      {/* ── Row 1: Top Bento — Signature Dark Indigo Hero (7fr) + 2x2 KPI Grid (5fr) ── */}
+      <div className={styles.topBento}>
+        <section className={styles.hero} aria-label="Workshop financial summary">
+          <div className={styles.heroStitchBorder} aria-hidden="true" />
+          <div className={styles.heroWatermark} aria-hidden="true">
+            {isRtw ? (
+              <svg width="210" height="210" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="90" cy="90" r="82" stroke="white" strokeWidth="1" strokeDasharray="3 3" opacity="0.4" />
+                <circle cx="90" cy="90" r="70" stroke="white" strokeWidth="0.7" opacity="0.3" />
+                <circle cx="90" cy="90" r="54" stroke="white" strokeWidth="1" strokeDasharray="6 4" opacity="0.35" />
+                <path d="M90 46 C83 46 78 51 78 58 C78 65 88 67 90 75 L90 82" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+                <path d="M90 82 L38 122 C35 124 37 128 41 128 L139 128 C143 128 145 124 142 122 Z" stroke="white" strokeWidth="2.5" strokeLinejoin="round" opacity="0.65" />
+                <circle cx="90" cy="105" r="3.5" fill="white" opacity="0.8" />
+              </svg>
+            ) : (
+              <svg width="210" height="210" viewBox="0 0 180 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="90" cy="90" r="82" stroke="white" strokeWidth="1" strokeDasharray="3 3" opacity="0.4" />
+                <circle cx="90" cy="90" r="70" stroke="white" strokeWidth="0.7" opacity="0.3" />
+                <circle cx="90" cy="90" r="54" stroke="white" strokeWidth="1" strokeDasharray="6 4" opacity="0.35" />
+                <path d="M50 130L130 50" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
+                <path d="M130 130L50 50" stroke="white" strokeWidth="2.5" strokeLinecap="round" opacity="0.6" />
+                <circle cx="48" cy="132" r="14" stroke="white" strokeWidth="2" opacity="0.5" />
+                <circle cx="132" cy="132" r="14" stroke="white" strokeWidth="2" opacity="0.5" />
+                <circle cx="90" cy="90" r="4.5" fill="white" opacity="0.8" />
+              </svg>
+            )}
           </div>
-          <div className={styles.heroPrimaryStat}>
+
+          <div className={styles.heroHeaderRow}>
+            <div className={styles.heroIdentity}>
+              <span className={styles.heroShopName}>{currentShop?.name || 'My Workshop'}</span>
+              <span className={styles.heroModeTag}>
+                {isRtw ? 'Showroom' : isHybrid ? 'Hybrid Workshop' : 'Bespoke Workshop'}
+              </span>
+            </div>
+
+            {isHybrid && (
+              <div className={styles.hybridToggle} role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hybridLens === 'bespoke'}
+                  className={`${styles.hybridToggleBtn} ${hybridLens === 'bespoke' ? styles.hybridToggleBtnActive : ''}`}
+                  onClick={() => setHybridLens('bespoke')}
+                >
+                  Bespoke
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={hybridLens === 'rtw'}
+                  className={`${styles.hybridToggleBtn} ${hybridLens === 'rtw' ? styles.hybridToggleBtnActive : ''}`}
+                  onClick={() => setHybridLens('rtw')}
+                >
+                  Showroom
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.heroMetricBlock}>
             <div className={styles.heroPrimaryLabelRow}>
               <span className={styles.heroPrimaryLabel}>Collected This Month</span>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleHideCollected();
-                }}
+                onClick={toggleHideCollected}
                 className={styles.heroPrivacyBtn}
                 title={hideCollected ? 'Show Balance' : 'Hide Balance'}
                 aria-label={hideCollected ? 'Show Balance' : 'Hide Balance'}
               >
-                {hideCollected ? (
-                  <Symbol name="visibility_off" size={15} />
-                ) : (
-                  <Symbol name="visibility" size={15} />
-                )}
+                <Symbol name={hideCollected ? 'visibility_off' : 'visibility'} size={14} />
               </button>
             </div>
-            <span
-              className={styles.heroPrimaryValue}
+            <button
+              type="button"
+              className={styles.heroPrimaryValueBtn}
               onClick={() => onNavigate(ROUTES.reports)}
-              style={{ cursor: 'pointer' }}
-              title="Open Financial Intelligence"
+              title="Open Financial Reports"
             >
               {hideCollected ? '******' : formatCurrency(collected, currentShop?.currency)}
-            </span>
+            </button>
           </div>
-        </div>
 
-        {/* Hybrid Segmented Lens Switcher */}
-        {isHybrid && (
-          <div className={styles.hybridToggleWrap}>
-            <div className={styles.hybridToggle} role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hybridLens === 'bespoke'}
-                className={`${styles.hybridToggleBtn} ${hybridLens === 'bespoke' ? styles.hybridToggleBtnActive : ''}`}
-                onClick={() => setHybridLens('bespoke')}
-              >
-                Bespoke Studio
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={hybridLens === 'rtw'}
-                className={`${styles.hybridToggleBtn} ${hybridLens === 'rtw' ? styles.hybridToggleBtnActive : ''}`}
-                onClick={() => setHybridLens('rtw')}
-              >
-                Showroom Rack
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className={styles.heroMain}>
-          {isRtw || (isHybrid && hybridLens === 'rtw') ? (
-            <div className={styles.heroStatRow}>
-              <div
-                className={styles.heroStat}
-                onClick={() => onNavigate(ROUTES.stock)}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>On Rack Stock</span>
-                  <Symbol name="storefront" size={13} />
+          <div className={styles.heroFooter}>
+            {currentShop?.monthlyRevenueTarget ? (
+              <div className={styles.goalBlock}>
+                <div className={styles.goalMetaRow}>
+                  <span className={styles.goalLabel}>Monthly Revenue Target · {goalPct}%</span>
+                  <span className={styles.goalNums}>
+                    {hideCollected ? '******' : formatCurrency(monthlyRevenue, currentShop?.currency)} /{' '}
+                    {hideCollected ? '******' : formatCurrency(currentShop.monthlyRevenueTarget, currentShop?.currency)}
+                  </span>
                 </div>
-                <span className={styles.heroStatValue}>
-                  {showroomMetrics.totalPieces} pcs
-                </span>
+                <div className={styles.goalTrack}>
+                  <div
+                    className={styles.goalFill}
+                    style={{ width: `${goalPct}%` }}
+                  />
+                </div>
               </div>
-
-              <div className={styles.heroStatDivider} />
-
-              <div
-                className={styles.heroStat}
-                onClick={() => onNavigate(ROUTES.stock)}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Low Stock Alerts</span>
-                  <Symbol name="warning" size={13} />
+            ) : (
+              <div className={styles.goalPromptRow}>
+                <div>
+                  <span className={styles.goalPromptTitle}>Monthly Sales Target</span>
+                  <span className={styles.goalPromptSub}>Track your monthly revenue goal right here.</span>
                 </div>
-                <span className={`${styles.heroStatValue} ${showroomMetrics.lowStockCount > 0 ? styles.heroStatDanger : ''}`}>
+                <button
+                  type="button"
+                  className={styles.heroPillBtn}
+                  onClick={() => onNavigate(ROUTES.settingsStudio)}
+                >
+                  Set Goal
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Right 2x2 Crisp Executive KPI Cards */}
+        <div className={styles.kpiGrid}>
+          {showRtwView ? (
+            <>
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.stock)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>On Rack Stock</span>
+                  <span className={styles.kpiIconWrap}><Symbol name="storefront" size={16} /></span>
+                </div>
+                <span className={styles.kpiValue}>{showroomMetrics.totalPieces} pcs</span>
+                <span className={styles.kpiSub}>Available showroom pieces</span>
+              </button>
+
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.stock)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Low Stock</span>
+                  <span className={`${styles.kpiIconWrap} ${showroomMetrics.lowStockCount > 0 ? styles.kpiIconDanger : ''}`}>
+                    <Symbol name="warning" size={16} />
+                  </span>
+                </div>
+                <span className={`${styles.kpiValue} ${showroomMetrics.lowStockCount > 0 ? styles.kpiValueDanger : ''}`}>
                   {showroomMetrics.lowStockCount}
                 </span>
-              </div>
+                <span className={styles.kpiSub}>Items needing restock</span>
+              </button>
 
-              <div className={styles.heroStatDivider} />
-
-              <div
-                className={styles.heroStat}
-                onClick={() => onNavigate(ROUTES.collections)}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Balances Owed</span>
-                  <Symbol name="account_balance_wallet" size={13} />
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.collections)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Balances Owed</span>
+                  <span className={styles.kpiIconWrap}><Symbol name="account_balance_wallet" size={16} /></span>
                 </div>
-                <span className={`${styles.heroStatValue} ${debtorsCount > 0 ? styles.heroStatDue : ''}`}>
+                <span className={`${styles.kpiValue} ${debtorsCount > 0 ? styles.kpiValueAccent : ''}`}>
                   {hideCollected || hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
                 </span>
-              </div>
-
-              <div className={styles.heroStatDivider} />
-
-              <div
-                className={styles.heroStat}
-                onClick={() => onNavigate(ROUTES.stock)}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Counter POS</span>
-                  <Symbol name="point_of_sale" size={13} />
-                </div>
-                <span className={styles.heroStatValue}>
-                  Open
+                <span className={styles.kpiSub}>
+                  {debtorsCount === 0 ? 'All accounts settled' : `${debtorsCount} client${debtorsCount === 1 ? '' : 's'} with balance`}
                 </span>
-              </div>
-            </div>
+              </button>
+
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.stock)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Today&apos;s Sales</span>
+                  <span className={styles.kpiIconWrap}><Symbol name="point_of_sale" size={16} /></span>
+                </div>
+                <span className={styles.kpiValue}>{todayRegisterSales.length}</span>
+                <span className={styles.kpiSub}>Open Counter POS</span>
+              </button>
+            </>
           ) : (
-            <div className={styles.heroStatRow}>
-              <div
-                className={styles.heroStat}
-                onClick={() => onNavigate('/collections')}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Balances Owed</span>
-                  <Symbol name="account_balance_wallet" size={13} />
+            <>
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.collections)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Balances Owed</span>
+                  <span className={styles.kpiIconWrap}><Symbol name="account_balance_wallet" size={16} /></span>
                 </div>
-                <span className={`${styles.heroStatValue} ${debtorsCount > 0 ? styles.heroStatDue : ''}`}>
+                <span className={`${styles.kpiValue} ${debtorsCount > 0 ? styles.kpiValueAccent : ''}`}>
                   {hideCollected || hideProjected ? '******' : formatCurrency(debtTotal, currentShop?.currency)}
                 </span>
-              </div>
+                <span className={styles.kpiSub}>
+                  {debtorsCount === 0 ? 'All clients paid up' : `${debtorsCount} unpaid balance${debtorsCount === 1 ? '' : 's'}`}
+                </span>
+              </button>
 
-              <div className={styles.heroStatDivider} />
-
-              <div
-                className={styles.heroStat}
-                onClick={() => onNavigate('/fabrics')}
-                style={{ cursor: 'pointer' }}
-              >
-                <div className={styles.heroStatLabelRow}>
-                  <span className={styles.heroStatLabel}>Uncut Fabrics</span>
-                  <Symbol name="texture" size={13} />
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.fabrics)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Uncut Fabrics</span>
+                  <span className={`${styles.kpiIconWrap} ${uncutFabricsCount > 0 ? styles.kpiIconDanger : ''}`}>
+                    <Symbol name="texture" size={16} />
+                  </span>
                 </div>
-                <span className={`${styles.heroStatValue} ${uncutFabricsCount > 0 ? styles.heroStatDanger : ''}`}>
+                <span className={`${styles.kpiValue} ${uncutFabricsCount > 0 ? styles.kpiValueDanger : ''}`}>
                   {uncutFabricsCount}
                 </span>
-              </div>
+                <span className={styles.kpiSub}>
+                  {uncutFabricsCount === 0 ? 'Cutting table clear' : 'Waiting at cutting table'}
+                </span>
+              </button>
 
-              <div className={styles.heroStatDivider} />
-
-              <div className={styles.heroStat}>
-                <span className={styles.heroStatLabel}>Overdue & Rush</span>
-                <span className={`${styles.heroStatValue} ${urgentCount > 0 ? styles.heroStatDanger : ''}`}>
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.production)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Overdue &amp; Rush</span>
+                  <span className={`${styles.kpiIconWrap} ${urgentCount > 0 ? styles.kpiIconDanger : ''}`}>
+                    <Symbol name="warning" size={16} />
+                  </span>
+                </div>
+                <span className={`${styles.kpiValue} ${urgentCount > 0 ? styles.kpiValueDanger : ''}`}>
                   {urgentCount}
                 </span>
-              </div>
+                <span className={styles.kpiSub}>
+                  {urgentCount === 0 ? 'Everything on schedule' : 'Needs immediate attention'}
+                </span>
+              </button>
 
-              <div className={styles.heroStatDivider} />
-
-              <div className={styles.heroStat}>
-                <span className={styles.heroStatLabel}>Due Today</span>
-                <span className={`${styles.heroStatValue} ${dueTodayCount > 0 ? styles.heroStatDue : ''}`}>
+              <button type="button" className={styles.kpiCard} onClick={() => onNavigate(ROUTES.calendar)}>
+                <div className={styles.kpiHeader}>
+                  <span className={styles.kpiLabel}>Due Today</span>
+                  <span className={styles.kpiIconWrap}><Symbol name="calendar_today" size={16} /></span>
+                </div>
+                <span className={`${styles.kpiValue} ${dueTodayCount > 0 ? styles.kpiValueAccent : ''}`}>
                   {dueTodayCount}
                 </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Monthly Target Progress */}
-        <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-          {currentShop?.monthlyRevenueTarget ? (
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  marginBottom: '8px',
-                  color: '#ffffff',
-                  fontSize: '14px',
-                }}
-              >
-                <span style={{ fontWeight: 500 }}>Monthly Revenue Target</span>
-                <span style={{ fontFamily: 'var(--sf-font-numeric)' }}>
-                  {hideCollected ? '******' : formatCurrency(monthlyRevenue, currentShop?.currency)} /{' '}
-                  {hideCollected
-                    ? '******'
-                    : formatCurrency(currentShop.monthlyRevenueTarget, currentShop?.currency)}
+                <span className={styles.kpiSub}>
+                  {dueTodayCount === 0 ? 'No deliveries due today' : 'Scheduled for handover'}
                 </span>
-              </div>
-              <div
-                style={{
-                  width: '100%',
-                  height: '8px',
-                  backgroundColor: 'rgba(255,255,255,0.15)',
-                  borderRadius: '4px',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      (monthlyRevenue / currentShop.monthlyRevenueTarget) * 100
-                    )}%`,
-                    height: '100%',
-                    backgroundColor:
-                      monthlyRevenue >= currentShop.monthlyRevenueTarget
-                        ? 'var(--sf-accent-emerald)'
-                        : '#ffffff',
-                    borderRadius: '4px',
-                    transition: 'width 0.5s ease-out',
-                  }}
-                />
-              </div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ color: '#ffffff' }}>
-                <span style={{ display: 'block', fontWeight: 500, fontSize: '14px' }}>
-                  Set Monthly Sales Goal
-                </span>
-                <span style={{ display: 'block', fontSize: '12px', color: 'rgba(255,255,255,0.7)', marginTop: '2px' }}>
-                  Track target revenue directly on your dashboard.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('/settings/studio')}
-                style={{
-                  background: '#ffffff',
-                  color: '#1E1B4B',
-                  padding: '7px 16px',
-                  borderRadius: '16px',
-                  fontSize: '13px',
-                  fontWeight: 700,
-                  border: 'none',
-                  cursor: 'pointer',
-                }}
-              >
-                Set Goal
               </button>
-            </div>
+            </>
           )}
         </div>
       </div>
 
-      {/* Shop First-Win Launchpad (Shown when shop is new on Day 1) */}
+      {/* Day 1 Launchpad & Setup Progress */}
       {isDayOne && (
         <AtelierFirstWinCard
-          shopName={currentShop?.name || 'Your Shop'}
+          shopName={currentShop?.name || 'Your Workshop'}
           onNavigate={onNavigate}
           businessMode={businessMode}
           shopSlug={currentShop?.slug || currentShop?.id}
         />
       )}
 
-      {/* Complete Profile Setup Progress Status (Auto-hides when 100% complete) */}
       <ProfileSetupProgress
         onNavigate={onNavigate}
         businessMode={businessMode}
         stockCount={showroomMetrics.totalPieces}
       />
 
-      {/* Master Actions & Atelier Switchboard */}
-      <QuickCommandHub
-        onNavigate={onNavigate}
-        uncutFabricsCount={uncutFabricsCount}
-        inProductionCount={inProductionCount}
-        fittingsTodayCount={dueTodayCount}
-        customersCount={customers?.length || 0}
-        debtorsCount={debtorsCount}
-        debtTotal={debtTotal}
-        businessMode={businessMode}
-        shopSlug={currentShop?.slug || currentShop?.id}
-        stockCount={showroomMetrics.totalPieces}
-      />
-
-      {/* 2-Column Command Workspace (Unlocked when orders or showroom stock are active) */}
+      {/* ── Band 2: Operations Workspace (7fr Active Orders + Pipeline / 5fr Priorities & Team) ── */}
       {(isRtw ? showroomMetrics.totalPieces > 0 || orders.length > 0 : orders.length > 0) && (
-        <div className={styles.twoCol}>
+        <div className={styles.workspaceGrid}>
           <div className={styles.mainCol}>
-            {/* RTW Counter Register / Today's POS Sales */}
-            {isRtw && (
-              <div className={pageStyles.registerCard}>
-                <div className={pageStyles.registerHeader}>
-                  <div className={pageStyles.registerTitleRow}>
-                    <Symbol name="point_of_sale" size={16} className={pageStyles.registerIcon} />
-                    <span className={pageStyles.registerTitle}>Today&apos;s Counter Sales</span>
+            {showRtwView ? (
+              <section className={styles.panelCard} aria-label="Today's counter sales">
+                <div className={styles.sectionHeader}>
+                  <div className={styles.sectionTitleGroup}>
+                    <Symbol name="point_of_sale" size={17} className={styles.sectionIcon} />
+                    <h2 className={styles.sectionTitle}>Today&apos;s Counter Sales</h2>
                     {todayRegisterSales.length > 0 && (
-                      <span className={pageStyles.registerBadge}>
-                        {todayRegisterSales.length} {todayRegisterSales.length === 1 ? 'Sale' : 'Sales'}
+                      <span className={styles.sectionCountBadge}>
+                        {todayRegisterSales.length} {todayRegisterSales.length === 1 ? 'sale' : 'sales'}
                       </span>
                     )}
                   </div>
                   <button
                     type="button"
-                    className={pageStyles.teamBenchLink}
+                    className={styles.sectionActionLink}
                     onClick={() => onNavigate(ROUTES.stock)}
                   >
                     <span>Open POS</span>
@@ -442,14 +464,14 @@ export default function OwnerDashboard({
                 </div>
 
                 {recentRegisterSales.length > 0 ? (
-                  <div className={pageStyles.registerList}>
+                  <div className={styles.ordersTable}>
                     {recentRegisterSales.map((sale) => {
                       const timeLabel = sale.createdAt
                         ? new Date(sale.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                         : '';
                       const cleanDetails = (sale.orderDetails || '')
                         .replace(/^POS Sale:\s*/i, '')
-                        .slice(0, 48);
+                        .slice(0, 56);
                       const rawMethod = (sale.payments?.[0] as { method?: string } | undefined)?.method;
                       const paymentMethod = rawMethod
                         ? (rawMethod === 'pos' ? 'Card' : rawMethod.toUpperCase())
@@ -459,170 +481,306 @@ export default function OwnerDashboard({
                         <button
                           key={sale.id}
                           type="button"
-                          className={pageStyles.registerRow}
+                          className={styles.orderRow}
                           onClick={() => onNavigate(ROUTES.receipt(sale.id))}
-                          aria-label={`View receipt for ${sale.customerName || 'Retail Customer'}`}
                         >
-                          <div className={pageStyles.registerRowLeft}>
-                            <span className={pageStyles.registerCustomer}>
-                              {sale.customerName || 'Retail Walk-In'}
-                            </span>
-                            <span className={pageStyles.registerDetails}>
-                              {timeLabel ? `${timeLabel} • ` : ''}{cleanDetails || 'Counter purchase'}
+                          <div className={styles.orderClientCol}>
+                            <span className={styles.orderClientName}>{sale.customerName || 'Retail Walk-In'}</span>
+                            <span className={styles.orderSubMeta}>
+                              {timeLabel ? `${timeLabel} · ` : ''}{cleanDetails || 'Counter purchase'}
                             </span>
                           </div>
-                          <div className={pageStyles.registerRowRight}>
-                            <span className={pageStyles.registerAmount}>
-                              {formatCurrency(sale.totalBill, currentShop?.currency)}
-                            </span>
-                            <span className={pageStyles.registerMethodBadge}>
-                              {paymentMethod}
-                            </span>
-                          </div>
+                          <span className={styles.stagePill}>{paymentMethod}</span>
+                          <span className={styles.orderBalancePaid}>
+                            {formatCurrency(sale.totalBill, currentShop?.currency)}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
                 ) : (
-                  <div className={pageStyles.registerEmptyState}>
-                    <Symbol name="receipt_long" size={24} style={{ opacity: 0.4 }} />
-                    <span className={pageStyles.registerEmptyText}>
-                      No counter sales recorded yet today. Ring up sales at the counter with Counter POS to generate instant digital receipts.
-                    </span>
+                  <div className={styles.emptyTableState}>
+                    <Symbol name="receipt_long" size={24} />
+                    <p>No counter sales recorded yet today.</p>
                     <button
                       type="button"
-                      className={pageStyles.registerPosBtn}
+                      className={styles.inlinePrimaryBtn}
                       onClick={() => onNavigate(ROUTES.stock)}
                     >
-                      <Symbol name="point_of_sale" size={16} />
-                      <span>Open Counter POS</span>
+                      Open Counter POS
                     </button>
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* Store Team / Artisan Bench Workload */}
-            {teamSnapshot.length === 0 ? (
-              <div className={pageStyles.teamInviteCard}>
-                <div className={pageStyles.teamInviteLeft}>
-                  <div className={pageStyles.teamInviteIconWrap}>
-                    <Symbol name={isRtw ? 'storefront' : 'group_add'} size={18} />
-                  </div>
-                  <div>
-                    <span className={pageStyles.teamInviteTitle}>
-                      {isRtw ? 'Add Sales Associates & Store Staff' : 'Delegate to Apprentices & Tailors'}
-                    </span>
-                    <span className={pageStyles.teamInviteSub}>
-                      {isRtw
-                        ? 'Invite cashiers and store attendants to process counter sales and manage floor stock'
-                        : 'Assign garments by craft role & track completed pieces'}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={pageStyles.teamInviteBtn}
-                  onClick={() => onNavigate('/settings/staff')}
-                >
-                  {isRtw ? 'Add Staff' : 'Add Team'}
-                </button>
-              </div>
+              </section>
             ) : (
-              <div className={pageStyles.teamBenchCard}>
-                <div className={pageStyles.teamBenchHeader}>
-                  <div className={pageStyles.teamBenchTitleRow}>
-                    <Symbol name="group" size={16} className={pageStyles.teamBenchIcon} />
-                    <span className={pageStyles.teamBenchTitle}>
-                      {isRtw ? 'Store Staff' : 'Team Workload'}
-                    </span>
-                    <span className={pageStyles.teamBenchBadge}>
-                      {teamSnapshot.length} {isRtw ? (teamSnapshot.length === 1 ? 'Member' : 'Members') : (teamSnapshot.length === 1 ? 'Tailor' : 'Tailors')}
+              <section className={styles.panelCard} aria-label="Active workshop orders">
+                <div className={styles.sectionHeader}>
+                  <div className={styles.sectionTitleGroup}>
+                    <Symbol name="precision_manufacturing" size={17} className={styles.sectionIcon} />
+                    <h2 className={styles.sectionTitle}>Active Orders</h2>
+                    <span className={styles.sectionCountBadge}>
+                      {activeOrdersCount} in progress
                     </span>
                   </div>
                   <button
                     type="button"
-                    className={pageStyles.teamBenchLink}
-                    onClick={() => onNavigate('/settings/staff')}
+                    className={styles.sectionActionLink}
+                    onClick={() => onNavigate(ROUTES.production)}
                   >
-                    <span>Manage</span>
+                    <span>Open Board</span>
                     <Symbol name="chevron_right" size={14} />
                   </button>
                 </div>
-                <div className={styles.teamGrid}>
-                  {teamSnapshot.map(({ staff, active, overdue, completed }) => (
-                    <button
-                      key={staff.uid}
-                      className={pageStyles.teamCard}
-                      onClick={() => onNavigate(isRtw ? '/settings/staff' : `/production?staff=${staff.uid}`)}
-                      type="button"
-                    >
-                      <div className={pageStyles.teamCardLeft}>
-                        {staff.avatarUrl ? (
-                          <Image
-                            src={staff.avatarUrl}
-                            alt=""
-                            width={38}
-                            height={38}
-                            className={pageStyles.teamAvatarImage}
-                          />
-                        ) : (
-                          <div className={pageStyles.teamAvatar}>{staff.name[0]}</div>
-                        )}
-                        <div className={pageStyles.teamInfo}>
-                          <div className={pageStyles.teamNameRow}>
-                            <span className={pageStyles.teamName}>{staff.name}</span>
-                            <span className={pageStyles.craftBadge}>
-                              {isRtw
-                                ? (staff.craftRole === 'general' ? 'Store Staff' : (CRAFT_ROLE_LABELS[staff.craftRole || 'general'] || 'Store Staff'))
-                                : CRAFT_ROLE_LABELS[staff.craftRole || 'tailor']}
-                            </span>
-                          </div>
-                          <span className={pageStyles.teamCompletedNote}>
-                            {isRtw
-                              ? (staff.active !== false ? 'Active' : 'Deactivated')
-                              : `${completed} completed piece${completed === 1 ? '' : 's'}`}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className={pageStyles.teamCardRight}>
-                        {isRtw ? (
-                          <div className={pageStyles.teamBadges}>
-                            <span className={pageStyles.teamActiveBadge}>
-                              <span className={pageStyles.badgeDot} />
-                              {staff.active !== false ? 'Active' : 'Inactive'}
-                            </span>
-                          </div>
-                        ) : (
-                          <div className={pageStyles.teamBadges}>
-                            <span className={pageStyles.teamActiveBadge}>
-                              <span className={pageStyles.badgeDot} />
-                              {active} Active
-                            </span>
-                            {overdue > 0 && (
-                              <span className={pageStyles.teamOverdueBadge}>
-                                <span className={pageStyles.badgeAlertDot} />
-                                {overdue} Overdue
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        <Symbol name="chevron_right" size={16} className={pageStyles.teamChevron} />
-                      </div>
-                    </button>
-                  ))}
+                {/* Compact Inline Pipeline Filter Pills + Thin Distribution Bar */}
+                <div className={styles.inlinePipelineWrap}>
+                  <div className={styles.filterPillsRow} role="tablist" aria-label="Filter active orders by stage">
+                    {ACTIVE_STAGES.map((stage) => {
+                      const count =
+                        stage.key === 'All'
+                          ? activeOrdersCount
+                          : stageCounts[stage.key];
+                      const isActive = stageFilter === stage.key;
+                      return (
+                        <button
+                          key={stage.key}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          className={`${styles.filterPill} ${isActive ? styles.filterPillActive : ''}`}
+                          onClick={() => setStageFilter(stage.key)}
+                        >
+                          {stage.colorClass && (
+                            <span className={`${styles.stageDot} ${styles[stage.colorClass]}`} />
+                          )}
+                          <span>{stage.label}</span>
+                          <span className={styles.filterPillCount}>{count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {activeOrdersCount > 0 && (
+                    <div className={styles.pipelineBar} aria-hidden="true">
+                      {(['Documented', 'Cutting', 'Sewing', 'Ready'] as const).map((key) => {
+                        const count = stageCounts[key];
+                        if (count === 0) return null;
+                        return (
+                          <div
+                            key={key}
+                            className={`${styles.pipelineSegment} ${styles[`stage${key}`]}`}
+                            style={{ width: `${(count / activeOrdersCount) * 100}%` }}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
+
+                {filteredActiveOrders.length > 0 ? (
+                  <div className={styles.ordersTable}>
+                    <div className={styles.ordersTableHead} aria-hidden="true">
+                      <span>Client &amp; Garment</span>
+                      <span>Stage</span>
+                      <span>Due Date</span>
+                      <span style={{ textAlign: 'right' }}>Balance</span>
+                    </div>
+                    {filteredActiveOrders.map((order) => {
+                      const due = formatShortDueDate(order.dueDate);
+                      const balance = getBalanceOwed(order);
+                      const isRush = order.priority === 'rush' || order.priority === 'urgent';
+                      const assignedTailor = order.assignedTo ? staffNameById.get(order.assignedTo) : undefined;
+                      return (
+                        <button
+                          key={order.id}
+                          type="button"
+                          className={styles.orderRow}
+                          onClick={() => onNavigate(ROUTES.productionOrder(order))}
+                        >
+                          <div className={styles.orderClientCol}>
+                            <div className={styles.orderNameLine}>
+                              <span className={styles.orderClientName}>{order.customerName || 'Walk-in Client'}</span>
+                              {isRush && <span className={styles.rushTag}>Rush</span>}
+                            </div>
+                            <span className={styles.orderSubMeta}>
+                              {order.styleName || 'Bespoke Garment'}
+                              {assignedTailor ? ` · ${assignedTailor}` : ''}
+                              {order.orderDetails ? ` · ${order.orderDetails.slice(0, 32)}` : ''}
+                            </span>
+                          </div>
+
+                          <span className={`${styles.stagePill} ${styles[`pill${order.status}`] || ''}`}>
+                            {order.status}
+                          </span>
+
+                          <span
+                            className={`${styles.dueText} ${due.tone === 'overdue'
+                                ? styles.dueOverdue
+                                : due.tone === 'today'
+                                  ? styles.dueToday
+                                  : ''
+                              }`}
+                          >
+                            {due.label}
+                          </span>
+
+                          <span className={balance > 0 ? styles.orderBalanceOwed : styles.orderBalancePaid}>
+                            {balance > 0
+                              ? (hideCollected || hideProjected ? '******' : formatCurrency(balance, currentShop?.currency))
+                              : 'Paid'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className={styles.emptyTableState}>
+                    <Symbol name="check_circle" size={22} />
+                    <p>
+                      {stageFilter === 'All'
+                        ? 'All orders are delivered! Start a new garment order whenever you are ready.'
+                        : `No orders currently in ${stageFilter}.`}
+                    </p>
+                    {stageFilter !== 'All' ? (
+                      <button
+                        type="button"
+                        className={styles.inlineGhostBtn}
+                        onClick={() => setStageFilter('All')}
+                      >
+                        Show all active orders
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.inlinePrimaryBtn}
+                        onClick={() => onNavigate(ROUTES.orderNew)}
+                      >
+                        <Symbol name="add" size={16} />
+                        <span>New Order</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
             )}
           </div>
 
-          <div className={styles.rail}>
-            {/* Today's Schedule & Workshop Priorities */}
+          <div className={styles.railCol}>
+            {/* Today's Schedule & Priorities */}
             <TodayPrioritiesWidget loops={openLoops} onNavigate={onNavigate} />
           </div>
         </div>
       )}
+
+      {/* ── Band 3: Full-Width Team Workload Grid (or Solo Invite Strip) ── */}
+      {(isRtw ? showroomMetrics.totalPieces > 0 || orders.length > 0 : orders.length > 0) &&
+        (teamSnapshot.length === 0 ? (
+          <div className={pageStyles.teamInviteCard}>
+            <div className={pageStyles.teamInviteLeft}>
+              <div className={pageStyles.teamInviteIconWrap}>
+                <Symbol name={isRtw ? 'storefront' : 'group_add'} size={18} />
+              </div>
+              <div>
+                <span className={pageStyles.teamInviteTitle}>
+                  {isRtw ? 'Add Sales & Store Staff' : 'Invite Your Workshop Team'}
+                </span>
+                <span className={pageStyles.teamInviteSub}>
+                  {isRtw
+                    ? 'Invite cashiers and attendants to manage counter sales'
+                    : 'Assign garments by specialty & track completed pieces'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={pageStyles.teamInviteBtn}
+              onClick={() => onNavigate(ROUTES.settingsStaff)}
+            >
+              Add Team
+            </button>
+          </div>
+        ) : (
+          <section className={styles.panelCard} aria-label="Team workload">
+            <div className={styles.sectionHeader}>
+              <div className={styles.sectionTitleGroup}>
+                <Symbol name="group" size={17} className={styles.sectionIcon} />
+                <h2 className={styles.sectionTitle}>{isRtw ? 'Store Staff' : 'Team Workload'}</h2>
+                <span className={styles.sectionCountBadge}>{teamSnapshot.length}</span>
+                {!showRtwView && unassignedActiveCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.unassignedCueBtn}
+                    onClick={() => onNavigate(ROUTES.production)}
+                  >
+                    <Symbol name="warning" size={13} />
+                    <span>
+                      {unassignedActiveCount} unassigned {unassignedActiveCount === 1 ? 'order' : 'orders'}
+                    </span>
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className={styles.sectionActionLink}
+                onClick={() => onNavigate(ROUTES.settingsStaff)}
+              >
+                <span>Manage Team</span>
+                <Symbol name="chevron_right" size={14} />
+              </button>
+            </div>
+
+            <div className={styles.teamCardGrid}>
+              {visibleTeamSnapshot.map(({ staff, active, overdue, completed }) => (
+                <button
+                  key={staff.uid}
+                  type="button"
+                  className={styles.teamRow}
+                  onClick={() => onNavigate(isRtw ? ROUTES.settingsStaff : `/production?staff=${staff.uid}`)}
+                >
+                  <div className={styles.teamRowLeft}>
+                    {staff.avatarUrl ? (
+                      <Image
+                        src={staff.avatarUrl}
+                        alt=""
+                        width={34}
+                        height={34}
+                        className={styles.teamAvatarImg}
+                      />
+                    ) : (
+                      <div className={styles.teamAvatarFallback}>{staff.name?.[0] || 'S'}</div>
+                    )}
+                    <div className={styles.teamMeta}>
+                      <span className={styles.teamName}>{staff.name}</span>
+                      <span className={styles.teamSub}>
+                        {CRAFT_ROLE_LABELS[staff.craftRole || 'tailor']} · {completed} done
+                      </span>
+                    </div>
+                  </div>
+                  <div className={styles.teamRowRight}>
+                    {active === 0 ? (
+                      <span className={styles.teamAvailablePill}>Available</span>
+                    ) : (
+                      <span className={styles.teamActivePill}>{active} active</span>
+                    )}
+                    {overdue > 0 && <span className={styles.teamOverduePill}>{overdue} late</span>}
+                  </div>
+                </button>
+              ))}
+            </div>
+
+            {hiddenTeamCount > 0 && (
+              <button
+                type="button"
+                className={styles.sectionActionLink}
+                style={{ alignSelf: 'center', marginTop: '2px' }}
+                onClick={() => onNavigate(ROUTES.settingsStaff)}
+              >
+                <span>View all {teamSnapshot.length} team members</span>
+                <Symbol name="chevron_right" size={14} />
+              </button>
+            )}
+          </section>
+        ))}
     </div>
   );
 }

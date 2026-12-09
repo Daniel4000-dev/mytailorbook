@@ -28,7 +28,7 @@ import styles from './OfflineSyncManager.module.css';
 export default function OfflineSyncManager() {
   const { showToast } = useToast();
   const { refreshShop, activeBranchId, currentShop } = useData();
-  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [isOnline, setIsOnline] = useState(true);
   const [pendingCount, setPendingCount] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const syncingRef = useRef(false);
@@ -165,7 +165,8 @@ export default function OfflineSyncManager() {
   }, [activeBranchId, currentShop?.id, currentShop?.orgId, refreshShop, showToast]);
 
   useEffect(() => {
-    // Initial check
+    // Initial check (post-hydration so SSR and client initial render always match)
+    setIsOnline(navigator.onLine);
     setPendingCount(getPendingCount());
 
     const handleOnline = () => {

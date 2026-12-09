@@ -79,7 +79,9 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
     const todayStr = new Date().toISOString().split('T')[0];
     return orders.filter((o) => {
       if (!o.dueDate || o.status === 'Delivered') return false;
-      const dueStr = new Date(o.dueDate).toISOString().split('T')[0];
+      const d = new Date(o.dueDate);
+      if (Number.isNaN(d.getTime())) return false;
+      const dueStr = d.toISOString().split('T')[0];
       return dueStr === todayStr;
     }).length;
   }, [orders]);

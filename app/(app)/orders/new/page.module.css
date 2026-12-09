@@ -1033,17 +1033,14 @@
      normal-flow content does, so it can't drift regardless of scrollbar
      width. */
   .summaryBarWrap {
-    left: calc(280px + 220px);
+    left: 220px;
     right: 0;
     width: auto;
   }
 
-  /* Matches the sidebar's own collapsed-width breakpoint (see
-     app/(app)/layout.module.css .appShell.sidebarCollapsed) — read via
-     useSidebar() and passed down as data-collapsed since this element is
-     portaled outside the sidebar's own DOM subtree. */
+  /* Matches the wizard step rail width now that desktop uses top navigation */
   .summaryBarWrap[data-collapsed='true'] {
-    left: calc(80px + 220px);
+    left: 220px;
   }
 
   .summaryBar {

@@ -12,6 +12,7 @@ import { useTheme, syncThemeColor } from '@/contexts/ThemeContext';
 import BottomNav from '@/components/layout/BottomNav/BottomNav';
 import FAB from '@/components/ui/FAB/FAB';
 import SidebarMenu from '@/components/layout/SidebarMenu/SidebarMenu';
+import DesktopTopNav from '@/components/layout/DesktopTopNav/DesktopTopNav';
 import LogoutOverlay from '@/components/layout/LogoutOverlay/LogoutOverlay';
 import InstallPrompt from '@/components/pwa/InstallPrompt/InstallPrompt';
 import NotificationPrompt from '@/components/notifications/NotificationPrompt/NotificationPrompt';
@@ -140,6 +141,8 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
       <div
         className={`${styles.appShell} ${isMenuOpen ? styles.menuOpen : ''} ${isCollapsed ? styles.sidebarCollapsed : ''}`}
       >
+        {/* Vercel-style Desktop Top Navigation (strictly hidden below 1024px) */}
+        <DesktopTopNav />
         <main className={`${styles.main} ${isTransactional ? styles.mainTransactional : ''}`}>
           <PageEnter key={pathname}>{children}</PageEnter>
         </main>

@@ -19,6 +19,8 @@ export default function BrandIcon({ className, alt = '' }: { className?: string;
         alt={alt}
         width={642}
         height={662}
+        sizes="64px"
+        priority
         className={`brandIconLight ${className ?? ''}`}
       />
       <Image
@@ -26,6 +28,8 @@ export default function BrandIcon({ className, alt = '' }: { className?: string;
         alt={alt}
         width={642}
         height={662}
+        sizes="64px"
+        priority
         className={`brandIconDark ${className ?? ''}`}
       />
     </>

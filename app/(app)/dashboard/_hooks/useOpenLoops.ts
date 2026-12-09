@@ -86,7 +86,10 @@ export function computeOpenLoops(
   const needsUpdateOrders = activeOrders.filter((o) => {
     // Overdue or Due Today
     if (isOverdue(o)) return true;
-    if (o.dueDate && new Date(o.dueDate).toISOString().split('T')[0] === todayStr) return true;
+    if (o.dueDate) {
+      const dueD = new Date(o.dueDate);
+      if (!Number.isNaN(dueD.getTime()) && dueD.toISOString().split('T')[0] === todayStr) return true;
+    }
 
     // Stale (No status change in 3 days)
     const lastStatus = o.statusHistory && o.statusHistory.length > 0 ? o.statusHistory[o.statusHistory.length - 1] : null;
@@ -105,7 +108,8 @@ export function computeOpenLoops(
     const topOrder = sortedUrgent[0];
     const clientName = topOrder.customerName || customers.find((c) => c.id === topOrder.customerId)?.fullName || 'Client';
     const isLate = isOverdue(topOrder);
-    const isDueToday = topOrder.dueDate && new Date(topOrder.dueDate).toISOString().split('T')[0] === todayStr;
+    const topDueD = topOrder.dueDate ? new Date(topOrder.dueDate) : null;
+    const isDueToday = Boolean(topDueD && !Number.isNaN(topDueD.getTime()) && topDueD.toISOString().split('T')[0] === todayStr);
 
     let title = '';
     if (isLate) {

@@ -1,316 +1,876 @@
+/* ============================================================
+   Owner Dashboard — Desktop Executive Workspace
+   Aligned to DesktopTopNav's 1360px container, native Light & Dark Mode
+   ============================================================ */
+
 .content {
   display: flex;
   flex-direction: column;
-  gap: var(--sf-space-md);
+  gap: 20px;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 4px 4px 28px;
 }
 
-/* ── Hero panel ─────────────────────────────────────────────────
-   Unified Atelier Sartorial Command Center with luxury woven twill weave,
-   engraved pick-stitch perimeter, and gold hallmark selvedge strip. */
+/* ── Row 1: Top Bento Grid (7fr Hero / 5fr 2x2 KPIs) ── */
+.topBento {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+/* Signature Dark Indigo Hero Card (Proportioned Executive Edition) */
 .hero {
   background-color: #1E1B4B;
   background-image:
-    /* Specular corner caustic illumination */
     radial-gradient(ellipse 75% 55% at 85% -10%, rgba(129, 140, 248, 0.28), transparent 70%),
     radial-gradient(ellipse 55% 45% at 10% 110%, rgba(67, 56, 202, 0.35), transparent 65%),
-    /* Sartorial herringbone / fine worsted twill micro-weave */
-    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.024) 0px, rgba(255, 255, 255, 0.024) 1px, transparent 1px, transparent 7px),
-    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 1px, transparent 1px, transparent 7px),
-    /* Royal indigo studio gradient */
-    linear-gradient(155deg, #1E1B4B 0%, #312E81 50%, #4338CA 100%);
-  border-radius: var(--sf-radius-2xl);
-  padding: 16px 22px 14px;
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.022) 0px, rgba(255, 255, 255, 0.022) 1px, transparent 1px, transparent 7px),
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.016) 0px, rgba(255, 255, 255, 0.016) 1px, transparent 1px, transparent 7px),
+    linear-gradient(150deg, #1E1B4B 0%, #312E81 52%, #4338CA 100%);
+  border-radius: 20px;
+  padding: 22px 24px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 18px;
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    inset 0 1.5px 2px rgba(255, 255, 255, 0.28),
-    inset 0 -2px 4px rgba(0, 0, 0, 0.5),
-    0 12px 36px rgba(30, 27, 75, 0.32);
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
+    0 12px 32px rgba(30, 27, 75, 0.22);
 }
 
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -40%;
-  right: -20%;
-  width: 70%;
-  height: 140%;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.3) 0%, transparent 65%);
-  pointer-events: none;
-}
-
-/* Tailor's Hand-Basting Pick-Stitch Inset Perimeter */
 .heroStitchBorder {
   position: absolute;
-  inset: 6px;
-  border-radius: calc(var(--sf-radius-2xl) - 4px);
-  border: 1px dashed rgba(255, 255, 255, 0.18);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  inset: 7px;
+  border-radius: 15px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
   pointer-events: none;
   z-index: 1;
 }
 
-/* Sartorial Watermark Crest Engraved in Background */
 .heroWatermark {
   position: absolute;
-  top: -15px;
-  right: -15px;
-  width: 220px;
-  height: 220px;
+  top: -18px;
+  right: -18px;
+  width: 210px;
+  height: 210px;
   pointer-events: none;
-  opacity: 0.1;
+  opacity: 0.09;
   z-index: 0;
   transform: rotate(-5deg);
 }
 
-.heroTop {
+.heroHeaderRow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--sf-space-lg);
+  gap: 12px;
   position: relative;
   z-index: 2;
 }
 
 .heroIdentity {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
-  flex: 1;
-}
-
-.heroEyebrow {
-  font-size: var(--sf-text-xs);
-  font-weight: var(--sf-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--sf-tracking-caps);
-  color: var(--sf-nav-icon);
 }
 
 .heroShopName {
   font-family: var(--sf-font-heading);
-  font-size: 1.15rem;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: var(--sf-tracking-display);
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.heroPrimaryStat {
+.heroModeTag {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 2px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.hybridToggle {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.hybridToggleBtn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all var(--sf-transition-fast);
+}
+
+.hybridToggleBtnActive {
+  background: #ffffff;
+  color: #1E1B4B;
+}
+
+.heroMetricBlock {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  text-align: right;
-  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 6px;
+  position: relative;
+  z-index: 2;
 }
 
 .heroPrimaryLabelRow {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  justify-content: flex-end;
 }
 
 .heroPrimaryLabel {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .heroPrivacyBtn {
   background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--sf-radius-full);
-  color: rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.88);
   cursor: pointer;
-  padding: 4px 7px;
+  padding: 3px 7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
-  transition: all var(--sf-transition-fast);
+  transition: background-color var(--sf-transition-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .heroPrivacyBtn:hover {
     background: rgba(255, 255, 255, 0.22);
     color: #ffffff;
-    transform: scale(1.05);
   }
 }
 
-.heroPrivacyBtn:active {
-  background: rgba(255, 255, 255, 0.28);
-  transform: scale(0.92);
-}
-
-.heroPrimaryValue {
+.heroPrimaryValueBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
   font-family: var(--sf-font-numeric);
-  font-size: clamp(1.85rem, 3vw, 2.6rem);
+  font-size: clamp(2rem, 3.2vw, 2.75rem);
   line-height: 1.05;
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.03em;
   color: #ffffff;
-  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  text-align: left;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
+  transition: opacity var(--sf-transition-fast);
 }
 
-.heroMain {
+@media (hover: hover) and (pointer: fine) {
+  .heroPrimaryValueBtn:hover {
+    opacity: 0.9;
+  }
+}
+
+.heroFooter {
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  position: relative;
+  z-index: 2;
+}
+
+.goalBlock {
   display: flex;
   flex-direction: column;
-  position: relative;
-  z-index: 1;
+  gap: 8px;
 }
 
-.heroStatRow {
+.goalMetaRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  background: rgba(10, 8, 30, 0.45);
-  border-radius: var(--sf-radius-lg);
-  padding: 8px 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.18);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.55);
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, 0.55),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.1),
-    0 4px 16px rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.9);
 }
 
-.heroStat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.goalLabel {
+  font-weight: 500;
 }
 
-.heroStatLabelRow {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.heroStatLabel {
-  font-size: 9.5px;
-  font-weight: var(--sf-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: var(--sf-tracking-caps);
-  color: var(--sf-nav-icon);
-}
-
-.heroStatValue {
+.goalNums {
   font-family: var(--sf-font-numeric);
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #ffffff;
+  font-weight: 600;
 }
 
-/* Same red already used for .alertCard elsewhere on this page — not a
-   new color, just reused for the same "needs attention" meaning. */
-.heroStatDanger {
-  color: #F87171;
+.goalTrack {
+  width: 100%;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
 }
 
-.heroStatDue {
-  color: var(--sf-text-gold);
+.goalFill {
+  height: 100%;
+  background: #ffffff;
+  border-radius: 999px;
+  transition: width 0.4s ease-out;
 }
 
-.heroStatPrivacyBtn {
-  background: transparent;
-  border: none;
-  color: var(--sf-nav-icon);
-  cursor: pointer;
+.goalPromptRow {
   display: flex;
   align-items: center;
-  transition: color var(--sf-transition-fast), transform var(--sf-transition-fast);
-}
-
-.heroStatPrivacyBtn:active {
-  transform: scale(0.9);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .heroStatPrivacyBtn:hover {
-    color: #ffffff;
-  }
-}
-
-.heroStatDivider {
-  width: 1px;
-  height: 22px;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-/* Team Snapshot (wider, the actionable column) beside Needs Attention
-   (narrower, a scannable feed) — a real two-column dashboard instead of
-   one long stack, now that there's width to spare. */
-.twoCol {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
-  gap: var(--sf-space-xl);
-  align-items: start;
-}
-
-.mainCol {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.rail {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.teamGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  justify-content: space-between;
   gap: 12px;
 }
 
-.hybridToggleWrap {
+.goalPromptTitle {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.goalPromptSub {
+  display: block;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  margin-top: 2px;
+}
+
+.heroPillBtn {
+  background: #ffffff;
+  color: #1E1B4B;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--sf-transition-fast), opacity var(--sf-transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .heroPillBtn:hover {
+    opacity: 0.92;
+  }
+}
+
+/* ── 2x2 Crisp Executive KPI Cards (Light & Dark Mode Native) ── */
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--sf-bg-surface);
+  border: 1px solid var(--sf-border-light);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--sf-transition-fast), box-shadow var(--sf-transition-fast), transform var(--sf-transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .kpiCard:hover {
+    border-color: var(--sf-border);
+    box-shadow: var(--sf-shadow-sm);
+    transform: translateY(-1px);
+  }
+}
+
+.kpiHeader {
   display: flex;
   align-items: center;
-  margin-top: 16px;
-  position: relative;
-  z-index: 3;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
 }
 
-.hybridToggle {
+.kpiLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sf-text-secondary);
+}
+
+.kpiIconWrap {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--sf-secondary-container);
+  color: var(--sf-on-secondary-container);
   display: inline-flex;
   align-items: center;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 20px;
-  padding: 3px;
-  gap: 3px;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.hybridToggleBtn {
+.kpiIconDanger {
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--sf-error, #DC2626);
+}
+
+.kpiValue {
+  font-family: var(--sf-font-numeric);
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--sf-text-primary);
+}
+
+.kpiValueAccent {
+  color: var(--sf-brand-primary);
+}
+
+.kpiValueDanger {
+  color: var(--sf-error, #DC2626);
+}
+
+.kpiSub {
+  font-size: 12px;
+  color: var(--sf-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Shared Executive Panel Card & Headers ── */
+.pipelineCard,
+.panelCard {
+  background: var(--sf-bg-surface);
+  border: 1px solid var(--sf-border-light);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sectionTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sectionIcon {
+  color: var(--sf-brand-primary);
+  flex-shrink: 0;
+}
+
+.sectionTitle {
+  font-family: var(--sf-font-heading);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+  margin: 0;
+}
+
+.sectionCountBadge {
+  font-family: var(--sf-font-numeric);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sf-secondary-container);
+  color: var(--sf-on-secondary-container);
+}
+
+.sectionActionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.7);
-  padding: 5px 14px;
-  border-radius: 16px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sf-brand-primary);
+  cursor: pointer;
+  transition: background-color var(--sf-transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sectionActionLink:hover {
+    background: var(--sf-bg-surface-hover);
+  }
+}
+
+/* ── Compact Inline Pipeline Filter Pills inside Active Orders ── */
+.inlinePipelineWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filterPillsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.filterPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--sf-border-light);
+  background: var(--sf-bg-surface-secondary);
+  color: var(--sf-text-secondary);
+  font-family: var(--sf-font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--sf-transition-fast), border-color var(--sf-transition-fast), color var(--sf-transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filterPill:hover {
+    background: var(--sf-bg-surface-hover);
+    border-color: var(--sf-border);
+    color: var(--sf-text-primary);
+  }
+}
+
+.filterPillActive {
+  background: var(--sf-secondary-container);
+  border-color: var(--sf-border);
+  color: var(--sf-on-secondary-container);
+  font-weight: 600;
+}
+
+.filterPillCount {
+  font-family: var(--sf-font-numeric);
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.stageDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.pipelineBar {
+  display: flex;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  overflow: hidden;
+  gap: 2px;
+  background: var(--sf-bg-surface-secondary);
+}
+
+.pipelineSegment {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.stageDocumented { background: #94A3B8; }
+.stageCutting { background: #F59E0B; }
+.stageSewing { background: #4338CA; }
+.stageReady { background: #10B981; }
+
+.inlineGhostBtn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sf-border);
+  background: transparent;
+  color: var(--sf-text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Row 3: Balanced 2-Column Workspace (7fr / 5fr) ── */
+.workspaceGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.mainCol,
+.railCol {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* ── Upcoming & Urgent Orders Table ── */
+.ordersTable {
+  display: flex;
+  flex-direction: column;
+}
+
+.ordersTableHead {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) 104px 104px 110px;
+  gap: 12px;
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--sf-border-light);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--sf-text-tertiary);
+}
+
+.orderRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) 104px 104px 110px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: none;
+  border-bottom: 1px solid var(--sf-border-light);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background-color var(--sf-transition-fast);
+}
+
+.orderRow:last-child {
+  border-bottom: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .orderRow:hover {
+    background: var(--sf-bg-surface-hover);
+  }
+}
+
+.orderClientCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.orderNameLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.orderClientName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rushTag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--sf-error, #DC2626);
+  flex-shrink: 0;
+}
+
+.orderSubMeta {
+  font-size: 12px;
+  color: var(--sf-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stagePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  width: fit-content;
+  background: var(--sf-bg-surface-secondary);
+  color: var(--sf-text-secondary);
+  border: 1px solid var(--sf-border-light);
+}
+
+.pillCutting {
+  background: rgba(245, 158, 11, 0.12);
+  color: #B45309;
+  border-color: rgba(245, 158, 11, 0.22);
+}
+
+.pillSewing {
+  background: var(--sf-secondary-container);
+  color: var(--sf-on-secondary-container);
+  border-color: var(--sf-border);
+}
+
+.pillReady {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.24);
+}
+
+.dueText {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--sf-text-secondary);
+  white-space: nowrap;
+}
+
+.dueOverdue {
+  color: var(--sf-error, #DC2626);
+  font-weight: 700;
+}
+
+.dueToday {
+  color: var(--sf-brand-primary);
+  font-weight: 700;
+}
+
+.orderBalanceOwed {
+  font-family: var(--sf-font-numeric);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.orderBalancePaid {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #059669;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.emptyTableState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 16px;
+  color: var(--sf-text-tertiary);
+  font-size: 13.5px;
+}
+
+.emptyTableState p {
+  margin: 0;
+  max-width: 340px;
+}
+
+.inlinePrimaryBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: none;
+  background: var(--sf-brand-primary);
+  color: var(--sf-text-on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Full-Width Team Workload Grid (Band 3) ── */
+.teamCardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 10px;
+}
+
+.unassignedCueBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.12);
+  color: #B45309;
+  font-family: var(--sf-font-body);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  margin-left: 4px;
+  transition: background-color var(--sf-transition-fast);
 }
 
-.hybridToggleBtnActive {
-  background: #ffffff;
-  color: #1e1b4b;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+@media (hover: hover) and (pointer: fine) {
+  .unassignedCueBtn:hover {
+    background: rgba(245, 158, 11, 0.2);
+  }
+}
+
+.teamAvailablePill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+}
+
+.teamList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.teamRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--sf-border-light);
+  background: var(--sf-bg-surface-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--sf-transition-fast), background-color var(--sf-transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .teamRow:hover {
+    border-color: var(--sf-border);
+    background: var(--sf-bg-surface-hover);
+  }
+}
+
+.teamRowLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.teamAvatarImg {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.teamAvatarFallback {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--sf-secondary-container);
+  color: var(--sf-on-secondary-container);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.teamMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.teamName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teamSub {
+  font-size: 12px;
+  color: var(--sf-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.teamRowRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.teamActivePill {
+  font-family: var(--sf-font-numeric);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sf-secondary-container);
+  color: var(--sf-on-secondary-container);
+}
+
+.teamOverduePill {
+  font-family: var(--sf-font-numeric);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.12);
+  color: var(--sf-error, #DC2626);
 }

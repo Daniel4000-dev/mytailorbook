@@ -1,0 +1,430 @@
+/* Strictly desktop-only (>= 1024px) — mobile viewports stay 100% untouched */
+.header {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .header {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    width: 100%;
+    background-color: var(--sf-bg-surface);
+    border-bottom: 1px solid var(--sf-border-light);
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+  }
+
+  /* ── Row 1: Utility Top Bar ── */
+  .topRow {
+    width: 100%;
+    height: 54px;
+    display: flex;
+    align-items: center;
+  }
+
+  .topRowInner {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .leftCluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brandLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+
+  .brandLogo {
+    height: 26px;
+    width: auto;
+    object-fit: contain;
+  }
+
+  .slash {
+    color: var(--sf-border-strong);
+    font-size: 18px;
+    font-weight: 300;
+    line-height: 1;
+    user-select: none;
+  }
+
+  .shopTitle {
+    font-family: var(--sf-font-heading);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sf-text-primary);
+    text-decoration: none;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 260px;
+  }
+
+  .shopNameSkeleton {
+    display: inline-block;
+    width: 128px;
+    height: 15px;
+    border-radius: 6px;
+    background: linear-gradient(
+      90deg,
+      var(--sf-bg-surface-secondary) 25%,
+      var(--sf-bg-surface-hover) 50%,
+      var(--sf-bg-surface-secondary) 75%
+    );
+    background-size: 200% 100%;
+    animation: topNavShimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes topNavShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shopNameSkeleton,
+    .avatarSkeleton {
+      animation: none;
+    }
+  }
+
+  .branchSelect {
+    margin-left: 4px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--sf-border-light);
+    background: var(--sf-bg-surface-secondary);
+    color: var(--sf-text-primary);
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+
+  .onlinePill {
+    margin-left: 4px;
+    transform: scale(0.9);
+    transform-origin: left center;
+  }
+
+  .rightCluster {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .primaryCta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: var(--sf-brand-primary);
+    color: var(--sf-text-on-accent);
+    font-family: var(--sf-font-body);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    letter-spacing: -0.005em;
+    transition: background-color var(--sf-transition-fast), transform var(--sf-transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .primaryCta:hover {
+      background: var(--sf-brand-primary-hover);
+      color: var(--sf-text-on-accent);
+    }
+  }
+
+  .primaryCta:active {
+    transform: scale(0.97);
+  }
+
+  .iconBtn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--sf-border-light);
+    background: var(--sf-bg-surface);
+    color: var(--sf-text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    transition: background-color var(--sf-transition-fast), color var(--sf-transition-fast), border-color var(--sf-transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .iconBtn:hover {
+      background: var(--sf-bg-surface-hover);
+      color: var(--sf-text-primary);
+      border-color: var(--sf-border);
+    }
+  }
+
+  .iconBtnActive {
+    background: var(--sf-secondary-container);
+    color: var(--sf-on-secondary-container);
+    border-color: var(--sf-border);
+  }
+
+  .profileWrap {
+    position: relative;
+  }
+
+  .avatarBtn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    border: 1px solid var(--sf-border);
+    background: var(--sf-brand-primary);
+    color: var(--sf-text-on-accent);
+    font-family: var(--sf-font-body);
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0;
+    cursor: pointer;
+    transition: transform var(--sf-transition-fast), box-shadow var(--sf-transition-fast);
+  }
+
+  .avatarBtnLogo {
+    background: var(--sf-bg-surface);
+  }
+
+  .avatarLogoImg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .avatarSkeleton {
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(
+      90deg,
+      var(--sf-bg-surface-secondary) 25%,
+      var(--sf-bg-surface-hover) 50%,
+      var(--sf-bg-surface-secondary) 75%
+    );
+    background-size: 200% 100%;
+    animation: topNavShimmer 1.4s ease-in-out infinite;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .avatarBtn:hover {
+      box-shadow: 0 0 0 3px var(--sf-secondary-container);
+    }
+  }
+
+  .dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 224px;
+    background: var(--sf-bg-surface);
+    border: 1px solid var(--sf-border);
+    border-radius: 12px;
+    box-shadow: var(--sf-shadow-lg);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    z-index: 200;
+  }
+
+  .dropdownHeader {
+    padding: 8px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .dropdownName {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--sf-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .dropdownRole {
+    font-size: 12px;
+    color: var(--sf-text-tertiary);
+  }
+
+  .dropdownDivider {
+    height: 1px;
+    background: var(--sf-border-light);
+    margin: 4px 0;
+  }
+
+  .dropdownItem {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--sf-text-primary);
+    font-family: var(--sf-font-body);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--sf-transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dropdownItem:hover {
+      background: var(--sf-bg-surface-hover);
+    }
+  }
+
+  .dropdownDanger {
+    color: var(--sf-error, #DC2626);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .dropdownDanger:hover {
+      background: var(--sf-error-bg, rgba(220, 38, 38, 0.08));
+      color: var(--sf-error, #DC2626);
+    }
+  }
+
+  /* ── Row 2: Vercel-Style Primary Horizontal Tab Bar ── */
+  .tabRow {
+    width: 100%;
+    height: 44px;
+    display: flex;
+    align-items: stretch;
+  }
+
+  .tabRowInner {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .tabLink {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 12px;
+    font-family: var(--sf-font-body);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--sf-text-secondary);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--sf-transition-fast);
+  }
+
+  .tabLink::before {
+    content: '';
+    position: absolute;
+    inset: 6px 2px;
+    border-radius: 7px;
+    background: transparent;
+    transition: background-color var(--sf-transition-fast);
+    z-index: -1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .tabLink:hover {
+      color: var(--sf-text-primary);
+    }
+    .tabLink:hover::before {
+      background: var(--sf-bg-surface-hover);
+    }
+  }
+
+  .tabLinkActive {
+    color: var(--sf-text-primary);
+    font-weight: 600;
+  }
+
+  .tabLinkActive::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--sf-brand-primary);
+  }
+
+  /* ── Row 3: Contextual Section Sub-Navigation ── */
+  .subRow {
+    width: 100%;
+    border-top: 1px solid var(--sf-border-light);
+    background: var(--sf-bg-surface-secondary);
+  }
+
+  .subRowInner {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 6px 28px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .subLink {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-family: var(--sf-font-body);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--sf-text-secondary);
+    text-decoration: none;
+    transition: background-color var(--sf-transition-fast), color var(--sf-transition-fast);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .subLink:hover {
+      background: var(--sf-bg-surface-hover);
+      color: var(--sf-text-primary);
+    }
+  }
+
+  .subLinkActive {
+    background: var(--sf-secondary-container);
+    color: var(--sf-on-secondary-container);
+    font-weight: 600;
+  }
+}
+
