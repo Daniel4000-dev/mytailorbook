@@ -51,7 +51,14 @@ export default function CustomerProfilePage({ params }: { params: Promise<{ id: 
 
   if (authLoading || !isLoaded) {
     return (
-      <PageLayout className={styles.page} header={<TopBar title="Customer Details" showBack onBack={() => router.push(ROUTES.customers)} />}>
+      <PageLayout
+        className={styles.page}
+        header={
+          <div className={styles.mobileHeaderOnly}>
+            <TopBar title="Customer Details" showBack onBack={() => router.push(ROUTES.customers)} />
+          </div>
+        }
+      >
         <CustomerDetailSkeleton />
       </PageLayout>
     );
@@ -451,26 +458,56 @@ function CustomerProfileContent({
     <PageLayout
       className={styles.page}
       header={
-        <TopBar
-          title="Client Profile"
-          showBack
-          onBack={() => router.push(ROUTES.customers)}
-          rightAction={
-            <button
-              type="button"
-              className={styles.topEditPillBtn}
-              onClick={() => setEditOpen(true)}
-              aria-label="Edit client profile"
-            >
-              <Symbol name="edit" size={14} />
-              <span>Edit</span>
-            </button>
-          }
-        />
+        <div className={styles.mobileHeaderOnly}>
+          <TopBar
+            title="Client Profile"
+            showBack
+            onBack={() => router.push(ROUTES.customers)}
+            rightAction={
+              <button
+                type="button"
+                className={styles.topEditPillBtn}
+                onClick={() => setEditOpen(true)}
+                aria-label="Edit client profile"
+              >
+                <Symbol name="edit" size={14} />
+                <span>Edit</span>
+              </button>
+            }
+          />
+        </div>
       }
     >
-      <div className={styles.profileBar}>
-        {/* ── 1. Streamlined Luxury Client Dossier Hero ── */}
+      <div className={styles.desktopCanvas}>
+        {/* ── Desktop-Only Breadcrumb Header (>= 1024px) ── */}
+        <header className={styles.desktopBreadcrumbBar}>
+          <div className={styles.desktopBreadcrumbLeft}>
+            <button
+              type="button"
+              className={styles.desktopBackLink}
+              onClick={() => router.push(ROUTES.customers)}
+            >
+              <Symbol name="arrow_back" size={16} />
+              <span>Customers</span>
+            </button>
+            <span className={styles.desktopBreadcrumbSep} aria-hidden="true">/</span>
+            <span className={styles.desktopBreadcrumbCurrent}>{customer.fullName}</span>
+          </div>
+          <div className={styles.desktopBreadcrumbActions}>
+            <button
+              type="button"
+              className={styles.desktopEditBtn}
+              onClick={() => setEditOpen(true)}
+            >
+              <Symbol name="edit" size={15} />
+              <span>Edit Client</span>
+            </button>
+          </div>
+        </header>
+
+        <div className={styles.desktopWorkspaceGrid}>
+          <div className={styles.profileBar}>
+            {/* ── 1. Streamlined Client Summary Hero ── */}
         <section className={styles.executiveCard}>
           <div className={styles.cardMainRow}>
             <div className={styles.avatarWrap}>
@@ -643,51 +680,52 @@ function CustomerProfileContent({
             </a>
           </div>
         </section>
+          </div>
 
-        {/* ── 2. Segmented Rail Tab Bar ── */}
-        <div className={styles.segmentTabBar} role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'measurements'}
-            className={`${styles.segmentTabBtn} ${activeTab === 'measurements' ? styles.segmentTabActive : ''}`}
-            onClick={() => setActiveTab('measurements')}
-          >
-            <Symbol name="straighten" size={15} />
-            <span>Measurements</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'orders'}
-            className={`${styles.segmentTabBtn} ${activeTab === 'orders' ? styles.segmentTabActive : ''}`}
-            onClick={() => setActiveTab('orders')}
-          >
-            <Symbol name="inventory_2" size={15} />
-            <span>Orders {custOrders.length > 0 ? `(${custOrders.length})` : ''}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'fabrics'}
-            className={`${styles.segmentTabBtn} ${activeTab === 'fabrics' ? styles.segmentTabActive : ''}`}
-            onClick={() => setActiveTab('fabrics')}
-          >
-            <Symbol name="texture" size={15} />
-            <span>Fabrics {(customer.fabrics || []).length > 0 ? `(${(customer.fabrics || []).length})` : ''}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'fits'}
-            className={`${styles.segmentTabBtn} ${activeTab === 'fits' ? styles.segmentTabActive : ''}`}
-            onClick={() => setActiveTab('fits')}
-          >
-            <Symbol name="checkroom" size={15} />
-            <span>Style Fits {profileEntries.length > 0 ? `(${profileEntries.length})` : ''}</span>
-          </button>
-        </div>
-      </div>
+          <div className={styles.workspaceMain}>
+            {/* ── 2. Segmented Rail Tab Bar ── */}
+            <div className={styles.segmentTabBar} role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'measurements'}
+                className={`${styles.segmentTabBtn} ${activeTab === 'measurements' ? styles.segmentTabActive : ''}`}
+                onClick={() => setActiveTab('measurements')}
+              >
+                <Symbol name="straighten" size={15} />
+                <span>Measurements</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'orders'}
+                className={`${styles.segmentTabBtn} ${activeTab === 'orders' ? styles.segmentTabActive : ''}`}
+                onClick={() => setActiveTab('orders')}
+              >
+                <Symbol name="inventory_2" size={15} />
+                <span>Orders {custOrders.length > 0 ? `(${custOrders.length})` : ''}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'fabrics'}
+                className={`${styles.segmentTabBtn} ${activeTab === 'fabrics' ? styles.segmentTabActive : ''}`}
+                onClick={() => setActiveTab('fabrics')}
+              >
+                <Symbol name="texture" size={15} />
+                <span>Fabrics {(customer.fabrics || []).length > 0 ? `(${(customer.fabrics || []).length})` : ''}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'fits'}
+                className={`${styles.segmentTabBtn} ${activeTab === 'fits' ? styles.segmentTabActive : ''}`}
+                onClick={() => setActiveTab('fits')}
+              >
+                <Symbol name="checkroom" size={15} />
+                <span>Style Fits {profileEntries.length > 0 ? `(${profileEntries.length})` : ''}</span>
+              </button>
+            </div>
 
       {/* ── TAB 1: MEASUREMENTS ── */}
       {activeTab === 'measurements' && (
@@ -967,8 +1005,10 @@ function CustomerProfileContent({
 
           {/* Delete Customer */}
           <section className={styles.dangerZone}>
-            <h3 className={styles.dangerZoneTitle}>Delete Customer</h3>
-            <p className={styles.dangerZoneHint}>Permanently remove this customer record and their measurements.</p>
+            <div className={styles.dangerZoneText}>
+              <h3 className={styles.dangerZoneTitle}>Delete Customer</h3>
+              <p className={styles.dangerZoneHint}>Permanently remove this customer record and their measurements.</p>
+            </div>
             <Button variant="danger" fullWidth onClick={() => setConfirmingDelete(true)}>
               <Symbol name="delete" /> Delete Customer
             </Button>
@@ -1037,6 +1077,9 @@ function CustomerProfileContent({
           </section>
         </div>
       )}
+          </div>
+        </div>
+      </div>
 
       <ConfirmDialog
         isOpen={confirmingDelete}

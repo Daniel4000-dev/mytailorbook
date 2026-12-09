@@ -1721,3 +1721,274 @@
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   }
 }
+
+/* ============================================================
+   Desktop 2-Column Client Workspace (>= 1024px)
+   Aligned to 1360px canvas matching DesktopTopNav & Dashboard.
+   Mobile (< 1024px) remains 100% untouched via display: contents.
+   ============================================================ */
+.mobileHeaderOnly {
+  display: block;
+}
+
+.desktopCanvas,
+.desktopWorkspaceGrid,
+.workspaceMain {
+  display: contents;
+}
+
+.desktopBreadcrumbBar {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileHeaderOnly {
+    display: none;
+  }
+
+  .desktopCanvas {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding-top: 4px;
+  }
+
+  .desktopBreadcrumbBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .desktopBreadcrumbLeft {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .desktopBackLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    margin-left: -10px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--sf-text-secondary);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .desktopBackLink:hover {
+    background: var(--sf-bg-surface-hover, rgba(15, 23, 42, 0.05));
+    color: var(--sf-text-primary);
+  }
+
+  .desktopBreadcrumbSep {
+    color: var(--sf-text-tertiary);
+    font-size: 13px;
+  }
+
+  .desktopBreadcrumbCurrent {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sf-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .desktopBreadcrumbActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .desktopEditBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--sf-border-light);
+    background: var(--sf-bg-surface);
+    color: var(--sf-text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .desktopEditBtn:hover {
+    background: var(--sf-bg-surface-hover);
+    border-color: var(--sf-brand-primary, #4338CA);
+  }
+
+  .desktopNewOrderBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 15px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--sf-brand-primary, #4338CA);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    transition: background-color 0.14s ease, box-shadow 0.14s ease;
+  }
+
+  .desktopNewOrderBtn:hover {
+    background: var(--sf-brand-primary-hover, #3730A3);
+    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.24);
+  }
+
+  .desktopWorkspaceGrid {
+    display: grid;
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+    width: 100%;
+  }
+
+  .profileBar {
+    position: sticky;
+    top: 112px;
+    gap: 16px;
+  }
+
+  .executiveCard {
+    border-radius: 16px;
+    padding: 20px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+
+  .name {
+    font-size: 20px;
+    white-space: normal;
+  }
+
+  .statBoxVal {
+    font-size: 17px;
+  }
+
+  .actionCommandStrip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .workspaceMain {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .segmentTabBar {
+    width: fit-content;
+    max-width: 100%;
+    padding: 4px;
+    border-radius: 12px;
+  }
+
+  .segmentTabBtn {
+    padding: 8px 16px;
+    border-radius: 9px;
+  }
+
+  .measurementDossierCard {
+    border-radius: 16px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+
+  .statsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .statCardWide {
+    grid-column: auto;
+  }
+
+  .orderList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .orderCard {
+    border-radius: 14px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .fabricGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .fitsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  /* Sticky left rail already carries the primary New Order CTA */
+  .orderActionRow {
+    display: none;
+  }
+
+  /* Compact horizontal Danger Zone on desktop instead of a 900px-wide red bar */
+  .dangerZone {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px;
+  }
+
+  .dangerZoneText {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .dangerZoneHint {
+    margin-bottom: 0;
+  }
+
+  .dangerZone > button {
+    width: auto !important;
+    flex-shrink: 0;
+  }
+}
+
+:global([data-theme='dark']) .secondaryActionBtnWhatsApp {
+  background: rgba(37, 211, 102, 0.14);
+  border-color: rgba(37, 211, 102, 0.32);
+  border-top-color: rgba(37, 211, 102, 0.42);
+  color: #4ADE80;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .secondaryActionBtnWhatsApp {
+    background: rgba(37, 211, 102, 0.14);
+    border-color: rgba(37, 211, 102, 0.32);
+    border-top-color: rgba(37, 211, 102, 0.42);
+    color: #4ADE80;
+  }
+}

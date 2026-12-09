@@ -1903,3 +1903,545 @@
   background: rgba(255, 255, 255, 0.12);
   color: var(--sf-text-primary);
 }
+
+/* ============================================================
+   Desktop Workspace Layout (>= 1024px)
+   Aligned to 1360px canvas matching DesktopTopNav & Dashboard.
+   Mobile (< 1024px) remains 100% untouched.
+   ============================================================ */
+.mobileHeaderOnly {
+  display: block;
+}
+
+.desktopCanvas {
+  display: contents;
+}
+
+.desktopPageHeader,
+.desktopTableCard {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .emptyPageContent {
+    max-height: none;
+    overflow: visible !important;
+  }
+
+  .mobileHeaderOnly {
+    display: none;
+  }
+
+  .desktopCanvas {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding-top: 4px;
+  }
+
+  .desktopPageHeader {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    padding-bottom: 2px;
+  }
+
+  .desktopPageHeaderLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .desktopTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .desktopPageTitle {
+    margin: 0;
+    font-family: var(--sf-font-heading);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: var(--sf-text-primary);
+    line-height: 1.15;
+  }
+
+  .desktopCountBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: var(--sf-bg-surface-secondary, rgba(15, 23, 42, 0.05));
+    border: 1px solid var(--sf-border-light);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sf-text-secondary);
+  }
+
+  .desktopPageSubtitle {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--sf-text-secondary);
+    line-height: 1.4;
+  }
+
+  .desktopPageHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .desktopAddBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--sf-brand-primary, #4338CA);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .desktopAddBtn:hover {
+    background: var(--sf-brand-primary-hover, #3730A3);
+    box-shadow: 0 4px 12px rgba(67, 56, 202, 0.24);
+  }
+
+  .desktopAddBtn:active {
+    transform: translateY(1px);
+  }
+
+  /* Crisp Vercel/Linear-grade KPI cards on desktop */
+  .kpiGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .kpiCard {
+    border-radius: 14px;
+    padding: 16px 18px;
+    gap: 10px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .kpiCard:hover {
+    border-color: var(--sf-border-hover, rgba(67, 56, 202, 0.3));
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+  }
+
+  .kpiVal {
+    font-size: 26px;
+  }
+
+  .kpiLabel {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Unified Desktop Filter Toolbar */
+  .searchBarRow {
+    margin-bottom: 0;
+    gap: 12px;
+  }
+
+  .searchBarPill {
+    max-width: 460px;
+    border-radius: 10px;
+    height: 40px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+
+  .genderSegment {
+    border-radius: 10px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: none;
+    margin-left: auto;
+  }
+
+  .genderSegmentBtn {
+    border-radius: 7px;
+    padding: 6px 13px;
+  }
+
+  .filterActionBtn {
+    border-radius: 10px;
+    height: 40px;
+    border: 1px solid var(--sf-border-light);
+    box-shadow: none;
+  }
+
+  .styleLeadRail {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  /* Hide mobile card feed & mobile load-more on desktop */
+  .customerFeed,
+  .loadMoreBtn {
+    display: none;
+  }
+
+  /* Desktop Clients Data Table */
+  .desktopTableCard {
+    display: block;
+    background: var(--sf-bg-surface);
+    border: 1px solid var(--sf-border-light);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  }
+
+  .desktopTableWrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .desktopTable {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .desktopTable thead th {
+    padding: 12px 18px;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--sf-text-tertiary);
+    background: var(--sf-bg-surface-secondary, rgba(15, 23, 42, 0.02));
+    border-bottom: 1px solid var(--sf-border-light);
+    white-space: nowrap;
+  }
+
+  .tableSortBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+
+  .tableSortBtnRight {
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+
+  .tableSortBtn:hover,
+  .tableSortBtnActive {
+    color: var(--sf-text-primary);
+  }
+
+  .tableSortArrow {
+    font-size: 11px;
+    opacity: 0.55;
+  }
+
+  .tableSortBtnActive .tableSortArrow {
+    opacity: 1;
+    color: var(--sf-brand-primary, #4338CA);
+  }
+
+  /* Crisp Outbound Lead card on desktop (buttons stay compact, not 1200px wide) */
+  .outboundLeadCard {
+    margin-bottom: 0;
+    padding: 16px 20px;
+  }
+
+  .outboundPrimaryBtn {
+    flex: 0 0 auto;
+    padding: 0 18px;
+    height: 36px;
+  }
+
+  .outboundSecondaryBtn {
+    height: 36px;
+    padding: 0 14px;
+  }
+
+  .thRight,
+  .tdRight {
+    text-align: right;
+  }
+
+  .desktopTableRow {
+    cursor: pointer;
+    transition: background-color 0.14s ease;
+    border-bottom: 1px solid var(--sf-border-light);
+  }
+
+  .desktopTableRow:last-child {
+    border-bottom: none;
+  }
+
+  .desktopTableRow:hover {
+    background: var(--sf-bg-surface-hover, rgba(79, 70, 229, 0.035));
+  }
+
+  .desktopTableRow:focus-visible {
+    outline: 2px solid var(--sf-brand-primary, #4338CA);
+    outline-offset: -2px;
+  }
+
+  .desktopTable tbody td {
+    padding: 13px 18px;
+    vertical-align: middle;
+    font-size: 13.5px;
+    color: var(--sf-text-primary);
+  }
+
+  .tableClientCell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 220px;
+  }
+
+  .tableAvatarWrap {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+
+  .tableClientMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .tableClientNameRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .tableClientName {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--sf-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tableClientStyles {
+    font-size: 12px;
+    color: var(--sf-text-tertiary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tablePhoneCell {
+    font-variant-numeric: tabular-nums;
+    color: var(--sf-text-secondary) !important;
+    white-space: nowrap;
+  }
+
+  .tableStatusCell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .tableStatusGarment {
+    font-weight: 500;
+    color: var(--sf-text-primary);
+  }
+
+  .tableStageBadge {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .tableStageActive {
+    background: var(--sf-secondary-container, rgba(79, 70, 229, 0.1));
+    color: var(--sf-on-secondary-container, var(--sf-brand-indigo, #4338CA));
+  }
+
+  .tableStageReady {
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+  }
+
+  .tableMutedText {
+    font-size: 13px;
+    color: var(--sf-text-tertiary);
+  }
+
+  .tableMutedDash {
+    color: var(--sf-text-tertiary);
+  }
+
+  .tableOrdersCell {
+    white-space: nowrap;
+  }
+
+  .tableOrdersCount {
+    display: block;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sf-text-primary);
+    font-size: 13px;
+  }
+
+  .tableActiveSub {
+    display: block;
+    font-size: 11.5px;
+    color: var(--sf-brand-indigo, #4338CA);
+    font-weight: 500;
+  }
+
+  .settledPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #059669;
+    background: rgba(16, 185, 129, 0.12);
+    white-space: nowrap;
+  }
+
+  .tableRowActions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .tableViewBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--sf-text-tertiary);
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.14s ease;
+  }
+
+  .desktopTableRow:hover .tableViewBtn {
+    color: var(--sf-text-primary);
+    transform: translateX(2px);
+  }
+
+  .desktopTableFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-top: 1px solid var(--sf-border-light);
+    background: var(--sf-bg-surface-secondary, rgba(15, 23, 42, 0.015));
+  }
+
+  .desktopTableCount {
+    font-size: 12.5px;
+    color: var(--sf-text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .desktopLoadMoreBtn {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--sf-border-light);
+    background: var(--sf-bg-surface);
+    color: var(--sf-text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .desktopLoadMoreBtn:hover {
+    background: var(--sf-bg-surface-hover);
+    border-color: var(--sf-brand-primary, #4338CA);
+  }
+
+  /* Desktop Table Skeleton */
+  .desktopTableSkeletonHead,
+  .desktopTableSkeletonRow {
+    display: grid;
+    grid-template-columns: 2.2fr 1.2fr 1.6fr 0.9fr 1fr 0.9fr;
+    align-items: center;
+    gap: 16px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--sf-border-light);
+  }
+
+  .desktopTableSkeletonHead {
+    background: var(--sf-bg-surface-secondary, rgba(15, 23, 42, 0.02));
+  }
+
+  .desktopTableSkeletonRow:last-child {
+    border-bottom: none;
+  }
+}
+
+/* Dark Mode desktop accents */
+:global([data-theme='dark']) .tableStageReady,
+:global([data-theme='dark']) .settledPill {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+}
+
+:global([data-theme='dark']) .tableActiveSub {
+  color: #A5B4FC;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .tableStageReady,
+  :global(:root:not([data-theme='light'])) .settledPill {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34D399;
+  }
+
+  :global(:root:not([data-theme='light'])) .tableActiveSub {
+    color: #A5B4FC;
+  }
+}
