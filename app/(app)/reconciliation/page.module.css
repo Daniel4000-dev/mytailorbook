@@ -1406,3 +1406,58 @@
   color: #059669;
 }
 
+/* ── Pure CSS-Gated Responsive Shell (Mobile < 1024px vs Desktop >= 1024px) ── */
+
+.mobileHeader {
+  display: block;
+}
+
+.mobileOnly {
+  display: block;
+}
+
+.desktopWorkspace {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileHeader,
+  .mobileOnly {
+    display: none;
+  }
+
+  .desktopWorkspace {
+    display: block;
+    width: 100%;
+  }
+
+  .desktopSkeletonWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding-top: 6px;
+  }
+
+  .desktopSkeletonHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .desktopSkeletonKpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .desktopSkeletonSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 20px;
+  }
+}
+

@@ -19,6 +19,7 @@ import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
+import DesktopCashBookWorkspace from './_components/DesktopCashBookWorkspace';
 import styles from './page.module.css';
 
 const EXPENSE_CATEGORIES: {
@@ -60,19 +61,6 @@ export default function ShopExpensesPage() {
 
   // Selected date (Local YYYY-MM-DD)
   const [date, setDate] = useState<string>(() => getLocalDateString());
-
-  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
-  if (user && !isOwner && user.role !== 'Accountant') {
-    return (
-      <PageLayout width="narrow">
-        <PermissionDenied
-          requiredRole="owner_or_accountant"
-          shopName={currentShop?.name}
-          currentRoleTitle={getStaffDisplayRole(user)}
-        />
-      </PageLayout>
-    );
-  }
 
   // Instant SWR cache hydration
   const [cachedData] = useState(() => {
@@ -608,36 +596,53 @@ export default function ShopExpensesPage() {
     }
   };
 
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff (after all hooks)
+  if (user && !isOwner && user.role !== 'Accountant') {
+    return (
+      <PageLayout width="narrow">
+        <PermissionDenied
+          requiredRole="owner_or_accountant"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout
       width="full"
       header={
-        <TopBar
-          title="Shop Expenses"
-          subtitle="Daily cash drawer & petty expenses"
-          showBack
-          onBack={() => {
-            if (typeof window !== 'undefined' && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push(ROUTES.dashboard);
+        <div className={styles.mobileHeader}>
+          <TopBar
+            title="Shop Expenses"
+            subtitle="Daily cash drawer & petty expenses"
+            showBack
+            onBack={() => {
+              if (typeof window !== 'undefined' && window.history.length > 1) {
+                router.back();
+              } else {
+                router.push(ROUTES.dashboard);
+              }
+            }}
+            rightAction={
+              <button
+                type="button"
+                className={styles.headerReportsBtn}
+                onClick={() => router.push(ROUTES.reports)}
+                title="View Monthly Profit & Loss Reports"
+              >
+                <Symbol name="monitoring" size={15} />
+                <span>Reports</span>
+              </button>
             }
-          }}
-          rightAction={
-            <button
-              type="button"
-              className={styles.headerReportsBtn}
-              onClick={() => router.push(ROUTES.reports)}
-              title="View Monthly Profit & Loss Reports"
-            >
-              <Symbol name="monitoring" size={15} />
-              <span>Reports</span>
-            </button>
-          }
-        />
+          />
+        </div>
       }
     >
-      <div className={styles.container}>
+      {/* Mobile Layout (< 1024px) — 100% Untouched */}
+      <div className={styles.mobileOnly}>
+        <div className={styles.container}>
         {/* ── 1. CLEAN DATE STRIP ── */}
         <section className={styles.dateBar}>
           <div className={styles.dateBarCenter}>
@@ -1237,6 +1242,61 @@ export default function ShopExpensesPage() {
               </>
             )}
           </>
+        )}
+        </div>
+      </div>
+
+      {/* Desktop Layout (>= 1024px) — Unified Cash Book & Daily Closing Desk */}
+      <div className={styles.desktopWorkspace}>
+        {initialLoading ? (
+          <div className={styles.desktopSkeletonWrap}>
+            <div className={styles.desktopSkeletonHeader}>
+              <Skeleton width={250} height={28} borderRadius={8} />
+              <div style={{ display: 'flex', gap: 10 }}>
+                <Skeleton width={160} height={36} borderRadius={10} />
+                <Skeleton width={110} height={36} borderRadius={10} />
+                <Skeleton width={125} height={36} borderRadius={10} />
+              </div>
+            </div>
+            <div className={styles.desktopSkeletonKpis}>
+              <Skeleton width="100%" height={96} borderRadius={14} />
+              <Skeleton width="100%" height={96} borderRadius={14} />
+              <Skeleton width="100%" height={96} borderRadius={14} />
+              <Skeleton width="100%" height={96} borderRadius={14} />
+            </div>
+            <div className={styles.desktopSkeletonSplit}>
+              <Skeleton width="100%" height={440} borderRadius={16} />
+              <Skeleton width="100%" height={440} borderRadius={16} />
+            </div>
+          </div>
+        ) : (
+          <DesktopCashBookWorkspace
+            date={date}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            displayDateText={displayDateText}
+            currencySymbol={currencySymbol}
+            expenses={expenses}
+            dailyRegister={dailyRegister}
+            orders={orders || []}
+            physicalCount={physicalCount}
+            onPhysicalCountChange={setPhysicalCount}
+            reconcileStatus={reconcileStatus}
+            drawerDiff={drawerDiff}
+            drawerCashInflow={drawerCashInflow}
+            drawerCashOutflow={drawerCashOutflow}
+            expectedDrawerCash={expectedDrawerCash}
+            totalDayExpense={totalDayExpense}
+            transferExpenseTotal={transferTotal}
+            workshopPresets={workshopPresets}
+            isRefreshing={isRefreshing}
+            onDateChange={setDate}
+            onStepDate={changeDate}
+            onOpenCreateExpense={handleOpenCreateModal}
+            onEditExpense={handleOpenEditModal}
+            onDeleteExpense={handleDeleteExpense}
+            onShareSummary={handleShareSummary}
+          />
         )}
       </div>
 
