@@ -13,6 +13,11 @@
      via next/font/google so self-hosted Inter loads reliably across all devices. */
   --font-outfit: var(--sf-font-body);
   --font-cinzel: var(--sf-font-heading);
+
+  /* Shared desktop canvas geometry (>= 1024px) — keeps DesktopTopNav and all
+     desktop workspaces optically flush on both laptops (1440px) and large monitors (1920px+). */
+  --sf-desktop-max-width: 1640px;
+  --sf-desktop-gutter: 28px;
 }
 
 /* ── Reset ─────────────────────────────────────────────────── */

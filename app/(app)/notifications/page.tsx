@@ -12,6 +12,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import SearchBar from '@/components/ui/SearchBar/SearchBar';
 import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import NotificationDetailSheet from './_components/NotificationDetailSheet';
+import DesktopNotificationsWorkspace from './_components/DesktopNotificationsWorkspace';
 import styles from './page.module.css';
 
 type FilterTab = 'all' | 'unread' | NotificationCategory;
@@ -89,6 +90,7 @@ export default function NotificationsPage() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
+  const [deepLinkId, setDeepLinkId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
 
   // Deep-link support: auto-open notification if ?id=<notificationId> in URL
@@ -99,6 +101,7 @@ export default function NotificationsPage() {
     if (targetId && notifications.length > 0) {
       const match = notifications.find((n) => n.id === targetId);
       if (match) {
+        setDeepLinkId(match.id);
         setSelectedNotification(match);
         markRead(match.id);
       }
@@ -197,7 +200,9 @@ export default function NotificationsPage() {
 
   return (
     <div className={styles.container}>
-      <TopBar
+      {/* Mobile Layout (< 1024px) — 100% Untouched */}
+      <div className={styles.mobileOnly}>
+        <TopBar
         title="Notifications"
         subtitle={
           !isLoaded
@@ -513,7 +518,7 @@ export default function NotificationsPage() {
         )}
       </main>
 
-      {/* Full Notification Detail Sheet */}
+      {/* Full Notification Detail Sheet (Mobile) */}
       <NotificationDetailSheet
         notification={selectedNotification}
         isOpen={Boolean(selectedNotification)}
@@ -523,6 +528,36 @@ export default function NotificationsPage() {
           router.push(href);
         }}
       />
+      </div>
+
+      {/* Desktop Layout (>= 1024px) — Split Inbox */}
+      <div className={styles.desktopWorkspace}>
+        {!isLoaded ? (
+          <div className={styles.desktopSkeletonWrap}>
+            <div className={styles.desktopSkeletonHeader}>
+              <Skeleton width={200} height={28} borderRadius={8} />
+              <div style={{ display: 'flex', gap: 10 }}>
+                <Skeleton width={125} height={36} borderRadius={10} />
+                <Skeleton width={115} height={36} borderRadius={10} />
+              </div>
+            </div>
+            <Skeleton width="100%" height={54} borderRadius={14} />
+            <div className={styles.desktopSkeletonSplit}>
+              <Skeleton width="100%" height={480} borderRadius={16} />
+              <Skeleton width="100%" height={480} borderRadius={16} />
+            </div>
+          </div>
+        ) : (
+          <DesktopNotificationsWorkspace
+            notifications={notifications}
+            readIds={readIds}
+            unreadCount={unreadCount}
+            initialSelectedId={deepLinkId}
+            onMarkRead={markRead}
+            onMarkAllRead={handleMarkAll}
+          />
+        )}
+      </div>
     </div>
   );
 }

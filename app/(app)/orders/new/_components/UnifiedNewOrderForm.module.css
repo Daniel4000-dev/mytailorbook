@@ -3171,7 +3171,7 @@
   }
 
   .container {
-    max-width: 1360px;
+    max-width: var(--sf-desktop-max-width, 1640px);
     margin: 0 auto;
     padding: 16px 24px 48px;
     gap: 20px;

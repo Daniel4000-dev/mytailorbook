@@ -1937,7 +1937,7 @@
     flex-direction: column;
     gap: 18px;
     width: 100%;
-    max-width: 1360px;
+    max-width: var(--sf-desktop-max-width, 1640px);
     margin: 0 auto;
     padding-top: 4px;
   }

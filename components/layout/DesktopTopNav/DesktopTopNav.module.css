@@ -26,9 +26,10 @@
 
   .topRowInner {
     width: 100%;
-    max-width: 1360px;
+    max-width: var(--sf-desktop-max-width, 1640px);
     margin: 0 auto;
-    padding: 0 28px;
+    padding: 0 var(--sf-desktop-gutter, 28px);
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -326,9 +327,10 @@
 
   .tabRowInner {
     width: 100%;
-    max-width: 1360px;
+    max-width: var(--sf-desktop-max-width, 1640px);
     margin: 0 auto;
-    padding: 0 20px;
+    padding: 0 calc(var(--sf-desktop-gutter, 28px) - 12px);
+    box-sizing: border-box;
     display: flex;
     align-items: stretch;
     gap: 4px;
@@ -392,9 +394,10 @@
 
   .subRowInner {
     width: 100%;
-    max-width: 1360px;
+    max-width: var(--sf-desktop-max-width, 1640px);
     margin: 0 auto;
-    padding: 6px 28px;
+    padding: 6px var(--sf-desktop-gutter, 28px);
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 6px;

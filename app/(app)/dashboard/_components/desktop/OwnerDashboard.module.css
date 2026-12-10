@@ -8,9 +8,9 @@
   flex-direction: column;
   gap: 20px;
   width: 100%;
-  max-width: 1360px;
+  max-width: var(--sf-desktop-max-width, 1640px);
   margin: 0 auto;
-  padding: 4px 4px 28px;
+  padding: 4px 0 28px;
 }
 
 /* ── Row 1: Top Bento Grid (7fr Hero / 5fr 2x2 KPIs) ── */

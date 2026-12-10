@@ -798,7 +798,7 @@
   .desktopWorkspace {
     display: block;
     width: 100%;
-    padding: 18px 28px 0;
+    padding: 0;
     box-sizing: border-box;
   }
 
@@ -807,9 +807,10 @@
     flex-direction: column;
     gap: 18px;
     width: 100%;
-    max-width: 1360px;
+    max-width: var(--sf-desktop-max-width, 1640px);
     margin: 0 auto;
-    padding-top: 6px;
+    padding: 20px var(--sf-desktop-gutter, 28px) 36px;
+    box-sizing: border-box;
   }
 
   .desktopSkeletonHeader {

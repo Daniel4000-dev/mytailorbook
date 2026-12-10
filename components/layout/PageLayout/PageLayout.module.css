@@ -30,12 +30,14 @@
   padding: 0;
 }
 
-/* Desktop layout padding & overrides - matches TopBar & Dashboard desktop geometry */
+/* Desktop layout padding & overrides - matches DesktopTopNav's shared canvas geometry */
 @media (min-width: 1024px) {
   .normal, .none {
-    padding: var(--sf-space-lg) var(--sf-space-lg) var(--sf-space-2xl);
-    max-width: 100%;
-    margin: 0;
+    padding: var(--sf-space-lg) var(--sf-desktop-gutter, 28px) var(--sf-space-2xl);
+    max-width: var(--sf-desktop-max-width, 1640px);
+    width: 100%;
+    margin: 0 auto;
+    box-sizing: border-box;
   }
 }
 
