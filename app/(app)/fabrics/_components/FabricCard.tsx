@@ -38,11 +38,13 @@ interface FabricCardProps {
   order: Order;
   onClick: () => void;
   onOpenSlip?: (order: Order) => void;
+  isSelected?: boolean;
 }
 
-export default function FabricCard({ order, onClick, onOpenSlip }: FabricCardProps) {
+export default function FabricCard({ order, onClick, onOpenSlip, isSelected = false }: FabricCardProps) {
   // First image from order (intake / earliest stage photo)
   const photo = order.images?.[0]?.url ?? null;
+  const extraPhotosCount = Math.max(0, (order.images?.length ?? 0) - 1);
   const overdue = isOverdue(order);
   const isRush = order.priority === 'rush';
   const isUrgent = order.priority === 'urgent';
@@ -58,7 +60,7 @@ export default function FabricCard({ order, onClick, onOpenSlip }: FabricCardPro
     <div
       role="button"
       tabIndex={0}
-      className={styles.card}
+      className={`${styles.card} ${isSelected ? styles.cardSelected : ''}`}
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -67,6 +69,7 @@ export default function FabricCard({ order, onClick, onOpenSlip }: FabricCardPro
         }
       }}
       aria-label={`View fabric for ${order.customerName || 'order'}`}
+      aria-pressed={isSelected || undefined}
     >
       {/* 1. Photo Area */}
       <div className={styles.photoWrap} style={{ position: 'relative' }}>
@@ -86,7 +89,7 @@ export default function FabricCard({ order, onClick, onOpenSlip }: FabricCardPro
           </div>
         )}
 
-        {/* Minimalist Atelier Chalk Reference Tag — Top-Left */}
+        {/* Workshop Chalk Reference Tag — Top-Left */}
         <div className={styles.chalkTag}>
           <span className={styles.chalkTagId}>{orderTag}</span>
           {hasPriority && (
@@ -103,9 +106,16 @@ export default function FabricCard({ order, onClick, onOpenSlip }: FabricCardPro
             Client Cloth
           </span>
         )}
+
+        {/* Multi-photo indicator — Bottom-Right */}
+        {extraPhotosCount > 0 && (
+          <span className={styles.photoCountTag} title={`${extraPhotosCount + 1} photos attached`}>
+            +{extraPhotosCount}
+          </span>
+        )}
       </div>
 
-      {/* 2. Atelier Information Card */}
+      {/* 2. Workshop Information Card */}
       <div className={styles.info}>
         <div className={styles.nameRow}>
           <span className={styles.customerName}>{order.customerName || 'Walk-in Client'}</span>

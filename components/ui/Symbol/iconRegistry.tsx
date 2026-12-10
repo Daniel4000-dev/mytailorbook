@@ -1659,4 +1659,24 @@ export const SVG_ICONS: Record<string, IconRenderer> = {
       <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" fill={fill ? color : 'none'} />
     </svg>
   ),
+
+  grid_view: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+    </svg>
+  ),
+
+  view_list: ({ size, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="8" y1="6" x2="21" y2="6" />
+      <line x1="8" y1="12" x2="21" y2="12" />
+      <line x1="8" y1="18" x2="21" y2="18" />
+      <circle cx="4" cy="6" r="1" fill={color} />
+      <circle cx="4" cy="12" r="1" fill={color} />
+      <circle cx="4" cy="18" r="1" fill={color} />
+    </svg>
+  ),
 };
