@@ -778,3 +778,51 @@
   animation: shimmer 1.5s infinite;
 }
 
+/* =========================================================================
+   8. PURE CSS-GATED RESPONSIVE SHELL (MOBILE < 1024px vs DESKTOP >= 1024px)
+   ========================================================================= */
+
+.mobileOnly {
+  display: block;
+}
+
+.desktopWorkspace {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileOnly {
+    display: none;
+  }
+
+  .desktopWorkspace {
+    display: block;
+    width: 100%;
+    padding: 18px 28px 0;
+    box-sizing: border-box;
+  }
+
+  .desktopSkeletonWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding-top: 6px;
+  }
+
+  .desktopSkeletonHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .desktopSkeletonSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 20px;
+  }
+}
+

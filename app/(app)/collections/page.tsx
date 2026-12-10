@@ -22,6 +22,8 @@ import FilterPill from '@/components/ui/FilterPill/FilterPill';
 import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
+import Skeleton from '@/components/ui/Skeleton/Skeleton';
+import DesktopCollectionsWorkspace from './_components/DesktopCollectionsWorkspace';
 import { addPayment } from '@/app/actions/order_payments';
 import type { Order, Customer, PaymentMethod } from '@/lib/types';
 import styles from './page.module.css';
@@ -45,19 +47,6 @@ export default function CollectionsPage() {
   const deferredSearchQuery = useDeferredValue(searchQuery);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('highest_balance');
-
-  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
-  if (user && !isOwner && user.role !== 'Accountant') {
-    return (
-      <PageLayout width="narrow">
-        <PermissionDenied
-          requiredRole="owner_or_accountant"
-          shopName={currentShop?.name}
-          currentRoleTitle={getStaffDisplayRole(user)}
-        />
-      </PageLayout>
-    );
-  }
 
   // Quick Pay State
   const [payingDebtor, setPayingDebtor] = useState<DebtorOrder | null>(null);
@@ -216,65 +205,111 @@ export default function CollectionsPage() {
     setPayNote('');
   };
 
+  const recordDebtorPayment = async (
+    debtor: DebtorOrder,
+    numAmount: number,
+    method: PaymentMethod,
+    note: string
+  ): Promise<boolean> => {
+    if (numAmount <= 0) {
+      showToast('Please enter a valid payment amount', 'error');
+      return false;
+    }
+
+    let error: string | undefined;
+    if (!isDemoMode) {
+      const res = await addPayment(debtor.order.id, numAmount, method, note);
+      error = res.error;
+    }
+
+    if (error) {
+      showToast(error, 'error');
+      return false;
+    }
+
+    const newDeposit = (debtor.order.depositPaid || 0) + numAmount;
+    await updateOrder(debtor.order.id, { depositPaid: newDeposit });
+
+    const remaining = debtor.order.totalBill - newDeposit;
+    const debtorSnapshot = { ...debtor };
+
+    showToast(
+      remaining <= 0
+        ? `Settled in full! ${debtorSnapshot.order.orderDetails} is now 100% paid.`
+        : `Recorded ${formatCurrency(numAmount, currency)}! Remaining balance: ${formatCurrency(remaining, currency)}.`,
+      'success',
+      debtorSnapshot.customer.whatsappNumber
+        ? {
+            label: 'WhatsApp Receipt',
+            onClick: () => {
+              const receiptUrl = `https://${APP_CONFIG.domain}${ROUTES.receipt(debtorSnapshot.order)}`;
+              const receiptMsg = `Hello ${debtorSnapshot.customer.fullName},\n\nWe have received your payment of ${formatCurrency(numAmount, currency)} for "${debtorSnapshot.order.orderDetails}". Thank you!\n\nView updated digital receipt:\n${receiptUrl}`;
+              window.open(getWhatsAppLink(debtorSnapshot.customer.whatsappNumber, receiptMsg), '_blank');
+            },
+          }
+        : undefined
+    );
+
+    return true;
+  };
+
   const handleQuickPaySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payingDebtor) return;
     const numAmount = parseInt(payAmount.replace(/[^0-9]/g, ''), 10) || 0;
-    if (numAmount <= 0) {
-      showToast('Please enter a valid payment amount', 'error');
-      return;
-    }
-
     setIsSubmitting(true);
-    let error: string | undefined;
-    if (!isDemoMode) {
-      const res = await addPayment(payingDebtor.order.id, numAmount, payMethod, payNote);
-      error = res.error;
-    }
+    const ok = await recordDebtorPayment(payingDebtor, numAmount, payMethod, payNote);
     setIsSubmitting(false);
-
-    if (error) {
-      showToast(error, 'error');
-    } else {
-      const newDeposit = (payingDebtor.order.depositPaid || 0) + numAmount;
-      await updateOrder(payingDebtor.order.id, { depositPaid: newDeposit });
-
-      const remaining = payingDebtor.order.totalBill - newDeposit;
-      const debtorSnapshot = { ...payingDebtor };
-
-      showToast(
-        remaining <= 0
-          ? `Settled in full! ${debtorSnapshot.order.orderDetails} is now 100% paid.`
-          : `Recorded ${formatCurrency(numAmount, currency)}! Remaining balance: ${formatCurrency(remaining, currency)}.`,
-        'success',
-        debtorSnapshot.customer.whatsappNumber
-          ? {
-              label: 'WhatsApp Receipt',
-              onClick: () => {
-                const receiptUrl = `https://${APP_CONFIG.domain}${ROUTES.receipt(debtorSnapshot.order)}`;
-                const receiptMsg = `Hello ${debtorSnapshot.customer.fullName},\n\nWe have received your payment of ${formatCurrency(numAmount, currency)} for "${debtorSnapshot.order.orderDetails}". Thank you!\n\nView updated digital receipt:\n${receiptUrl}`;
-                window.open(getWhatsAppLink(debtorSnapshot.customer.whatsappNumber, receiptMsg), '_blank');
-              },
-            }
-          : undefined
-      );
-
+    if (ok) {
       setPayingDebtor(null);
       setPayAmount('');
       setPayNote('');
     }
   };
 
-  // Loading skeleton state
+  // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff (after all hooks)
+  if (user && !isOwner && user.role !== 'Accountant') {
+    return (
+      <PageLayout width="narrow">
+        <PermissionDenied
+          requiredRole="owner_or_accountant"
+          shopName={currentShop?.name}
+          currentRoleTitle={getStaffDisplayRole(user)}
+        />
+      </PageLayout>
+    );
+  }
+
+  // Loading skeleton state (Zero-flash CSS-gated Mobile + Desktop)
   if (!isLoaded) {
     return (
       <>
-        <TopBar title="Collections" showBack />
-        <div className={styles.container}>
-          <div className={styles.skeletonHero} />
-          <div className={styles.skeletonControls} />
-          <div className={styles.skeletonCard} />
-          <div className={styles.skeletonCard} />
+        <div className={styles.mobileOnly}>
+          <TopBar title="Collections" showBack />
+          <div className={styles.container}>
+            <div className={styles.skeletonHero} />
+            <div className={styles.skeletonControls} />
+            <div className={styles.skeletonCard} />
+            <div className={styles.skeletonCard} />
+          </div>
+        </div>
+        <div className={styles.desktopWorkspace}>
+          <div className={styles.desktopSkeletonWrap}>
+            <div className={styles.desktopSkeletonHeader}>
+              <Skeleton width={230} height={28} borderRadius={8} />
+              <div style={{ display: 'flex', gap: 10 }}>
+                <Skeleton width={110} height={36} borderRadius={10} />
+                <Skeleton width={105} height={36} borderRadius={10} />
+                <Skeleton width={115} height={36} borderRadius={10} />
+              </div>
+            </div>
+            <Skeleton width="100%" height={134} borderRadius={16} />
+            <Skeleton width="100%" height={54} borderRadius={14} />
+            <div className={styles.desktopSkeletonSplit}>
+              <Skeleton width="100%" height={420} borderRadius={16} />
+              <Skeleton width="100%" height={480} borderRadius={16} />
+            </div>
+          </div>
         </div>
       </>
     );
@@ -282,9 +317,11 @@ export default function CollectionsPage() {
 
   return (
     <>
-      <TopBar title="Collections" showBack />
-      <div className={styles.container}>
-        {/* Atelier Debt Hero Header */}
+      {/* Mobile Layout (< 1024px) — 100% Untouched */}
+      <div className={styles.mobileOnly}>
+        <TopBar title="Collections" showBack />
+        <div className={styles.container}>
+          {/* Workshop Debt Hero Header */}
         <section className={styles.heroCard}>
           <div className={styles.heroTop}>
             <div className={styles.heroBadge}>
@@ -533,9 +570,22 @@ export default function CollectionsPage() {
             })}
           </div>
         )}
+        </div>
       </div>
 
-      {/* Quick Pay BottomSheet */}
+      {/* Desktop Layout (>= 1024px) — Master-Detail Collections Desk */}
+      <div className={styles.desktopWorkspace}>
+        <DesktopCollectionsWorkspace
+          allDebtors={allDebtors}
+          currency={currency}
+          shopName={currentShop?.name || 'our workshop'}
+          onRecordPayment={recordDebtorPayment}
+          onCopySuccess={() => showToast('Payment reminder copied to clipboard', 'success')}
+          onNoPhoneError={() => showToast('Client has no WhatsApp number on file', 'error')}
+        />
+      </div>
+
+      {/* Quick Pay BottomSheet (Mobile) */}
       <BottomSheet
         isOpen={!!payingDebtor}
         onClose={() => setPayingDebtor(null)}
