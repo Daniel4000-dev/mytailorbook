@@ -60,6 +60,7 @@ export default function OwnPortfolioPage() {
 
   // Management State
   const [pool, setPool] = useState<PortfolioPoolPhoto[]>([]);
+  const [poolFilter, setPoolFilter] = useState<'all' | 'used' | 'unused'>('all');
   const [outfits, setOutfits] = useState<PortfolioOutfit[]>([]);
   const [builderOpen, setBuilderOpen] = useState(shouldOpenNew);
   const [editingOutfit, setEditingOutfit] = useState<PortfolioOutfit | undefined>(undefined);
@@ -228,11 +229,20 @@ export default function OwnPortfolioPage() {
     );
   }
 
+  const publicSlug = currentShop?.slug || 'savile-row';
+  const publicUrl = getCanonicalPublicUrl(`/studio/${publicSlug}`);
+  const filteredPool = pool.filter((photo) => {
+    if (poolFilter === 'used') return photo.usedInOutfitIds.length > 0;
+    if (poolFilter === 'unused') return photo.usedInOutfitIds.length === 0;
+    return true;
+  });
+
   return (
     <div className={styles.wrap}>
-      {/* ── Apple Liquid Glass Top Navigation Control Bar ── */}
-      <FixedBottomPortal>
-        <div className={styles.topFloatingBar}>
+      {/* ── Mobile Floating Bar (< 1024px) — 100% Untouched ── */}
+      <div className={styles.mobileFloatingWrap}>
+        <FixedBottomPortal>
+          <div className={styles.topFloatingBar}>
           <div className={styles.barLeftGroup}>
             <button
               type="button"
@@ -327,7 +337,87 @@ export default function OwnPortfolioPage() {
             )}
           </div>
         </div>
-      </FixedBottomPortal>
+        </FixedBottomPortal>
+      </div>
+
+      {/* ── Desktop Executive Storefront Studio Header (>= 1024px) ── */}
+      <header className={styles.desktopStudioHeader} aria-label="Desktop Storefront Studio Header">
+        <div className={styles.desktopHeaderTop}>
+          <div className={styles.desktopTitleGroup}>
+            <div className={styles.desktopTitleRow}>
+              <h1 className={styles.desktopTitle}>My Storefront</h1>
+              <button
+                type="button"
+                className={styles.liveUrlPill}
+                onClick={handleShare}
+                title="Click to copy your public storefront link"
+              >
+                <span className={styles.liveIndicatorDot} />
+                <span>/studio/{publicSlug}</span>
+                <Symbol name="content_copy" size={12} />
+              </button>
+            </div>
+            <p className={styles.desktopSubtitle}>
+              Curate your public bespoke showcase, manage your photo vault, and customize your brand story
+            </p>
+          </div>
+
+          <div className={styles.desktopHeaderActions}>
+            <button
+              type="button"
+              className={styles.desktopWaBtn}
+              onClick={handleShareWhatsApp}
+            >
+              <WhatsappIcon size={15} />
+              <span>Share WhatsApp</span>
+            </button>
+            <a
+              href={publicUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.desktopSecondaryBtn}
+            >
+              <Symbol name="open_in_new" size={14} />
+              <span>Open Live Site</span>
+            </a>
+            <button
+              type="button"
+              className={styles.desktopPrimaryBtn}
+              onClick={() => {
+                setEditingOutfit(undefined);
+                setBuilderOpen(true);
+              }}
+            >
+              <Symbol name="add" size={16} />
+              <span>New Outfit</span>
+            </button>
+          </div>
+        </div>
+
+        <nav className={styles.desktopTabsBar} role="tablist" aria-label="Desktop portfolio sections">
+          {(
+            [
+              { id: 'preview', label: 'Storefront Preview', icon: 'store' },
+              { id: 'outfits', label: 'Outfits', count: outfits.length, icon: 'checkroom' },
+              { id: 'pool', label: 'Photo Vault', count: pool.length, icon: 'photo_library' },
+              { id: 'profile', label: 'Brand & Story', icon: 'palette' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              className={`${styles.desktopTabBtn} ${activeTab === t.id ? styles.desktopTabBtnActive : ''}`}
+              onClick={() => setActiveTab(t.id)}
+            >
+              <Symbol name={t.icon} size={15} />
+              <span>{t.label}</span>
+              {'count' in t && <span className={styles.desktopTabCount}>{t.count}</span>}
+            </button>
+          ))}
+        </nav>
+      </header>
 
       {/* ── TAB 1: LIVE STOREFRONT PREVIEW ── */}
       {activeTab === 'preview' && (
@@ -367,9 +457,13 @@ export default function OwnPortfolioPage() {
         </div>
       )}
 
-      {/* ── TAB 2: OUTFITS CURATION ── */}
-      {activeTab === 'outfits' && (
-        <main className={styles.manageContainer}>
+      {/* ── STUDIO EDITOR TABS (Desktop 2-Column Split with Live Client Preview) ── */}
+      {activeTab !== 'preview' && (
+        <div className={styles.desktopStudioSplit}>
+          <div className={styles.desktopEditorCol}>
+            {/* ── TAB 2: OUTFITS CURATION ── */}
+            {activeTab === 'outfits' && (
+              <main className={styles.manageContainer}>
           <div className={styles.manageHeader}>
             <div>
               <h2 className={styles.manageTitle}>Published Outfits</h2>
@@ -481,6 +575,27 @@ export default function OwnPortfolioPage() {
             </label>
           </div>
 
+          {pool.length > 0 && (
+            <div className={styles.poolFilterRow} role="group" aria-label="Filter photo vault">
+              {(
+                [
+                  { id: 'all', label: `All (${pool.length})` },
+                  { id: 'used', label: `In Outfits (${pool.filter((p) => p.usedInOutfitIds.length > 0).length})` },
+                  { id: 'unused', label: `Available (${pool.filter((p) => p.usedInOutfitIds.length === 0).length})` },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`${styles.poolFilterPill} ${poolFilter === f.id ? styles.poolFilterPillActive : ''}`}
+                  onClick={() => setPoolFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
+
           {pool.length === 0 ? (
             <div className={styles.emptyStateWrap}>
               <Symbol name="photo_library" size={36} />
@@ -500,7 +615,7 @@ export default function OwnPortfolioPage() {
             </div>
           ) : (
             <div className={styles.poolGrid}>
-              {pool.map((photo) => (
+              {filteredPool.map((photo) => (
                 <div key={photo.id} className={styles.poolCard}>
                   <Image src={photo.imageUrl} alt="" fill sizes="150px" />
                   {photo.usedInOutfitIds.length > 0 && (
@@ -536,41 +651,83 @@ export default function OwnPortfolioPage() {
             </div>
           </div>
 
-          <h3 className={styles.manageTitle} style={{ fontSize: '15px', marginBottom: '8px' }}>Accent Color Palette</h3>
-          <TemplatePicker accent={currentShop.portfolioAccent} onSelectAccent={handleSelectAccent} />
+          <div className={styles.profileDesktopGrid}>
+            <div className={styles.profileCard}>
+              <h3 className={styles.manageTitle} style={{ fontSize: '15px', marginBottom: '12px' }}>Your Workshop Story</h3>
+              <div className={styles.storyForm}>
+                <Input
+                  label="Tagline"
+                  placeholder="e.g. Every stitch measured to you, cut by hand."
+                  value={tagline}
+                  maxLength={80}
+                  onChange={(e) => setTagline(e.target.value)}
+                />
+                <TextArea
+                  label="About your shop"
+                  placeholder="e.g. Started in a single room off Awolowo Road — today, a small team with one philosophy: nothing leaves the shop until it fits."
+                  value={bio}
+                  maxLength={400}
+                  rows={4}
+                  onChange={(e) => setBio(e.target.value)}
+                />
+                <Input
+                  label="Founded year (optional)"
+                  type="number"
+                  placeholder="e.g. 2019"
+                  value={foundedYear}
+                  onChange={(e) => setFoundedYear(e.target.value)}
+                />
+                <button type="button" className={styles.primaryActionBtn} onClick={handleSaveStory}>
+                  Save Story
+                </button>
+              </div>
+            </div>
 
-          <h3 className={styles.manageTitle} style={{ fontSize: '15px', margin: '24px 0 8px' }}>Your Workshop Story</h3>
-          <div className={styles.storyForm}>
-            <Input
-              label="Tagline"
-              placeholder="e.g. Every stitch measured to you, cut by hand."
-              value={tagline}
-              maxLength={80}
-              onChange={(e) => setTagline(e.target.value)}
-            />
-            <TextArea
-              label="About your shop"
-              placeholder="e.g. Started in a single room off Awolowo Road — today, a small team with one philosophy: nothing leaves the shop until it fits."
-              value={bio}
-              maxLength={400}
-              rows={4}
-              onChange={(e) => setBio(e.target.value)}
-            />
-            <Input
-              label="Founded year (optional)"
-              type="number"
-              placeholder="e.g. 2019"
-              value={foundedYear}
-              onChange={(e) => setFoundedYear(e.target.value)}
-            />
-            <button type="button" className={styles.primaryActionBtn} onClick={handleSaveStory}>
-              Save Story
-            </button>
+            <div className={styles.profileSideStack}>
+              <div className={styles.profileCard}>
+                <h3 className={styles.manageTitle} style={{ fontSize: '15px', marginBottom: '12px' }}>Accent Color Palette</h3>
+                <TemplatePicker accent={currentShop.portfolioAccent} onSelectAccent={handleSelectAccent} />
+              </div>
+
+              <div className={styles.profileCard}>
+                <h3 className={styles.manageTitle} style={{ fontSize: '15px', marginBottom: '12px' }}>Client Reviews</h3>
+                <ReviewsSection shopId={currentShop.id} />
+              </div>
+            </div>
+          </div>
+        </main>
+      )}
           </div>
 
-          <h3 className={styles.manageTitle} style={{ fontSize: '15px', margin: '32px 0 8px' }}>Client Reviews</h3>
-          <ReviewsSection shopId={currentShop.id} />
-        </main>
+          {/* Sticky Live Client Preview Rail (Desktop >= 1024px) */}
+          <aside className={styles.desktopLivePreviewRail} aria-label="Live Client Storefront Preview">
+            <div className={styles.previewPhoneHeader}>
+              <div className={styles.previewPhoneTitleWrap}>
+                <span className={styles.liveIndicatorDot} />
+                <span className={styles.previewPhoneTitle}>Live Client Preview</span>
+              </div>
+              <a
+                href={publicUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.previewPhoneOpenLink}
+              >
+                <span>Open</span>
+                <Symbol name="open_in_new" size={12} />
+              </a>
+            </div>
+            <div className={styles.previewPhoneViewport}>
+              {portfolio ? (
+                <PortfolioView portfolio={portfolio} />
+              ) : (
+                <div className={styles.previewPhoneEmpty}>
+                  <Symbol name="store" size={26} />
+                  <span>Loading live storefront preview…</span>
+                </div>
+              )}
+            </div>
+          </aside>
+        </div>
       )}
 
       {/* ── Dedicated Outfit Builder Sheet ── */}
