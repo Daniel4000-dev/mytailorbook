@@ -685,3 +685,54 @@
   50% { opacity: 0.3; }
   100% { opacity: 0.6; }
 }
+
+/* =========================================================================
+   6. PURE CSS-GATED RESPONSIVE SHELL (MOBILE < 1024px vs DESKTOP >= 1024px)
+   ========================================================================= */
+
+.mobileHeader {
+  display: block;
+}
+
+.mobileOnly {
+  display: block;
+}
+
+.desktopWorkspace {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileHeader,
+  .mobileOnly {
+    display: none;
+  }
+
+  .desktopWorkspace {
+    display: block;
+    width: 100%;
+  }
+
+  .desktopSkeletonWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding-top: 6px;
+  }
+
+  .desktopSkeletonHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .desktopSkeletonSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 390px;
+    gap: 20px;
+  }
+}

@@ -14,9 +14,19 @@ export interface AgendaCardProps {
   customer?: Customer | null;
   /** When false (e.g. workshop floor staff), customer call/WhatsApp actions are suppressed for privacy */
   canContactClient?: boolean;
+  /** Optional local YYYY-MM-DD reference date (defaults to today) */
+  todayStr?: string;
   onToggleStatus: (evt: CalendarEvent) => void;
   onOpenVerdict: (evt: CalendarEvent) => void;
   onWhatsAppReminder: (evt: CalendarEvent) => void;
+}
+
+function getLocalTodayStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
 /**
@@ -86,6 +96,7 @@ export default function AgendaCard({
   event,
   customer,
   canContactClient = true,
+  todayStr,
   onToggleStatus,
   onOpenVerdict,
   onWhatsAppReminder,
@@ -93,6 +104,27 @@ export default function AgendaCard({
   const isDeadline = event.id.startsWith('order-deadline-') || event.type === 'dispatch';
   const isFitting = event.type === 'fitting';
   const isCompleted = event.status === 'completed';
+  const effectiveToday = todayStr || getLocalTodayStr();
+  const eventDate = event.date ? event.date.split('T')[0] : '';
+  const isPastDue = !isCompleted && Boolean(eventDate) && eventDate < effectiveToday;
+  const isDeliveredEarly = isDeadline && isCompleted && Boolean(eventDate) && eventDate > effectiveToday;
+
+  const statusBadge = (() => {
+    if (isFitting) {
+      if (isCompleted) return { label: 'Fitted', tone: 'done' as const };
+      if (isPastDue) return { label: 'Missed · Reschedule', tone: 'missed' as const };
+      return { label: 'Scheduled', tone: 'scheduled' as const };
+    }
+    if (isDeadline) {
+      if (isDeliveredEarly) return { label: 'Delivered Early', tone: 'done' as const };
+      if (isCompleted) return { label: 'Delivered', tone: 'done' as const };
+      if (isPastDue) return { label: 'Overdue', tone: 'overdue' as const };
+      return { label: 'Due', tone: 'scheduled' as const };
+    }
+    if (isCompleted) return { label: 'Done', tone: 'done' as const };
+    if (isPastDue) return { label: 'Overdue', tone: 'overdue' as const };
+    return { label: 'Pending', tone: 'scheduled' as const };
+  })();
 
   const timeDisplay = event.startTime
     ? `${event.startTime}${event.endTime ? ` - ${event.endTime}` : ''}`
@@ -135,15 +167,19 @@ export default function AgendaCard({
 
         {/* Status Badge & Check Action */}
         <div className={styles.statusAndCheck}>
-          {isFitting && (
-            <span
-              className={`${styles.fittingBadge} ${
-                isCompleted ? styles.fittingBadgeDone : styles.fittingBadgePending
-              }`}
-            >
-              {isCompleted ? 'Fitted' : 'Pending'}
-            </span>
-          )}
+          <span
+            className={`${styles.fittingBadge} ${
+              statusBadge.tone === 'done'
+                ? styles.fittingBadgeDone
+                : statusBadge.tone === 'missed'
+                  ? styles.fittingBadgeMissed
+                  : statusBadge.tone === 'overdue'
+                    ? styles.fittingBadgeOverdue
+                    : styles.fittingBadgePending
+            }`}
+          >
+            {statusBadge.label}
+          </span>
 
           {!isDeadline && (
             <button
@@ -152,8 +188,9 @@ export default function AgendaCard({
               onClick={() => onToggleStatus(event)}
               title={isCompleted ? 'Mark pending' : 'Mark completed'}
               aria-label="Toggle completion status"
+              aria-pressed={isCompleted}
             >
-              <Symbol name="check" size={15} />
+              {isCompleted ? <Symbol name="check" size={15} /> : null}
             </button>
           )}
         </div>

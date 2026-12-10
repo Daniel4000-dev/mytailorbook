@@ -50,6 +50,7 @@ describe('AgendaCard Component Mount & Integration Tests', () => {
       <AgendaCard
         event={richEvent}
         customer={richCustomer}
+        todayStr="2026-11-28"
         onToggleStatus={onToggleStatusMock}
         onOpenVerdict={onOpenVerdictMock}
         onWhatsAppReminder={onWhatsAppReminderMock}
@@ -69,7 +70,7 @@ describe('AgendaCard Component Mount & Integration Tests', () => {
 
     // Time & Status
     expect(screen.getByText('10:00 - 11:00')).toBeDefined();
-    expect(screen.getByText('Pending')).toBeDefined();
+    expect(screen.getByText('Scheduled')).toBeDefined();
 
     // Interactive action triggers
     const verdictBtn = screen.getByTitle('Record fitting session outcome');
@@ -250,5 +251,59 @@ describe('AgendaCard Component Mount & Integration Tests', () => {
     // Customer without phone does not render phone/WhatsApp chips
     expect(screen.queryByTitle('Send WhatsApp appointment reminder to client')).toBeNull();
     expect(screen.queryByTitle('Call client')).toBeNull();
+  });
+
+  /* -------------------------------------------------------------------------
+     4. Tailoring 4-State Lifecycle (Missed Fitting, Overdue, Delivered Early, Empty Check)
+     ------------------------------------------------------------------------- */
+  it('flags past unresolved fittings as Missed · Reschedule, hides checkmark when uncompleted, and badges Delivered Early', () => {
+    const missedFitting: CalendarEvent = {
+      id: 'evt-fit-past',
+      shopId: 'shop-test-1',
+      title: 'Kaftan Fitting',
+      type: 'fitting',
+      status: 'pending',
+      date: '2026-12-05',
+      createdAt: '2026-12-01T08:00:00Z',
+    };
+
+    const { unmount } = render(
+      <AgendaCard
+        event={missedFitting}
+        todayStr="2026-12-10"
+        onToggleStatus={onToggleStatusMock}
+        onOpenVerdict={onOpenVerdictMock}
+        onWhatsAppReminder={onWhatsAppReminderMock}
+      />
+    );
+
+    expect(screen.getByText('Missed · Reschedule')).toBeDefined();
+    // Uncompleted toggle button must render empty (no checkmark SVG inside)
+    const toggleBtn = screen.getByTitle('Mark completed');
+    expect(toggleBtn.querySelector('svg')).toBeNull();
+    unmount();
+
+    const earlyDelivery: CalendarEvent = {
+      id: 'order-deadline-early-1',
+      shopId: 'shop-test-1',
+      title: 'Chief Obi Delivery',
+      type: 'dispatch',
+      status: 'completed',
+      date: '2026-12-15',
+      relatedOrderId: 'early-1',
+      createdAt: '2026-12-01T08:00:00Z',
+    };
+
+    render(
+      <AgendaCard
+        event={earlyDelivery}
+        todayStr="2026-12-10"
+        onToggleStatus={onToggleStatusMock}
+        onOpenVerdict={onOpenVerdictMock}
+        onWhatsAppReminder={onWhatsAppReminderMock}
+      />
+    );
+
+    expect(screen.getByText('Delivered Early')).toBeDefined();
   });
 });

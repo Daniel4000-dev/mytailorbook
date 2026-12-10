@@ -13,6 +13,8 @@ import FAB from '@/components/ui/FAB/FAB';
 import AddEventSheet from './_components/AddEventSheet';
 import FittingVerdictModal from './_components/FittingVerdictModal';
 import AgendaCard from './_components/AgendaCard';
+import DesktopCalendarWorkspace from './_components/DesktopCalendarWorkspace';
+import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import { getCalendarEvents, updateEventStatus, recordFittingVerdict } from '@/app/actions/calendar';
 import { getWhatsAppLink } from '@/lib/formatters';
 import type { CalendarEvent } from '@/lib/types';
@@ -365,10 +367,35 @@ function CalendarContent() {
 
   if (!isLoaded) {
     return (
-      <PageLayout header={<TopBar title="Fittings & Schedule" showLogo />}>
-        <div className={styles.container}>
-          <div className={styles.skeletonHero} />
-          <div className={styles.skeletonGrid} />
+      <PageLayout
+        header={
+          <div className={styles.mobileHeader}>
+            <TopBar title="Fittings & Schedule" showLogo />
+          </div>
+        }
+      >
+        <div className={styles.mobileOnly}>
+          <div className={styles.container}>
+            <div className={styles.skeletonHero} />
+            <div className={styles.skeletonGrid} />
+          </div>
+        </div>
+        <div className={styles.desktopWorkspace}>
+          <div className={styles.desktopSkeletonWrap}>
+            <div className={styles.desktopSkeletonHeader}>
+              <Skeleton width={220} height={28} borderRadius={8} />
+              <div style={{ display: 'flex', gap: 10 }}>
+                <Skeleton width={115} height={36} borderRadius={10} />
+                <Skeleton width={105} height={36} borderRadius={10} />
+                <Skeleton width={145} height={36} borderRadius={10} />
+              </div>
+            </div>
+            <Skeleton width="100%" height={54} borderRadius={14} />
+            <div className={styles.desktopSkeletonSplit}>
+              <Skeleton width="100%" height={520} borderRadius={16} />
+              <Skeleton width="100%" height={520} borderRadius={16} />
+            </div>
+          </div>
         </div>
       </PageLayout>
     );
@@ -383,8 +410,16 @@ function CalendarContent() {
     : null;
 
   return (
-    <PageLayout header={<TopBar title="Fittings & Schedule" showLogo />}>
-      <div className={styles.container}>
+    <PageLayout
+      header={
+        <div className={styles.mobileHeader}>
+          <TopBar title="Fittings & Schedule" showLogo />
+        </div>
+      }
+    >
+      {/* Mobile Layout (< 1024px) — 100% Untouched */}
+      <div className={styles.mobileOnly}>
+        <div className={styles.container}>
         {/* Navigation & View Toggle Header */}
         <header className={styles.topControlCard}>
           <div className={styles.monthNavRow}>
@@ -528,7 +563,7 @@ function CalendarContent() {
               <div className={styles.selectedDayHeader}>
                 <div className={styles.selectedDayTitleWrap}>
                   <h3 className={styles.selectedDayTitle}>
-                    {new Date(selectedDateStr).toLocaleDateString('default', {
+                    {new Date(`${selectedDateStr}T00:00:00`).toLocaleDateString('default', {
                       weekday: 'long',
                       month: 'short',
                       day: 'numeric',
@@ -621,40 +656,72 @@ function CalendarContent() {
           </div>
         )}
 
-        {/* Add Event Sheet */}
-        <AddEventSheet
-          isOpen={isAddEventOpen}
-          onClose={() => setIsAddEventOpen(false)}
-          defaultDate={selectedDateStr}
-          onEventCreated={(newEvent) => {
-            if (newEvent) {
-              setEvents((prev) => [...prev, newEvent]);
-            } else {
-              fetchEvents();
-            }
-          }}
-        />
-
-        {/* Fitting Verdict Modal */}
-        {verdictEvent && (
-          <FittingVerdictModal
-            isOpen={!!verdictEvent}
-            onClose={() => setVerdictEvent(null)}
-            event={verdictEvent}
-            customer={verdictCustomer}
-            order={verdictOrder}
-            onVerdictApproved={handleVerdictApproved}
-            onVerdictAlterations={handleVerdictAlterations}
-          />
-        )}
-
-        {/* Floating Action Button */}
+        {/* Floating Action Button (Mobile only) */}
         <FAB
           icon={<Symbol name="add" size={24} />}
           onClick={() => setIsAddEventOpen(true)}
           label="Book Fitting or Event"
         />
+        </div>
       </div>
+
+      {/* Desktop Layout (>= 1024px) — Calendar Command Center */}
+      <div className={styles.desktopWorkspace}>
+        <DesktopCalendarWorkspace
+          currentDate={currentDate}
+          selectedDateStr={selectedDateStr}
+          todayStr={todayStr}
+          craftFilter={craftFilter}
+          allEvents={allEvents}
+          monthCounts={monthCounts}
+          customers={customers}
+          canContactClient={canContactClient}
+          onPrevMonth={handlePrevMonth}
+          onNextMonth={handleNextMonth}
+          onJumpToToday={handleJumpToToday}
+          onSelectDate={setSelectedDateStr}
+          onSetCraftFilter={setCraftFilter}
+          onOpenAddEvent={(dateStr) => {
+            if (dateStr) setSelectedDateStr(dateStr);
+            setIsAddEventOpen(true);
+          }}
+          onToggleEventStatus={handleToggleEventStatus}
+          onOpenVerdict={setVerdictEvent}
+          onWhatsAppReminder={handleWhatsAppFittingReminder}
+          onNavigateWeek={(d) => {
+            if (d.getMonth() !== currentMonth || d.getFullYear() !== currentYear) {
+              setCurrentDate(new Date(d.getFullYear(), d.getMonth(), 1));
+            }
+          }}
+        />
+      </div>
+
+      {/* Shared Add Event Sheet */}
+      <AddEventSheet
+        isOpen={isAddEventOpen}
+        onClose={() => setIsAddEventOpen(false)}
+        defaultDate={selectedDateStr}
+        onEventCreated={(newEvent) => {
+          if (newEvent) {
+            setEvents((prev) => [...prev, newEvent]);
+          } else {
+            fetchEvents();
+          }
+        }}
+      />
+
+      {/* Shared Fitting Verdict Modal */}
+      {verdictEvent && (
+        <FittingVerdictModal
+          isOpen={!!verdictEvent}
+          onClose={() => setVerdictEvent(null)}
+          event={verdictEvent}
+          customer={verdictCustomer}
+          order={verdictOrder}
+          onVerdictApproved={handleVerdictApproved}
+          onVerdictAlterations={handleVerdictAlterations}
+        />
+      )}
     </PageLayout>
   );
 }
