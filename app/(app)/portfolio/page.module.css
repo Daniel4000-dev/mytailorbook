@@ -598,3 +598,432 @@
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   DESKTOP LIVE STOREFRONT STUDIO (>= 1024px, aligned to 1640px canvas)
+   Mobile (< 1024px) keeps its exact floating bar and stacked layout untouched.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.mobileFloatingWrap {
+  display: block;
+}
+
+.desktopStudioHeader,
+.desktopLivePreviewRail {
+  display: none;
+}
+
+.poolFilterRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.poolFilterPill {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.09));
+  background: var(--sf-bg-surface, #FFFFFF);
+  color: var(--sf-text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:global([data-theme='dark']) .poolFilterPill {
+  background: var(--sf-bg-surface, #14141A);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.poolFilterPillActive {
+  background: rgba(79, 70, 229, 0.09) !important;
+  border-color: var(--sf-brand-indigo, #4F46E5) !important;
+  color: var(--sf-brand-indigo, #4F46E5) !important;
+}
+
+:global([data-theme='dark']) .poolFilterPillActive {
+  background: rgba(99, 102, 241, 0.16) !important;
+  border-color: #818CF8 !important;
+  color: #A5B4FC !important;
+}
+
+.mobileOnlySkeleton {
+  display: block;
+}
+
+.desktopOnlySkeleton {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileFloatingWrap,
+  .mobileOnlySkeleton {
+    display: none;
+  }
+
+  .desktopOnlySkeleton {
+    display: block;
+    width: 100%;
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 20px var(--sf-desktop-gutter, 28px) 40px;
+    box-sizing: border-box;
+  }
+
+  .desktopStudioHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 20px var(--sf-desktop-gutter, 28px) 16px;
+    box-sizing: border-box;
+  }
+
+  .desktopHeaderTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .desktopTitleGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .desktopTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .desktopTitle {
+    margin: 0;
+    font-family: var(--sf-font-heading);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--sf-text-primary);
+  }
+
+  .liveUrlPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.1));
+    background: var(--sf-bg-surface, #FFFFFF);
+    color: var(--sf-text-secondary);
+    font-family: var(--sf-font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  :global([data-theme='dark']) .liveUrlPill {
+    background: var(--sf-bg-surface, #14141A);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .liveUrlPill:hover {
+    border-color: var(--sf-brand-indigo, #4F46E5);
+    color: var(--sf-text-primary);
+  }
+
+  .desktopSubtitle {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--sf-text-tertiary);
+  }
+
+  .desktopHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .desktopWaBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(22, 163, 74, 0.25);
+    background: rgba(22, 163, 74, 0.08);
+    color: #15803D;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  :global([data-theme='dark']) .desktopWaBtn {
+    color: #4ADE80;
+    background: rgba(22, 163, 74, 0.14);
+  }
+
+  .desktopSecondaryBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.1));
+    background: var(--sf-bg-surface, #FFFFFF);
+    color: var(--sf-text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  :global([data-theme='dark']) .desktopSecondaryBtn {
+    background: var(--sf-bg-surface, #14141A);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .desktopPrimaryBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 15px;
+    border-radius: 10px;
+    border: 1px solid rgba(67, 56, 202, 0.35);
+    border-top: 1px solid rgba(255, 255, 255, 0.3);
+    background: linear-gradient(135deg, #4F46E5 0%, #4338CA 100%);
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(67, 56, 202, 0.28);
+  }
+
+  .desktopPrimaryBtn:hover {
+    filter: brightness(1.06);
+  }
+
+  .desktopTabsBar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--sf-bg-surface, #FFFFFF);
+    border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+    width: fit-content;
+  }
+
+  :global([data-theme='dark']) .desktopTabsBar {
+    background: var(--sf-bg-surface, #14141A);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .desktopTabBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: var(--sf-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .desktopTabBtn:hover {
+    color: var(--sf-text-primary);
+    background: var(--sf-bg-surface-elevated, #F1F5F9);
+  }
+
+  :global([data-theme='dark']) .desktopTabBtn:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .desktopTabBtnActive {
+    background: var(--sf-bg-surface-elevated, #F1F5F9);
+    color: var(--sf-text-primary);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  }
+
+  :global([data-theme='dark']) .desktopTabBtnActive {
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+  }
+
+  .desktopTabCount {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.06);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global([data-theme='dark']) .desktopTabCount {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  /* Full Preview Tab framing on desktop */
+  .previewWrap {
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 0 var(--sf-desktop-gutter, 28px) 40px;
+    box-sizing: border-box;
+  }
+
+  /* 2-Column Split Studio on Editor Tabs */
+  .desktopStudioSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 410px;
+    gap: 24px;
+    align-items: start;
+    width: 100%;
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 0 var(--sf-desktop-gutter, 28px) 48px;
+    box-sizing: border-box;
+  }
+
+  .desktopEditorCol {
+    min-width: 0;
+  }
+
+  .desktopEditorCol .manageContainer {
+    max-width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+
+  .desktopEditorCol .outfitsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  @media (min-width: 1440px) {
+    .desktopEditorCol .outfitsGrid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .desktopEditorCol .poolGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (min-width: 1440px) {
+    .desktopEditorCol .poolGrid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
+  .profileDesktopGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .profileSideStack {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .profileCard {
+    background: var(--sf-bg-surface, #FFFFFF);
+    border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+    border-radius: 16px;
+    padding: 18px;
+  }
+
+  :global([data-theme='dark']) .profileCard {
+    background: var(--sf-bg-surface, #14141A);
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Sticky Right Live Client Preview Frame */
+  .desktopLivePreviewRail {
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 108px);
+    background: var(--sf-bg-surface, #FFFFFF);
+    border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.09));
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 6px 28px rgba(15, 23, 42, 0.08);
+  }
+
+  :global([data-theme='dark']) .desktopLivePreviewRail {
+    background: var(--sf-bg-surface, #14141A);
+    border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  }
+
+  .previewPhoneHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.07));
+    flex-shrink: 0;
+  }
+
+  :global([data-theme='dark']) .previewPhoneHeader {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .previewPhoneTitleWrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .previewPhoneTitle {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--sf-text-primary);
+  }
+
+  .previewPhoneOpenLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sf-brand-indigo, #4F46E5);
+    text-decoration: none;
+  }
+
+  .previewPhoneViewport {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 460px;
+  }
+
+  .previewPhoneEmpty {
+    min-height: 360px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--sf-text-tertiary);
+    font-size: 13px;
+  }
+}
+
