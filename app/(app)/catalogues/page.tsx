@@ -58,6 +58,8 @@ export default function CataloguesPage() {
 
   // 'albums' = Pinterest Board Cards, 'stream' = All Inspirations Staggered Masonry
   const [viewMode, setViewMode] = useState<'albums' | 'stream'>('albums');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortMode, setSortMode] = useState<'newest' | 'photos'>('newest');
 
   useEffect(() => {
     if (!currentShop?.id) {
@@ -152,16 +154,28 @@ export default function CataloguesPage() {
 
   const totalPhotos = catalogues.reduce((sum, c) => sum + (c.photos?.length || 0), 0);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filteredCatalogues = useMemo(() => {
+    const matching = normalizedQuery
+      ? catalogues.filter((c) => c.title.toLowerCase().includes(normalizedQuery))
+      : catalogues;
+    if (sortMode === 'photos') {
+      return [...matching].sort((a, b) => (b.photos?.length || 0) - (a.photos?.length || 0));
+    }
+    return matching;
+  }, [catalogues, normalizedQuery, sortMode]);
+
   // Flattened photos for the global staggered stream view
   const allStreamPhotos = useMemo<EnrichedPhoto[]>(() => {
     const list: EnrichedPhoto[] = [];
-    for (const cat of catalogues) {
+    for (const cat of filteredCatalogues) {
       for (const p of cat.photos || []) {
         list.push({ ...p, albumTitle: cat.title });
       }
     }
     return list;
-  }, [catalogues]);
+  }, [filteredCatalogues]);
 
   return (
     <div className={styles.container}>
@@ -304,7 +318,7 @@ export default function CataloguesPage() {
           </div>
         </div>
 
-        {/* ── Apple Segmented Control: Curated Albums vs All Inspirations ── */}
+        {/* ── Apple Segmented Control: Curated Albums vs All Inspirations + Desktop Search/Sort ── */}
         {!loading && catalogues.length > 0 && (
           <div className={styles.segmentedWrap}>
             <div className={styles.segmentedControl}>
@@ -324,6 +338,40 @@ export default function CataloguesPage() {
                 <Symbol name="collections" size={15} />
                 <span>All Inspirations ({totalPhotos})</span>
               </button>
+            </div>
+
+            <div className={styles.desktopFilterControls}>
+              <div className={styles.desktopSearchWrap}>
+                <Symbol name="search" size={15} className={styles.desktopSearchIcon} />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search lookbook albums..."
+                  aria-label="Search lookbook albums"
+                  className={styles.desktopSearchInput}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className={styles.desktopSearchClear}
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear search"
+                  >
+                    <Symbol name="close" size={13} />
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as 'newest' | 'photos')}
+                aria-label="Sort lookbooks"
+                className={styles.desktopSortSelect}
+              >
+                <option value="newest">Sort: Newest</option>
+                <option value="photos">Sort: Most Looks</option>
+              </select>
             </div>
           </div>
         )}
@@ -371,8 +419,18 @@ export default function CataloguesPage() {
           </div>
         ) : viewMode === 'albums' ? (
           /* ── Mode 1: Curated Pinterest Board Albums ── */
+          filteredCatalogues.length === 0 ? (
+            <div className={styles.emptyWrap}>
+              <EmptyState
+                icon={<Symbol name="search" size={40} />}
+                title={`No albums matching "${searchQuery}"`}
+                description="Try a different style keyword or clear your search filter to view all lookbooks."
+                action={{ label: 'Clear Search', onClick: () => setSearchQuery('') }}
+              />
+            </div>
+          ) : (
           <div className={styles.albumsGrid}>
-            {catalogues.map((cat) => {
+            {filteredCatalogues.map((cat) => {
               const photos = cat.photos || [];
               const photoCount = photos.length;
               const mainPhoto = photos[0]?.imageUrl;
@@ -448,6 +506,7 @@ export default function CataloguesPage() {
               );
             })}
           </div>
+          )
         ) : (
           /* ── Mode 2: All Inspirations (Pinterest Staggered Masonry Feed) ── */
           <div className={styles.masonryGrid}>

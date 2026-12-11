@@ -392,6 +392,87 @@
   flex-shrink: 0;
 }
 
+.deleteConfirmPill {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+}
+
+.deleteConfirmYes {
+  border: none;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.deleteConfirmNo {
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.setupAlertWrap {
+  max-width: var(--sf-desktop-max-width, 1640px);
+  margin: 12px auto 0;
+  padding: 0 16px;
+}
+
+@media (min-width: 1024px) {
+  .setupAlertWrap {
+    padding: 0 var(--sf-desktop-gutter, 28px);
+  }
+}
+
+.setupAlertCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: var(--sf-text-primary);
+  font-size: 13px;
+}
+
+.setupAlertText {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--sf-text-primary);
+}
+
+.setupAlertBtn {
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .deleteCardBtn {
   position: absolute;
   top: 8px;

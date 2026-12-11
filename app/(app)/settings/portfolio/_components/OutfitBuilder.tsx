@@ -178,38 +178,46 @@ export default function OutfitBuilder({ isOpen, onClose, shopId, pool, editingOu
       })),
     ];
 
-    const parsedPrice = startingPrice ? Number(startingPrice.replace(/\D/g, '')) : null;
-    const result = editingOutfit
-      ? await updateOutfitAction(editingOutfit.id, {
-          title,
-          storyModeEnabled,
-          storyCaption,
-          category: category.trim() || null,
-          startingPrice: parsedPrice,
-          materials: materials.trim() || null,
-          isHeroCover,
-          photos,
-        })
-      : await createOutfitAction({
-          shopId,
-          title,
-          storyModeEnabled,
-          storyCaption,
-          category: category.trim() || null,
-          startingPrice: parsedPrice,
-          materials: materials.trim() || null,
-          isHeroCover,
-          photos,
-        });
+    const digits = startingPrice.replace(/\D/g, '');
+    const numericPrice = digits ? Number(digits) : null;
+    const parsedPrice = numericPrice && numericPrice > 0 ? numericPrice : null;
 
-    setSaving(false);
-    if (result.error) {
-      showToast(result.error, 'error');
-      return;
+    try {
+      const result = editingOutfit
+        ? await updateOutfitAction(editingOutfit.id, {
+            title,
+            storyModeEnabled,
+            storyCaption,
+            category: category.trim() || null,
+            startingPrice: parsedPrice,
+            materials: materials.trim() || null,
+            isHeroCover,
+            photos,
+          })
+        : await createOutfitAction({
+            shopId,
+            title,
+            storyModeEnabled,
+            storyCaption,
+            category: category.trim() || null,
+            startingPrice: parsedPrice,
+            materials: materials.trim() || null,
+            isHeroCover,
+            photos,
+          });
+
+      if (result.error) {
+        showToast(result.error, 'error');
+        return;
+      }
+      showToast(editingOutfit ? 'Outfit updated' : 'Outfit published to your portfolio', 'success');
+      onSaved();
+      onClose();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not save outfit. Please check your connection.', 'error');
+    } finally {
+      setSaving(false);
     }
-    showToast(editingOutfit ? 'Outfit updated' : 'Outfit published to your portfolio', 'success');
-    onSaved();
-    onClose();
   };
 
   return (

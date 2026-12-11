@@ -136,55 +136,88 @@ export default async function OrganizationsPage({
         </form>
       </div>
 
-      {/* ── Table Card ── */}
+      {/* ── Table / Mobile Card List ── */}
       <div className={styles.tableCard}>
         {rows.length === 0 ? (
           <p className={styles.empty}>No organizations match the selected criteria.</p>
         ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Shop / Business</th>
-                  <th>Operating Mode</th>
-                  <th>Owner Email</th>
-                  <th>Subscription</th>
-                  <th>Branches</th>
-                  <th>Clients</th>
-                  <th>Orders</th>
-                  <th>Affiliate Referral</th>
-                  <th>Registered</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((org) => (
-                  <tr key={org.id}>
-                    <td>
-                      <Link href={`/admin/organizations/${org.id}`} prefetch={false} className={styles.rowLink}>
-                        {org.name}
-                      </Link>
-                    </td>
-                    <td>
-                      <span className={`${styles.modeBadge} ${modeBadgeClass(org.businessMode)}`}>
-                        {org.businessMode}
-                      </span>
-                    </td>
-                    <td>{org.ownerEmail ?? '—'}</td>
-                    <td>
-                      <span className={`${styles.planBadge} ${statusBadgeClass(org.subscriptionStatus)}`}>
-                        {org.subscriptionStatus || 'Free'}
-                      </span>
-                    </td>
-                    <td>{org.shopCount}</td>
-                    <td>{org.customerCount}</td>
-                    <td>{org.orderCount}</td>
-                    <td>{org.affiliateCode ? <code>{org.affiliateCode}</code> : '—'}</td>
-                    <td>{formatDate(org.createdAt)}</td>
+          <>
+            <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Shop / Business</th>
+                    <th>Operating Mode</th>
+                    <th>Owner Email</th>
+                    <th>Subscription</th>
+                    <th>Branches</th>
+                    <th>Clients</th>
+                    <th>Orders</th>
+                    <th>Affiliate Referral</th>
+                    <th>Registered</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((org) => (
+                    <tr key={org.id}>
+                      <td>
+                        <Link href={`/admin/organizations/${org.id}`} prefetch={false} className={styles.rowLink}>
+                          {org.name}
+                        </Link>
+                      </td>
+                      <td>
+                        <span className={`${styles.modeBadge} ${modeBadgeClass(org.businessMode)}`}>
+                          {org.businessMode}
+                        </span>
+                      </td>
+                      <td>{org.ownerEmail ?? '—'}</td>
+                      <td>
+                        <span className={`${styles.planBadge} ${statusBadgeClass(org.subscriptionStatus)}`}>
+                          {org.subscriptionStatus || 'Free'}
+                        </span>
+                      </td>
+                      <td>{org.shopCount}</td>
+                      <td>{org.customerCount}</td>
+                      <td>{org.orderCount}</td>
+                      <td>{org.affiliateCode ? <code>{org.affiliateCode}</code> : '—'}</td>
+                      <td>{formatDate(org.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className={styles.mobileOrgList}>
+              {rows.map((org) => (
+                <Link
+                  key={org.id}
+                  href={`/admin/organizations/${org.id}`}
+                  prefetch={false}
+                  className={styles.mobileOrgCard}
+                >
+                  <div className={styles.mobileOrgTop}>
+                    <div className={styles.mobileOrgTitleWrap}>
+                      <span className={styles.mobileOrgTitle}>{org.name}</span>
+                      <span className={styles.mobileOrgEmail}>{org.ownerEmail ?? 'No owner email'}</span>
+                    </div>
+                    <span className={`${styles.planBadge} ${statusBadgeClass(org.subscriptionStatus)}`}>
+                      {org.subscriptionStatus || 'Free'}
+                    </span>
+                  </div>
+                  <div className={styles.mobileOrgMeta}>
+                    <span className={`${styles.modeBadge} ${modeBadgeClass(org.businessMode)}`}>
+                      {org.businessMode}
+                    </span>
+                    <span className={styles.mobileOrgStat}>{org.shopCount} branch{org.shopCount === 1 ? '' : 'es'}</span>
+                    <span className={styles.mobileOrgStat}>{org.customerCount} clients</span>
+                    <span className={styles.mobileOrgStat}>{org.orderCount} orders</span>
+                    {org.affiliateCode && <code className={styles.mobileOrgCode}>{org.affiliateCode}</code>}
+                    <span className={styles.mobileOrgDate}>{formatDate(org.createdAt)}</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </>
         )}
 
         {totalPages > 1 && (

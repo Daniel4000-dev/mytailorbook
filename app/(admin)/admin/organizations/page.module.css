@@ -35,8 +35,10 @@
 
 .headerActions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
 }
 
 .exportLink {
@@ -71,10 +73,32 @@
 }
 
 .filterForm {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 10px;
-  flex-wrap: wrap;
   align-items: center;
+}
+
+@media (min-width: 640px) {
+  .filterForm {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .searchInput {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .filterForm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .searchInput {
+    grid-column: auto;
+  }
 }
 
 .searchInput {
@@ -107,20 +131,22 @@
 .searchButton {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 8px 16px;
-  border-radius: 8px;
+  padding: 9px 16px;
+  border-radius: 9px;
   border: none;
-  background: var(--sf-brand-indigo);
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .searchButton:hover {
-  background: var(--sf-brand-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.28);
 }
 
 .clearLink {
@@ -249,9 +275,91 @@
   font-size: 14px;
 }
 
+.desktopOnlyTable {
+  display: none;
+}
+
+.mobileOrgList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.mobileOrgCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--sf-bg-surface-elevated, #f8fafc);
+  border: 1px solid var(--sf-border-light, #e2e8f0);
+  text-decoration: none;
+  color: inherit;
+}
+
+.mobileOrgTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mobileOrgTitleWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mobileOrgTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sf-text-primary, #0f172a);
+}
+
+.mobileOrgEmail {
+  font-size: 12px;
+  color: var(--sf-text-secondary, #64748b);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileOrgMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mobileOrgStat,
+.mobileOrgDate {
+  font-size: 12px;
+  color: var(--sf-text-secondary, #64748b);
+}
+
+.mobileOrgCode {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--sf-surface-container-high, #f1f5f9);
+}
+
+@media (min-width: 768px) {
+  .desktopOnlyTable {
+    display: block;
+  }
+
+  .mobileOrgList {
+    display: none;
+  }
+}
+
 /* ── Pagination ─────────────────────────────────────────── */
 .pagination {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 6px;

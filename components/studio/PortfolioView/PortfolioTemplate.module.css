@@ -35,6 +35,15 @@
   border-radius: 0 0 32px 32px;
 }
 
+@media (min-width: 1024px) {
+  .hero {
+    min-height: 480px;
+    height: 64vh;
+    max-height: 640px;
+    padding: 0 40px 56px;
+  }
+}
+
 .heroPhoto {
   position: absolute;
   inset: 0;
@@ -115,17 +124,59 @@
   margin: var(--sf-space-sm) 0 0;
 }
 
-/* The hero's own WhatsApp button is mobile-only — desktop already has
-   the persistent sticky rail right there in the viewport, so a second
-   identical CTA a few pixels above it would just be clutter. */
-.heroMobileOnly {
+.heroCtaRow {
   margin-top: var(--sf-space-xl);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
 }
 
-@media (min-width: 1024px) {
-  .heroMobileOnly {
-    display: none;
-  }
+.heroSecondaryCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--sf-touch-target);
+  padding: 0 22px;
+  border-radius: var(--sf-radius-full);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #ffffff;
+  font-size: var(--sf-text-sm);
+  font-weight: var(--sf-weight-semibold);
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.heroSecondaryCta:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-1px);
+}
+
+.commissionSecondaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--sf-touch-target);
+  padding: 0 22px;
+  border-radius: var(--sf-radius-full);
+  background: var(--sf-bg-surface);
+  border: 1px solid var(--sf-border);
+  color: var(--sf-text-primary);
+  font-size: var(--sf-text-sm);
+  font-weight: var(--sf-weight-semibold);
+  text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.commissionSecondaryBtn:hover {
+  background: var(--sf-bg-surface-elevated);
+  border-color: var(--m-accent);
 }
 
 .ctaPrimary {
@@ -165,6 +216,12 @@
   max-width: 1200px;
   margin: 0 auto;
   width: 100%;
+}
+
+@media (min-width: 1280px) {
+  .mainCol {
+    max-width: 1400px;
+  }
 }
 
 .ctaRailTitle {
@@ -675,6 +732,13 @@
   .lookbookGrid {
     grid-template-columns: repeat(3, 1fr);
     gap: var(--sf-space-2xl);
+  }
+}
+
+@media (min-width: 1440px) {
+  .lookbookGrid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 28px;
   }
 }
 

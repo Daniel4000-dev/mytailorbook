@@ -28,10 +28,16 @@
 /* ── Composer Card ──────────────────────────────────────── */
 .composerCard {
   background: var(--sf-bg-surface, #ffffff);
-  border: 1px solid var(--sf-border-light, rgba(226, 232, 240, 0.8));
+  border: 1px solid var(--sf-border-light, rgba(226, 232, 240, 0.85));
   border-radius: 16px;
-  padding: 24px;
+  padding: 16px;
   box-shadow: var(--sf-shadow-xs, 0 1px 3px rgba(0, 0, 0, 0.02));
+}
+
+@media (min-width: 640px) {
+  .composerCard {
+    padding: 24px;
+  }
 }
 
 .cardHeader {
@@ -130,22 +136,30 @@
 .submitBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 10px 20px;
-  border-radius: 8px;
+  width: 100%;
+  padding: 11px 20px;
+  border-radius: 10px;
   border: none;
-  background: var(--sf-brand-indigo);
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
-  box-shadow: 0 2px 6px rgba(67, 56, 202, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+}
+
+@media (min-width: 640px) {
+  .submitBtn {
+    width: auto;
+  }
 }
 
 .submitBtn:hover:not(:disabled) {
-  background: var(--sf-brand-primary-hover);
   transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.34);
 }
 
 .submitBtn:disabled {

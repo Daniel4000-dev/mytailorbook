@@ -50,29 +50,37 @@
 .addPartnerBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 9px 18px;
-  background: var(--sf-accent-emerald);
-  color: var(--sf-text-on-accent);
+  padding: 10px 18px;
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+  color: #ffffff;
   border: none;
-  border-radius: var(--sf-radius-md, 8px);
+  border-radius: 10px;
   font-weight: var(--sf-weight-semibold);
   font-size: var(--sf-text-sm);
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.26);
 }
 
 .addPartnerBtn:hover {
-  filter: brightness(1.08);
   transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.34);
 }
 
 /* KPI Telemetry Cards */
 .kpiGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--sf-space-md);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 1024px) {
+  .kpiGrid {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--sf-space-md);
+  }
 }
 
 .kpiCard {

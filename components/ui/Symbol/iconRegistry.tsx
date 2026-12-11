@@ -1706,4 +1706,23 @@ export const SVG_ICONS: Record<string, IconRenderer> = {
       <path d="M17.5 15.8v1.7l1.2 1" />
     </svg>
   ),
+
+  event_available: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="17" rx="2" fill={fill ? color : 'none'} />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <polyline points="9 15 11.2 17.2 15.5 13" />
+    </svg>
+  ),
+
+  manage_accounts: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9.5" cy="7.5" r="3.5" fill={fill ? color : 'none'} />
+      <path d="M3 20v-1.5a4.5 4.5 0 0 1 4.5-4.5h4" />
+      <circle cx="17.5" cy="17.5" r="2.2" />
+      <path d="M17.5 13.8v1.2m0 5v1.2m-3.7-3.7h1.2m5 0h1.2m-6.3-2.6.9.9m4.5 4.5.9.9m0-6.3-.9.9m-4.5 4.5-.9.9" />
+    </svg>
+  ),
 };
