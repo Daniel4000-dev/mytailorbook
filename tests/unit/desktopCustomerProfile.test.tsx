@@ -8,6 +8,12 @@ import type { Customer, Order } from '@/lib/types';
 
 const mockPush = vi.fn();
 
+vi.mock('server-only', () => ({}));
+
+vi.mock('@/app/actions/notebookImport', () => ({
+  getCustomerNotebookScansAction: vi.fn().mockResolvedValue({ scans: [] }),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,

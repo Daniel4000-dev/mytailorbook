@@ -2445,3 +2445,40 @@
     color: #A5B4FC;
   }
 }
+
+/* ── AI Notebook Scanner Entry Buttons ───────────────────── */
+.mobileScanBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 70, 229, 0.28);
+  background: rgba(79, 70, 229, 0.08);
+  color: var(--sf-brand-indigo, #4f46e5);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.desktopScanBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--sf-border, #cbd5e1);
+  background: var(--sf-bg-surface, #ffffff);
+  color: var(--sf-text-primary, #0f172a);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.desktopScanBtn:hover {
+  background: var(--sf-bg-surface-hover, #f8fafc);
+  border-color: var(--sf-brand-indigo, #4f46e5);
+  color: var(--sf-brand-indigo, #4f46e5);
+}

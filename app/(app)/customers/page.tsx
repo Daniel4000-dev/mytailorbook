@@ -26,6 +26,7 @@ import { getCataloguesAction } from '@/app/actions/catalogues';
 import { shareStylePhoto } from '@/lib/share-outreach';
 import CustomersSkeleton from './_components/CustomersSkeleton';
 import AddCustomerSheet from './_components/AddCustomerSheet';
+import ScanNotebookSheet from './_components/ScanNotebookSheet';
 import { ROUTES, getCanonicalPublicUrl } from '@/lib/routes';
 import { claimSingleFlightNavigation } from '@/lib/navigationGuard';
 import { APP_CONFIG } from '@/lib/config';
@@ -68,6 +69,7 @@ export default function CustomersPage() {
   }>({ key: 'default', dir: 'desc' });
   const [isStyleSheetOpen, setIsStyleSheetOpen] = useState(false);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
+  const [isScanSheetOpen, setIsScanSheetOpen] = useState(false);
   const [approvedStyleNames, setApprovedStyleNames] = useState<Set<string>>(new Set());
 
   // Lookbooks & Outreach states
@@ -510,6 +512,15 @@ export default function CustomersPage() {
         showLogo
         rightAction={
           <div className={styles.headerActions}>
+            <button
+              type="button"
+              onClick={() => setIsScanSheetOpen(true)}
+              className={styles.mobileScanBtn}
+              aria-label="Scan Notebook"
+              title="Scan handwritten notebook page"
+            >
+              <Symbol name="photo_camera" size={16} />
+            </button>
             <Button
               variant="primary"
               size="sm"
@@ -562,6 +573,14 @@ export default function CustomersPage() {
             </p>
           </div>
           <div className={styles.desktopPageHeaderActions}>
+            <button
+              type="button"
+              className={styles.desktopScanBtn}
+              onClick={() => setIsScanSheetOpen(true)}
+            >
+              <Symbol name="photo_camera" size={15} />
+              <span>Scan Notebook</span>
+            </button>
             <button
               type="button"
               className={styles.desktopAddBtn}
@@ -1603,6 +1622,15 @@ export default function CustomersPage() {
           setIsAddSheetOpen(false);
           setSearch('');
           router.push(ROUTES.customerDetail(newCust));
+        }}
+      />
+
+      <ScanNotebookSheet
+        isOpen={isScanSheetOpen}
+        onClose={() => setIsScanSheetOpen(false)}
+        onAddManually={() => {
+          setIsScanSheetOpen(false);
+          setIsAddSheetOpen(true);
         }}
       />
     </PageLayout>

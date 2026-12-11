@@ -23,6 +23,7 @@ import Input from '@/components/ui/Input/Input';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import MeasurementAnatomy, { FEMALE_MEASUREMENT_POINTS, MALE_MEASUREMENT_POINTS } from '../_components/MeasurementAnatomy';
 import MeasurementHistorySheet from '../_components/MeasurementHistorySheet';
+import NotebookSourceCard from './_components/NotebookSourceCard';
 import EditCustomerSheet from '../_components/EditCustomerSheet';
 import StyleProfileSheet from '../_components/StyleProfileSheet';
 import { getStylePhotos } from '@/lib/style-photos';
@@ -963,6 +964,10 @@ function CustomerProfileContent({
               <Symbol name="add_circle" size={18} /> Create New Order
             </Button>
           </div>
+
+          {currentShop?.id && (
+            <NotebookSourceCard shopId={currentShop.id} customerId={customer.id} />
+          )}
 
           {/* Recent Orders List */}
           <section className={styles.section}>
