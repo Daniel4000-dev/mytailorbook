@@ -329,9 +329,8 @@ export default function ProductionTable({
                       </td>
                       <td>
                         <span
-                          className={`${styles.dueText} ${
-                            overdue ? styles.dueOverdue : dueSoon ? styles.dueSoon : ''
-                          }`}
+                          className={`${styles.dueText} ${overdue ? styles.dueOverdue : dueSoon ? styles.dueSoon : ''
+                            }`}
                         >
                           {overdue ? `Overdue · ${formatDueDate(order.dueDate)}` : formatDueDate(order.dueDate)}
                         </span>

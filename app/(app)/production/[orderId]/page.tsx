@@ -952,1182 +952,1182 @@ export default function OrderDetailPage() {
 
         <div className={styles.desktopWorkspaceGrid}>
           <div className={styles.desktopLeftRail}>
-        {/* 1. Master Workshop Command Hero Card */}
-        <section className={styles.heroCard + ' ' + styles.gaHeader}>
-          {/* Top Row: Ref Badge + Client Profile Link & Stage Selector */}
-          <div className={styles.heroTopRow}>
-            <div className={styles.refRow}>
-              <span className={styles.refBadge}>#{orderRef}</span>
-              {customer && (
-                <Link href={ROUTES.customerDetail(customer)} className={styles.viewProfileBtn}>
-                  <span>Client Profile</span>
-                  <Symbol name="arrow_forward" size={12} />
-                </Link>
-              )}
-            </div>
-
-            <div className={styles.heroTopRightGroup}>
-              {balanceOwed > 0 ? (
-                <span className={styles.balanceHeaderDue}>
-                  <Symbol name="payments" size={13} />
-                  <span>{formatCurrency(balanceOwed, currentShop?.currency)} Due</span>
-                  {Boolean(order.metadata?.mute_balance_reminders) && (
-                    <span title="Automated balance reminders muted for this order" style={{ display: 'inline-flex', alignItems: 'center', opacity: 0.85 }}>
-                      <Symbol name="notifications_off" size={12} />
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className={styles.balanceHeaderPaid}>
-                  <Symbol name="check_circle" size={13} />
-                  <span>Paid in Full</span>
-                </span>
-              )}
-
-              <button
-                type="button"
-                className={styles.stageDropdownBtn}
-                onClick={() => setStagePickerOpen(true)}
-                aria-label={`Change stage from ${STATUS_CONFIG[order.status]?.label || order.status}`}
-                title="Tap to change stage"
-              >
-                <span
-                  className={styles.stageDot}
-                  style={{ background: STATUS_CONFIG[order.status]?.color || 'var(--color-primary)' }}
-                />
-                <span className={styles.stageDropdownLabel}>{STATUS_CONFIG[order.status]?.label || order.status}</span>
-                <Symbol name="expand_more" size={14} />
-              </button>
-            </div>
-          </div>
-
-          {/* Main Identity: Customer Info & Quick Actions */}
-          <div className={styles.heroMainRow}>
-            <div className={styles.heroProfile}>
-              <Avatar
-                name={order.customerName || 'Customer'}
-                size="lg"
-                shape="squircle"
-                className={styles.customerAvatar}
-              />
-              <div className={styles.heroInfo}>
-                <h2 className={styles.heroCustomerName}>{order.customerName}</h2>
-                <p className={styles.heroGarment}>{order.orderDetails}</p>
-              </div>
-            </div>
-
-            <div className={styles.heroActions}>
-              {/* Desktop Direct Move / Alteration CTA */}
-              {isDesktop && (
-                <>
-                  {(order.status === 'Ready' || order.status === 'Delivered') && (
-                    <button
-                      type="button"
-                      className={styles.heroReworkBtn}
-                      onClick={() => {
-                        setTargetAlterationStage('Sewing');
-                        setAlterationModalOpen(true);
-                      }}
-                    >
-                      <Symbol name="needle" size={14} />
-                      <span>{order.status === 'Delivered' ? 'Reopen Alteration' : 'Needs Alteration'}</span>
-                    </button>
-                  )}
-                  {next && (
-                    <button type="button" className={styles.heroAdvanceBtn} onClick={handleAdvance} disabled={advancing}>
-                      {advancing ? <Symbol name="progress_activity" className="global-spinner" /> : <Symbol name={next === 'Cutting' ? 'content_cut' : 'arrow_forward'} size={14} />}
-                      <span>Move to {STATUS_CONFIG[next]?.label || next}</span>
-                    </button>
-                  )}
-                </>
-              )}
-
-              {customer && (
-                <div className={styles.quickContactGroup}>
-                  {customer.whatsappNumber && (
-                    <div className={styles.heroWhatsappGroup}>
-                      <a
-                        href={getWhatsAppLink(customer.whatsappNumber, whatsAppMessage)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.heroWhatsappBtn}
-                        aria-label={`Send 1-tap ${STATUS_CONFIG[order.status]?.label || order.status} update to ${customer.fullName}`}
-                        title="Send WhatsApp update directly in 1 tap"
-                      >
-                        <WhatsappIcon size={14} />
-                        <span>Update Client</span>
-                      </a>
-                      <button
-                        type="button"
-                        className={styles.heroWhatsappOptionsBtn}
-                        onClick={() => setWhatsAppSheetOpen(true)}
-                        aria-label="More WhatsApp options"
-                        title="More WhatsApp options (lookbook photo request, custom chat)"
-                      >
-                        <Symbol name="expand_more" size={13} />
-                      </button>
-                    </div>
-                  )}
-                  <a
-                    className={styles.heroCallBtn}
-                    href={getTelLink(customer.whatsappNumber)}
-                    aria-label={`Call ${customer.fullName}`}
-                    title="Call client"
-                  >
-                    <Symbol name="call" size={14} />
-                    <span>Call</span>
-                  </a>
-                </div>
-              )}
-
-              {/* Mobile-only Delivered quick actions (desktop renders them in the top breadcrumb bar) */}
-              {!isDesktop && order.status === 'Delivered' && (
-                <div className={styles.mobileDeliveredActions}>
-                  <Link href={ROUTES.receipt(order)} className={styles.mobileDeliveredActionBtn}>
-                    <Symbol name="receipt_long" size={14} />
-                    <span>Receipt</span>
-                  </Link>
-                  {!order.isInternalBatch && (
-                    <Link href={ROUTES.orderRepeat(order)} className={styles.mobileDeliveredActionBtnPrimary}>
-                      <Symbol name="add" size={14} />
-                      <span>Repeat Outfit</span>
+            {/* 1. Master Workshop Command Hero Card */}
+            <section className={styles.heroCard + ' ' + styles.gaHeader}>
+              {/* Top Row: Ref Badge + Client Profile Link & Stage Selector */}
+              <div className={styles.heroTopRow}>
+                <div className={styles.refRow}>
+                  <span className={styles.refBadge}>#{orderRef}</span>
+                  {customer && (
+                    <Link href={ROUTES.customerDetail(customer)} className={styles.viewProfileBtn}>
+                      <span>Client Profile</span>
+                      <Symbol name="arrow_forward" size={12} />
                     </Link>
                   )}
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* Integrated Workshop Production Facts Strip */}
-          <div className={styles.heroMetaStrip}>
-            <div className={`${styles.heroMetaChip} ${isOverdue(order) ? styles.heroMetaChipOverdue : ''}`}>
-              <Symbol name="event" size={13} />
-              <span>
-                {order.dueDate
-                  ? `${isOverdue(order) ? 'Overdue · ' : 'Due '}${new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric' })}`
-                  : 'Due: Not set'}
-              </span>
-            </div>
-            <div className={styles.heroMetaChip}>
-              <Symbol name="person" size={13} />
-              <span>{order.assignedToName ? `${order.assignedToName}` : 'Unassigned'}</span>
-            </div>
-            {order.priority !== 'normal' && (
-              <div className={`${styles.heroMetaChip} ${styles.heroMetaChipPriority}`}>
-                <Symbol name="bolt" size={13} />
-                <span>{order.priority === 'rush' ? 'Rush Order' : 'Urgent'}</span>
-              </div>
-            )}
-            {batchSiblings.length > 0 && (
-              <div className={styles.heroMetaChip}>
-                <Symbol name="layers" size={13} />
-                <span>Batch: {batchSiblings.length + 1} Outfits</span>
-              </div>
-            )}
-          </div>
+                <div className={styles.heroTopRightGroup}>
+                  {balanceOwed > 0 ? (
+                    <span className={styles.balanceHeaderDue}>
+                      <Symbol name="payments" size={13} />
+                      <span>{formatCurrency(balanceOwed, currentShop?.currency)} Due</span>
+                      {Boolean(order.metadata?.mute_balance_reminders) && (
+                        <span title="Automated balance reminders muted for this order" style={{ display: 'inline-flex', alignItems: 'center', opacity: 0.85 }}>
+                          <Symbol name="notifications_off" size={12} />
+                        </span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className={styles.balanceHeaderPaid}>
+                      <Symbol name="check_circle" size={13} />
+                      <span>Paid in Full</span>
+                    </span>
+                  )}
 
-          {/* Interactive Workshop Stage Stepper Bar */}
-          <div className={styles.stageRibbon}>
-            <div className={styles.stageStepper}>
-              {ORDER_STATUSES.map((status, idx) => {
-                const isCurrent = order.status === status;
-                const isPast = ORDER_STATUSES.indexOf(order.status) > idx;
-                return (
                   <button
-                    key={status}
                     type="button"
-                    className={`${styles.stageStep} ${isCurrent ? styles.stageStepCurrent : ''} ${isPast ? styles.stageStepPast : ''}`}
-                    onClick={() => handleSelectStage(status)}
-                    title={`Switch to ${STATUS_CONFIG[status]?.label || status}`}
+                    className={styles.stageDropdownBtn}
+                    onClick={() => setStagePickerOpen(true)}
+                    aria-label={`Change stage from ${STATUS_CONFIG[order.status]?.label || order.status}`}
+                    title="Tap to change stage"
                   >
-                    <div className={styles.stageStepCircle}>
-                      {isPast ? (
-                        <Symbol name="check" size={11} />
-                      ) : (
-                        <span>{idx + 1}</span>
+                    <span
+                      className={styles.stageDot}
+                      style={{ background: STATUS_CONFIG[order.status]?.color || 'var(--color-primary)' }}
+                    />
+                    <span className={styles.stageDropdownLabel}>{STATUS_CONFIG[order.status]?.label || order.status}</span>
+                    <Symbol name="expand_more" size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Main Identity: Customer Info & Quick Actions */}
+              <div className={styles.heroMainRow}>
+                <div className={styles.heroProfile}>
+                  <Avatar
+                    name={order.customerName || 'Customer'}
+                    size="lg"
+                    shape="squircle"
+                    className={styles.customerAvatar}
+                  />
+                  <div className={styles.heroInfo}>
+                    <h2 className={styles.heroCustomerName}>{order.customerName}</h2>
+                    <p className={styles.heroGarment}>{order.orderDetails}</p>
+                  </div>
+                </div>
+
+                <div className={styles.heroActions}>
+                  {/* Desktop Direct Move / Alteration CTA */}
+                  {isDesktop && (
+                    <>
+                      {(order.status === 'Ready' || order.status === 'Delivered') && (
+                        <button
+                          type="button"
+                          className={styles.heroReworkBtn}
+                          onClick={() => {
+                            setTargetAlterationStage('Sewing');
+                            setAlterationModalOpen(true);
+                          }}
+                        >
+                          <Symbol name="needle" size={14} />
+                          <span>{order.status === 'Delivered' ? 'Reopen Alteration' : 'Needs Alteration'}</span>
+                        </button>
+                      )}
+                      {next && (
+                        <button type="button" className={styles.heroAdvanceBtn} onClick={handleAdvance} disabled={advancing}>
+                          {advancing ? <Symbol name="progress_activity" className="global-spinner" /> : <Symbol name={next === 'Cutting' ? 'content_cut' : 'arrow_forward'} size={14} />}
+                          <span>Move to {STATUS_CONFIG[next]?.label || next}</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+
+                  {customer && (
+                    <div className={styles.quickContactGroup}>
+                      {customer.whatsappNumber && (
+                        <div className={styles.heroWhatsappGroup}>
+                          <a
+                            href={getWhatsAppLink(customer.whatsappNumber, whatsAppMessage)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={styles.heroWhatsappBtn}
+                            aria-label={`Send 1-tap ${STATUS_CONFIG[order.status]?.label || order.status} update to ${customer.fullName}`}
+                            title="Send WhatsApp update directly in 1 tap"
+                          >
+                            <WhatsappIcon size={14} />
+                            <span>Update Client</span>
+                          </a>
+                          <button
+                            type="button"
+                            className={styles.heroWhatsappOptionsBtn}
+                            onClick={() => setWhatsAppSheetOpen(true)}
+                            aria-label="More WhatsApp options"
+                            title="More WhatsApp options (lookbook photo request, custom chat)"
+                          >
+                            <Symbol name="expand_more" size={13} />
+                          </button>
+                        </div>
+                      )}
+                      <a
+                        className={styles.heroCallBtn}
+                        href={getTelLink(customer.whatsappNumber)}
+                        aria-label={`Call ${customer.fullName}`}
+                        title="Call client"
+                      >
+                        <Symbol name="call" size={14} />
+                        <span>Call</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {/* Mobile-only Delivered quick actions (desktop renders them in the top breadcrumb bar) */}
+                  {!isDesktop && order.status === 'Delivered' && (
+                    <div className={styles.mobileDeliveredActions}>
+                      <Link href={ROUTES.receipt(order)} className={styles.mobileDeliveredActionBtn}>
+                        <Symbol name="receipt_long" size={14} />
+                        <span>Receipt</span>
+                      </Link>
+                      {!order.isInternalBatch && (
+                        <Link href={ROUTES.orderRepeat(order)} className={styles.mobileDeliveredActionBtnPrimary}>
+                          <Symbol name="add" size={14} />
+                          <span>Repeat Outfit</span>
+                        </Link>
                       )}
                     </div>
-                    <span className={styles.stageStepText}>{STATUS_CONFIG[status]?.label || status}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {activeException ? (
-            <div className={styles.exceptionBanner}>
-              <div className={styles.exceptionBannerContent}>
-                <Symbol name="front_hand" size={18} />
-                <span>
-                  <strong>Streak Paused:</strong> {activeException.reason || 'Delay Exception'}
-                </span>
+                  )}
+                </div>
               </div>
-              <button type="button" className={styles.exceptionResolveBtn} onClick={handleResolveException}>
-                Resolve
-              </button>
-            </div>
-          ) : order.status !== 'Delivered' && (
-            <div className={styles.exceptionActionRow}>
-              <button type="button" className={styles.logExceptionBtn} onClick={() => setLoggingException(true)}>
-                <Symbol name="front_hand" size={14} />
-                <span>Log Delay Exception</span>
-              </button>
-            </div>
-          )}
-        </section>
+
+              {/* Integrated Workshop Production Facts Strip */}
+              <div className={styles.heroMetaStrip}>
+                <div className={`${styles.heroMetaChip} ${isOverdue(order) ? styles.heroMetaChipOverdue : ''}`}>
+                  <Symbol name="event" size={13} />
+                  <span>
+                    {order.dueDate
+                      ? `${isOverdue(order) ? 'Overdue · ' : 'Due '}${new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric' })}`
+                      : 'Due: Not set'}
+                  </span>
+                </div>
+                <div className={styles.heroMetaChip}>
+                  <Symbol name="person" size={13} />
+                  <span>{order.assignedToName ? `${order.assignedToName}` : 'Unassigned'}</span>
+                </div>
+                {order.priority !== 'normal' && (
+                  <div className={`${styles.heroMetaChip} ${styles.heroMetaChipPriority}`}>
+                    <Symbol name="bolt" size={13} />
+                    <span>{order.priority === 'rush' ? 'Rush Order' : 'Urgent'}</span>
+                  </div>
+                )}
+                {batchSiblings.length > 0 && (
+                  <div className={styles.heroMetaChip}>
+                    <Symbol name="layers" size={13} />
+                    <span>Batch: {batchSiblings.length + 1} Outfits</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Interactive Workshop Stage Stepper Bar */}
+              <div className={styles.stageRibbon}>
+                <div className={styles.stageStepper}>
+                  {ORDER_STATUSES.map((status, idx) => {
+                    const isCurrent = order.status === status;
+                    const isPast = ORDER_STATUSES.indexOf(order.status) > idx;
+                    return (
+                      <button
+                        key={status}
+                        type="button"
+                        className={`${styles.stageStep} ${isCurrent ? styles.stageStepCurrent : ''} ${isPast ? styles.stageStepPast : ''}`}
+                        onClick={() => handleSelectStage(status)}
+                        title={`Switch to ${STATUS_CONFIG[status]?.label || status}`}
+                      >
+                        <div className={styles.stageStepCircle}>
+                          {isPast ? (
+                            <Symbol name="check" size={11} />
+                          ) : (
+                            <span>{idx + 1}</span>
+                          )}
+                        </div>
+                        <span className={styles.stageStepText}>{STATUS_CONFIG[status]?.label || status}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {activeException ? (
+                <div className={styles.exceptionBanner}>
+                  <div className={styles.exceptionBannerContent}>
+                    <Symbol name="front_hand" size={18} />
+                    <span>
+                      <strong>Streak Paused:</strong> {activeException.reason || 'Delay Exception'}
+                    </span>
+                  </div>
+                  <button type="button" className={styles.exceptionResolveBtn} onClick={handleResolveException}>
+                    Resolve
+                  </button>
+                </div>
+              ) : order.status !== 'Delivered' && (
+                <div className={styles.exceptionActionRow}>
+                  <button type="button" className={styles.logExceptionBtn} onClick={() => setLoggingException(true)}>
+                    <Symbol name="front_hand" size={14} />
+                    <span>Log Delay Exception</span>
+                  </button>
+                </div>
+              )}
+            </section>
           </div>
 
           <div className={styles.desktopRightMain}>
-        {/* 2. Dossier Segmented Tab Control */}
-        <div className={styles.dossierTabBar}>
-          <button
-            type="button"
-            className={`${styles.dossierTabBtn} ${activeTab === 'spec' ? styles.dossierTabActive : ''}`}
-            onClick={() => setActiveTab('spec')}
-          >
-            <Symbol name="checkroom" size={15} />
-            <span>Overview</span>
-          </button>
-          <button
-            type="button"
-            className={`${styles.dossierTabBtn} ${activeTab === 'feed' ? styles.dossierTabActive : ''}`}
-            onClick={() => setActiveTab('feed')}
-          >
-            <Symbol name="photo_camera" size={15} />
-            <span>Workshop</span>
-            {(order.images?.length || 0) > 0 && (
-              <span className={styles.tabBadge}>{order.images?.length}</span>
-            )}
-          </button>
-          <button
-            type="button"
-            className={`${styles.dossierTabBtn} ${activeTab === 'ledger' ? styles.dossierTabActive : ''}`}
-            onClick={() => setActiveTab('ledger')}
-          >
-            <Symbol name="payments" size={15} />
-            <span>Ledger</span>
-            {balanceOwed > 0 && <span className={styles.tabDueDot} />}
-          </button>
-        </div>
-
-        {/* 3. Master Workshop Production Dossier Content */}
-        <div className={styles.dossierBody}>
-          {/* ── PILLAR 1: CRAFT SPEC ── */}
-          {activeTab === 'spec' && (
-            <div className={styles.tabContentGroup}>
-              {/* Visual Reference & Progress Tray (Zero tab-switching) */}
-              <section className={styles.visualGlanceStripCard}>
-                <div className={styles.visualGlanceHeader}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>Visual Reference &amp; Workbench</h3>
-                    <span className={styles.measureSubtitle}>Fabric swatch, style inspiration, and latest progress at a glance</span>
-                  </div>
-                  <label className={styles.actionPillBtn} title="Snap workshop progress photo">
-                    <input type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} disabled={uploadingPhoto} />
-                    <Symbol name="add_a_photo" size={14} />
-                    <span>{uploadingPhoto ? 'Uploading…' : 'Snap Progress'}</span>
-                  </label>
-                </div>
-
-                <div className={styles.visualGlanceRow}>
-                  {/* Fabric Swatch */}
-                  {fabricPhotoUrl ? (
-                    <div
-                      className={styles.visualGlanceTile}
-                      onClick={(e) => setLightbox({ src: fabricPhotoUrl, rect: e.currentTarget.getBoundingClientRect() })}
-                      title="Tap to view full fabric photo"
-                    >
-                      <Image src={fabricPhotoUrl} alt="Fabric swatch" width={220} height={220} className={styles.visualGlanceImg} unoptimized />
-                      <span className={styles.visualGlanceBadge}>
-                        <Symbol name="texture" size={11} /> Fabric Swatch
-                      </span>
-                    </div>
-                  ) : (
-                    <div className={styles.visualGlanceEmptyTile}>
-                      <Symbol name="texture" size={20} />
-                      <span>No Fabric Photo</span>
-                    </div>
-                  )}
-
-                  {/* Style Inspiration */}
-                  {primaryInspoUrl ? (
-                    <div
-                      className={styles.visualGlanceTile}
-                      onClick={(e) => setLightbox({ src: primaryInspoUrl, rect: e.currentTarget.getBoundingClientRect() })}
-                      title="Tap to view design reference"
-                    >
-                      <Image src={primaryInspoUrl} alt="Style reference" width={220} height={220} className={styles.visualGlanceImg} unoptimized />
-                      <span className={styles.visualGlanceBadge}>
-                        <Symbol name="photo_library" size={11} /> Design Inspo
-                      </span>
-                    </div>
-                  ) : (
-                    <div className={styles.visualGlanceEmptyTile}>
-                      <Symbol name="photo_library" size={20} />
-                      <span>No Style Photo</span>
-                    </div>
-                  )}
-
-                  {/* Latest Workbench Progress */}
-                  {latestProgressPhoto ? (
-                    <div
-                      className={styles.visualGlanceTile}
-                      onClick={(e) => setLightbox({ src: latestProgressPhoto.url, rect: e.currentTarget.getBoundingClientRect() })}
-                      title="Tap to view latest progress photo"
-                    >
-                      <Image
-                        src={latestProgressPhoto.url}
-                        alt={`${latestProgressPhoto.stage} progress`}
-                        width={220}
-                        height={220}
-                        className={styles.visualGlanceImg}
-                        unoptimized
-                      />
-                      <span className={`${styles.visualGlanceBadge} ${styles.visualGlanceBadgeProgress}`}>
-                        <Symbol name="checkroom" size={11} /> {latestProgressPhoto.stage} Progress
-                      </span>
-                      {(latestProgressPhoto as any).isPending && (
-                        (latestProgressPhoto as any).status === 'failed' ? (
-                          <div className={styles.optimisticUploadOverlay}>
-                            <span className={styles.optimisticErrorBadge}>Upload Failed</span>
-                            <button
-                              type="button"
-                              className={styles.retryUploadBtn}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRetryPendingPhoto((latestProgressPhoto as any).id);
-                              }}
-                            >
-                              <Symbol name="cloud_sync" size={12} />
-                              <span>Retry</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <span className={styles.optimisticUploadBadge}>
-                            <Symbol name="progress_activity" className="global-spinner" size={11} />
-                            <span>Uploading…</span>
-                          </span>
-                        )
-                      )}
-                    </div>
-                  ) : (
-                    <label className={`${styles.visualGlanceEmptyTile} ${styles.visualGlanceUploadTile}`}>
-                      <input type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} disabled={uploadingPhoto} />
-                      <Symbol name="add_a_photo" size={20} />
-                      <span>{uploadingPhoto ? 'Uploading…' : 'Snap 1st Progress'}</span>
-                    </label>
-                  )}
-                </div>
-              </section>
-
-              {/* Measurements — Craft Spec Section */}
-              <section className={styles.card + ' ' + styles.gaMeasure}>
-                <div className={styles.sectionHeaderRow}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>
-                      {usingOrderMeasurements ? 'Garment Measurements' : "Body Profile Measurements"}
-                    </h3>
-                    <span className={styles.measureSubtitle}>
-                      {usingOrderMeasurements ? 'Specific to this outfit' : 'From customer body profile'}
-                    </span>
-                  </div>
-                  <div className={styles.sectionActions}>
-                    <button
-                      type="button"
-                      className={`${styles.cuttingSlipBtn} ${styles.mobileOnlyCuttingSlip}`}
-                      onClick={() => setCuttingSlipOpen(true)}
-                      title="Open full-screen cutter slip"
-                    >
-                      <Symbol name="receipt_long" size={13} />
-                      <span>Cutting Slip</span>
-                    </button>
-                    {measurementEntries.length > 0 && (
-                      <button
-                        type="button"
-                        className={styles.copySpecBtn}
-                        onClick={handleCopyMeasurements}
-                        aria-label="Copy measurements spec"
-                        title="Copy specification to clipboard"
-                      >
-                        <Symbol name="content_copy" size={13} />
-                        <span>Copy Specs</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className={styles.roundIconBtn}
-                      aria-label="Edit this order's measurements"
-                      onClick={() => setEditingMeasurements(true)}
-                    >
-                      <Symbol name="edit" size={18} />
-                    </button>
-                  </div>
-                </div>
-                {measurementEntries.length === 0 ? (
-                  <p className={styles.emptyNote}>No measurements on file for this order or customer yet.</p>
-                ) : (
-                  <>
-                    {/* High-Contrast Cutting Table Baseline Glance Grid */}
-                    {baselineMeasurements.length > 0 && (
-                      <div className={styles.cutterGlanceSection}>
-                        <span className={styles.cutterGlanceHeaderTitle}>Baseline Cutting Dimensions</span>
-                        <div className={styles.cutterGlanceGrid}>
-                          {baselineMeasurements.map(([key, value]) => {
-                            const label = MEASUREMENT_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
-                            return (
-                              <div
-                                key={key}
-                                className={`${styles.cutterGlanceCard} ${styles.cutterGlanceCardClickable}`}
-                                onClick={() => handleOpenQuickAdjust(key, label, value ?? 0)}
-                                role="button"
-                                tabIndex={0}
-                                title={`Tap to quick-adjust ${label}`}
-                              >
-                                <div className={styles.cutterGlanceCardHeader}>
-                                  <span className={styles.cutterGlanceLabel}>{label}</span>
-                                  <Symbol name="tune" size={13} className={styles.cutterGlanceEditIcon} />
-                                </div>
-                                <span className={styles.cutterGlanceValue}>
-                                  {value}<strong>&quot;</strong>
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Detailed Secondary Measurements */}
-                    {detailedMeasurements.length > 0 && (
-                      <div className={styles.detailedMeasureSection}>
-                        {baselineMeasurements.length > 0 && (
-                          <span className={styles.cutterGlanceHeaderTitle}>Additional Tailoring Dimensions</span>
-                        )}
-                        <div className={styles.measureGrid}>
-                          {detailedMeasurements.map(([key, value]) => (
-                            <div key={key} className={styles.measureRow}>
-                              <span className={styles.measureLabel}>{MEASUREMENT_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}</span>
-                              <span className={styles.measureValue}>{value}&quot;</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {!usingOrderMeasurements && (
-                      <p className={styles.emptyNote}>No measurements were recorded for this specific order — showing the customer&apos;s general body profile instead.</p>
-                    )}
-                  </>
+            {/* 2. Dossier Segmented Tab Control */}
+            <div className={styles.dossierTabBar}>
+              <button
+                type="button"
+                className={`${styles.dossierTabBtn} ${activeTab === 'spec' ? styles.dossierTabActive : ''}`}
+                onClick={() => setActiveTab('spec')}
+              >
+                <Symbol name="checkroom" size={15} />
+                <span>Overview</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.dossierTabBtn} ${activeTab === 'feed' ? styles.dossierTabActive : ''}`}
+                onClick={() => setActiveTab('feed')}
+              >
+                <Symbol name="photo_camera" size={15} />
+                <span>Workshop</span>
+                {(order.images?.length || 0) > 0 && (
+                  <span className={styles.tabBadge}>{order.images?.length}</span>
                 )}
-              </section>
-
-              {/* Fabric & Inspiration Media Card */}
-              <section className={styles.card + ' ' + styles.gaInspo}>
-                <div className={styles.sectionHeaderRow}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>Fabric &amp; Style Inspiration</h3>
-                    <span className={styles.measureSubtitle}>Reference photos provided for this order</span>
-                  </div>
-                  <div className={styles.sectionActions}>
-                    {(!isPremium && (order.inspirationImages?.length || 0) >= FREE_ORDER_INSPIRATION_PHOTO_LIMIT) ? (
-                      <span className={styles.emptyNote}>Limit ({FREE_ORDER_INSPIRATION_PHOTO_LIMIT})</span>
-                    ) : (
-                      <label className={styles.actionPillBtn}>
-                        <input type="file" accept="image/*" multiple hidden onChange={handleInspoUpload} disabled={uploadingInspo} />
-                        <Symbol name="add_photo_alternate" size={15} />
-                        <span>{uploadingInspo ? 'Uploading…' : 'Add Photo'}</span>
-                      </label>
-                    )}
-                  </div>
-                </div>
-                {(order.inspirationImages || []).length === 0 ? (
-                  <div className={styles.emptyPhotoHint}>
-                    <Symbol name="add_photo_alternate" className={styles.emptyPhotoIcon} />
-                    <span>No reference photos attached yet — add customer inspiration photos or swatches here.</span>
-                  </div>
-                ) : (
-                  <div className={styles.inspoGrid}>
-                    {(order.inspirationImages || []).map((url, i) => (
-                      <div key={i} className={styles.inspoThumb}>
-                        <Image
-                          src={url}
-                          alt={`Inspiration ${i + 1}`}
-                          width={400}
-                          height={400}
-                          onClick={(e) => setLightbox({ src: url, rect: e.currentTarget.getBoundingClientRect() })}
-                          style={{ cursor: 'zoom-in' }}
-                          unoptimized
-                        />
-                        <button type="button" className={styles.photoRemoveBtn} onClick={() => handleRemoveInspo(i)} aria-label="Remove inspiration photo">
-                          <Symbol name="close" size={14} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Specialty Craft & Embroidery Tracker */}
-              <CraftTaskCard
-                order={order}
-                staffMembers={staffMembers}
-                onUpdate={async (craftTask, updatedDetails) => {
-                  const updates: Partial<Order> = { craftTask: craftTask || undefined };
-                  if (updatedDetails !== undefined) {
-                    updates.orderDetails = updatedDetails;
-                  }
-                  await updateOrder(order.id, updates);
-                  showToast('Craft details updated', 'success');
-                }}
-                currency={currentShop?.currency}
-              />
-
-              {/* Order notes */}
-              <section className={styles.card + ' ' + styles.gaNotes}>
-                <div className={styles.sectionHeaderRow}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>Garment Notes &amp; Cutting Instructions</h3>
-                    <span className={styles.measureSubtitle}>Special styling requests, lining, stay, or collar notes</span>
-                  </div>
-                  <Symbol name="sticky_note_2" size={18} className={styles.capsIcon} />
-                </div>
-                <textarea
-                  className={styles.notesArea}
-                  value={notesDraft ?? order.orderDetails}
-                  onChange={(e) => setNotesDraft(e.target.value)}
-                  placeholder="Add garment details and tailor notes here…"
-                  rows={3}
-                />
-                <div className={styles.notesActionRow}>
-                  <button
-                    type="button"
-                    className={styles.saveNoteBtn}
-                    onClick={handleSaveNotes}
-                    disabled={savingNotes || notesDraft === null || notesDraft.trim() === '' || notesDraft === order.orderDetails}
-                  >
-                    {savingNotes && <Symbol name="progress_activity" className="global-spinner" />}
-                    <span>Save Notes</span>
-                  </button>
-                </div>
-              </section>
-
-              {/* Desktop: Order Production Settings directly accessible on Overview */}
-              {isDesktop && (
-                <section className={styles.card + ' ' + styles.gaMeta}>
-                  <div className={styles.sectionHeaderRow}>
-                    <div className={styles.sectionTitleGroup}>
-                      <h3 className={styles.sectionTitle}>Order Production Settings</h3>
-                      <span className={styles.measureSubtitle}>Due date, assigned cutter/tailor, and priority</span>
-                    </div>
-                    {isOwnerView && !isEditing && (
-                      <button type="button" className={styles.actionPillBtn} onClick={startEditing}>
-                        <Symbol name="edit" size={14} />
-                        <span>Edit Settings</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className={styles.metaGrid}>
-                    <div className={styles.metaItem}>
-                      <span className={styles.metaLabel}>Assigned Tailor</span>
-                      <div className={styles.metaAssignee}>
-                        <span className={styles.metaAvatar}>
-                          {(order.assignedToName || '—').slice(0, 2).toUpperCase()}
-                        </span>
-                        <span className={styles.metaValueBold}>{order.assignedToName || 'Unassigned'}</span>
-                      </div>
-                    </div>
-                    <div className={styles.metaItem}>
-                      <span className={styles.metaLabel}>Due Date</span>
-                      <span className={`${styles.metaValueBold} ${isOverdue(order) ? styles.overdueText : ''}`}>
-                        {order.dueDate
-                          ? new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
-                          : 'Not set'}
-                      </span>
-                    </div>
-                    <div className={styles.metaItem}>
-                      <span className={styles.metaLabel}>Intake Date</span>
-                      <span className={styles.metaValue}>{formatDate(order.createdAt)}</span>
-                    </div>
-                    <div className={styles.metaItem}>
-                      <span className={styles.metaLabel}>Current Stage Entry</span>
-                      <span className={styles.metaValue}>
-                        {stageEntry ? `Entered ${STATUS_CONFIG[order.status]?.label || order.status} on ${formatDate(stageEntry.timestamp)}` : '—'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {isEditing && (
-                    <div className={styles.editForm}>
-                      <div className={styles.editRow}>
-                        <Input label="Due Date" type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
-                        <Select
-                          label="Priority"
-                          options={priorityOptions}
-                          value={editPriority}
-                          onChange={(e) => setEditPriority(e.target.value as Priority)}
-                        />
-                      </div>
-                      <div className={styles.editRow}>
-                        <Select
-                          label="Assign To"
-                          options={staffOptions}
-                          value={editAssignedTo}
-                          onChange={(e) => setEditAssignedTo(e.target.value)}
-                        />
-                        <MoneyInput
-                          label={`Total Bill (${currentShop?.currency || 'NGN'})`}
-                          value={editTotalBill}
-                          onChange={setEditTotalBill}
-                        />
-                      </div>
-                      {FEATURE_FLAGS.costMarginTracking && (
-                        <div className={styles.editRow}>
-                          <Select
-                            label="Material Supplied By"
-                            options={[
-                              { value: 'shop', label: 'Shop' },
-                              { value: 'customer', label: 'Customer' },
-                            ]}
-                            value={editMaterialSuppliedBy}
-                            onChange={(e) => setEditMaterialSuppliedBy(e.target.value as 'shop' | 'customer')}
-                          />
-                        </div>
-                      )}
-                      <div className={styles.editActions}>
-                        <Button variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
-                        <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save Changes</Button>
-                      </div>
-                    </div>
-                  )}
-                </section>
-              )}
-
-              {/* Batch siblings */}
-              {batchSiblings.length > 0 && (
-                <section className={styles.card + ' ' + styles.gaBatch}>
-                  <div className={styles.sectionHeaderRow}>
-                    <div className={styles.sectionTitleGroup}>
-                      <h3 className={styles.sectionTitle}>From the Same Drop-off ({batchSiblings.length + 1} items)</h3>
-                      <span className={styles.measureSubtitle}>Sibling garments created in this same order batch</span>
-                    </div>
-                    <div className={styles.sectionActions}>
-                      {next && (
-                        <button
-                          type="button"
-                          className={styles.batchPillActionBtn}
-                          onClick={() => handleBatchAdvance(next)}
-                          disabled={advancingBatch}
-                          title={`Advance entire batch to ${STATUS_CONFIG[next]?.label || next}`}
-                        >
-                          <Symbol name="arrow_forward" size={13} />
-                          <span>{advancingBatch ? 'Advancing…' : `Advance All to ${STATUS_CONFIG[next]?.label || next}`}</span>
-                        </button>
-                      )}
-                      {batchSiblings.some((s) => s.status !== order.status) && (
-                        <button
-                          type="button"
-                          className={styles.copySpecBtn}
-                          onClick={() => handleBatchAdvance(order.status)}
-                          disabled={advancingBatch}
-                          title={`Sync all batch garments to ${STATUS_CONFIG[order.status]?.label || order.status}`}
-                        >
-                          <Symbol name="layers" size={13} />
-                          <span>Sync to {STATUS_CONFIG[order.status]?.label || order.status}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className={styles.batchList}>
-                    {batchSiblings.map((sibling) => (
-                      <Link key={sibling.id} href={ROUTES.productionOrder(sibling)} className={styles.batchRow}>
-                        <span className={styles.batchDetails}>{sibling.orderDetails}</span>
-                        <span className={styles.stageChipSm} style={{ background: STATUS_CONFIG[sibling.status]?.bgColor || 'transparent' }}>
-                          {sibling.status}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              )}
+              </button>
+              <button
+                type="button"
+                className={`${styles.dossierTabBtn} ${activeTab === 'ledger' ? styles.dossierTabActive : ''}`}
+                onClick={() => setActiveTab('ledger')}
+              >
+                <Symbol name="payments" size={15} />
+                <span>Ledger</span>
+                {balanceOwed > 0 && <span className={styles.tabDueDot} />}
+              </button>
             </div>
-          )}
 
-          {/* ── PILLAR 2: WORKSHOP FEED ── */}
-          {activeTab === 'feed' && (
-            <div className={styles.tabContentGroup}>
-              {/* Progress gallery */}
-              <section className={styles.card + ' ' + styles.gaGallery}>
-                <div className={styles.sectionHeaderRow}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>Workshop Progress Photos</h3>
-                    <span className={styles.measureSubtitle}>Stage-stamped snapshots as garment is crafted</span>
-                  </div>
-                  <div className={styles.sectionActions}>
-                    {(order.status === 'Ready' || order.status === 'Delivered') && order.images && order.images.length > 0 && (
-                      <button
-                        type="button"
-                        className={styles.featurePortfolioBtn}
-                        onClick={handlePublishToPortfolio}
-                        disabled={publishingPortfolio}
-                        title="Feature this garment and its making-of sequence in your public storefront"
-                      >
-                        <Symbol name="auto_awesome" size={14} />
-                        <span>{publishingPortfolio ? 'Publishing…' : 'Feature on Storefront'}</span>
-                      </button>
-                    )}
-                    {(!isPremium && (order.images?.length || 0) >= FREE_ORDER_PROGRESS_PHOTO_LIMIT) ? (
-                      <span className={styles.emptyNote}>Limit ({FREE_ORDER_PROGRESS_PHOTO_LIMIT})</span>
+            {/* 3. Master Workshop Production Dossier Content */}
+            <div className={styles.dossierBody}>
+              {/* ── PILLAR 1: CRAFT SPEC ── */}
+              {activeTab === 'spec' && (
+                <div className={styles.tabContentGroup}>
+                  {/* Visual Reference & Progress Tray (Zero tab-switching) */}
+                  <section className={styles.visualGlanceStripCard}>
+                    <div className={styles.visualGlanceHeader}>
+                      <div className={styles.sectionTitleGroup}>
+                        <h3 className={styles.sectionTitle}>Visual Reference &amp; Workbench</h3>
+                        <span className={styles.measureSubtitle}>Fabric swatch, style inspiration, and latest progress at a glance</span>
+                      </div>
+                      <label className={styles.actionPillBtn} title="Snap workshop progress photo">
+                        <input type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} disabled={uploadingPhoto} />
+                        <Symbol name="add_a_photo" size={14} />
+                        <span>{uploadingPhoto ? 'Uploading…' : 'Snap Progress'}</span>
+                      </label>
+                    </div>
+
+                    <div className={styles.visualGlanceRow}>
+                      {/* Fabric Swatch */}
+                      {fabricPhotoUrl ? (
+                        <div
+                          className={styles.visualGlanceTile}
+                          onClick={(e) => setLightbox({ src: fabricPhotoUrl, rect: e.currentTarget.getBoundingClientRect() })}
+                          title="Tap to view full fabric photo"
+                        >
+                          <Image src={fabricPhotoUrl} alt="Fabric swatch" width={220} height={220} className={styles.visualGlanceImg} unoptimized />
+                          <span className={styles.visualGlanceBadge}>
+                            <Symbol name="texture" size={11} /> Fabric Swatch
+                          </span>
+                        </div>
+                      ) : (
+                        <div className={styles.visualGlanceEmptyTile}>
+                          <Symbol name="texture" size={20} />
+                          <span>No Fabric Photo</span>
+                        </div>
+                      )}
+
+                      {/* Style Inspiration */}
+                      {primaryInspoUrl ? (
+                        <div
+                          className={styles.visualGlanceTile}
+                          onClick={(e) => setLightbox({ src: primaryInspoUrl, rect: e.currentTarget.getBoundingClientRect() })}
+                          title="Tap to view design reference"
+                        >
+                          <Image src={primaryInspoUrl} alt="Style reference" width={220} height={220} className={styles.visualGlanceImg} unoptimized />
+                          <span className={styles.visualGlanceBadge}>
+                            <Symbol name="photo_library" size={11} /> Design Inspo
+                          </span>
+                        </div>
+                      ) : (
+                        <div className={styles.visualGlanceEmptyTile}>
+                          <Symbol name="photo_library" size={20} />
+                          <span>No Style Photo</span>
+                        </div>
+                      )}
+
+                      {/* Latest Workbench Progress */}
+                      {latestProgressPhoto ? (
+                        <div
+                          className={styles.visualGlanceTile}
+                          onClick={(e) => setLightbox({ src: latestProgressPhoto.url, rect: e.currentTarget.getBoundingClientRect() })}
+                          title="Tap to view latest progress photo"
+                        >
+                          <Image
+                            src={latestProgressPhoto.url}
+                            alt={`${latestProgressPhoto.stage} progress`}
+                            width={220}
+                            height={220}
+                            className={styles.visualGlanceImg}
+                            unoptimized
+                          />
+                          <span className={`${styles.visualGlanceBadge} ${styles.visualGlanceBadgeProgress}`}>
+                            <Symbol name="checkroom" size={11} /> {latestProgressPhoto.stage} Progress
+                          </span>
+                          {(latestProgressPhoto as any).isPending && (
+                            (latestProgressPhoto as any).status === 'failed' ? (
+                              <div className={styles.optimisticUploadOverlay}>
+                                <span className={styles.optimisticErrorBadge}>Upload Failed</span>
+                                <button
+                                  type="button"
+                                  className={styles.retryUploadBtn}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRetryPendingPhoto((latestProgressPhoto as any).id);
+                                  }}
+                                >
+                                  <Symbol name="cloud_sync" size={12} />
+                                  <span>Retry</span>
+                                </button>
+                              </div>
+                            ) : (
+                              <span className={styles.optimisticUploadBadge}>
+                                <Symbol name="progress_activity" className="global-spinner" size={11} />
+                                <span>Uploading…</span>
+                              </span>
+                            )
+                          )}
+                        </div>
+                      ) : (
+                        <label className={`${styles.visualGlanceEmptyTile} ${styles.visualGlanceUploadTile}`}>
+                          <input type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} disabled={uploadingPhoto} />
+                          <Symbol name="add_a_photo" size={20} />
+                          <span>{uploadingPhoto ? 'Uploading…' : 'Snap 1st Progress'}</span>
+                        </label>
+                      )}
+                    </div>
+                  </section>
+
+                  {/* Measurements — Craft Spec Section */}
+                  <section className={styles.card + ' ' + styles.gaMeasure}>
+                    <div className={styles.sectionHeaderRow}>
+                      <div className={styles.sectionTitleGroup}>
+                        <h3 className={styles.sectionTitle}>
+                          {usingOrderMeasurements ? 'Garment Measurements' : "Body Profile Measurements"}
+                        </h3>
+                        <span className={styles.measureSubtitle}>
+                          {usingOrderMeasurements ? 'Specific to this outfit' : 'From customer body profile'}
+                        </span>
+                      </div>
+                      <div className={styles.sectionActions}>
+                        <button
+                          type="button"
+                          className={`${styles.cuttingSlipBtn} ${styles.mobileOnlyCuttingSlip}`}
+                          onClick={() => setCuttingSlipOpen(true)}
+                          title="Open full-screen cutter slip"
+                        >
+                          <Symbol name="receipt_long" size={13} />
+                          <span>Cutting Slip</span>
+                        </button>
+                        {measurementEntries.length > 0 && (
+                          <button
+                            type="button"
+                            className={styles.copySpecBtn}
+                            onClick={handleCopyMeasurements}
+                            aria-label="Copy measurements spec"
+                            title="Copy specification to clipboard"
+                          >
+                            <Symbol name="content_copy" size={13} />
+                            <span>Copy Specs</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className={styles.roundIconBtn}
+                          aria-label="Edit this order's measurements"
+                          onClick={() => setEditingMeasurements(true)}
+                        >
+                          <Symbol name="edit" size={18} />
+                        </button>
+                      </div>
+                    </div>
+                    {measurementEntries.length === 0 ? (
+                      <p className={styles.emptyNote}>No measurements on file for this order or customer yet.</p>
                     ) : (
                       <>
-                        <label className={styles.actionPillBtn} title="Snap workshop progress photo">
-                          <input type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} disabled={uploadingPhoto} />
-                          <Symbol name="add_a_photo" size={14} />
-                          <span>{uploadingPhoto ? 'Uploading…' : 'Snap Photo'}</span>
-                        </label>
-                        {(order.status === 'Ready' || order.status === 'Delivered') && (
-                          <label className={styles.actionPillBtn} title="Upload client photos from fitting or event">
-                            <input type="file" accept="image/*" multiple hidden onChange={handleEventPhotoUpload} disabled={uploadingPhoto} />
-                            <Symbol name="photo_camera" size={14} />
-                            <span>Client Photo</span>
-                          </label>
+                        {/* High-Contrast Cutting Table Baseline Glance Grid */}
+                        {baselineMeasurements.length > 0 && (
+                          <div className={styles.cutterGlanceSection}>
+                            <span className={styles.cutterGlanceHeaderTitle}>Baseline Cutting Dimensions</span>
+                            <div className={styles.cutterGlanceGrid}>
+                              {baselineMeasurements.map(([key, value]) => {
+                                const label = MEASUREMENT_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+                                return (
+                                  <div
+                                    key={key}
+                                    className={`${styles.cutterGlanceCard} ${styles.cutterGlanceCardClickable}`}
+                                    onClick={() => handleOpenQuickAdjust(key, label, value ?? 0)}
+                                    role="button"
+                                    tabIndex={0}
+                                    title={`Tap to quick-adjust ${label}`}
+                                  >
+                                    <div className={styles.cutterGlanceCardHeader}>
+                                      <span className={styles.cutterGlanceLabel}>{label}</span>
+                                      <Symbol name="tune" size={13} className={styles.cutterGlanceEditIcon} />
+                                    </div>
+                                    <span className={styles.cutterGlanceValue}>
+                                      {value}<strong>&quot;</strong>
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Detailed Secondary Measurements */}
+                        {detailedMeasurements.length > 0 && (
+                          <div className={styles.detailedMeasureSection}>
+                            {baselineMeasurements.length > 0 && (
+                              <span className={styles.cutterGlanceHeaderTitle}>Additional Tailoring Dimensions</span>
+                            )}
+                            <div className={styles.measureGrid}>
+                              {detailedMeasurements.map(([key, value]) => (
+                                <div key={key} className={styles.measureRow}>
+                                  <span className={styles.measureLabel}>{MEASUREMENT_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase())}</span>
+                                  <span className={styles.measureValue}>{value}&quot;</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {!usingOrderMeasurements && (
+                          <p className={styles.emptyNote}>No measurements were recorded for this specific order — showing the customer&apos;s general body profile instead.</p>
                         )}
                       </>
                     )}
-                  </div>
-                </div>
-                {(order.images || []).length === 0 && pendingPhotos.length === 0 ? (
-                  <div className={styles.emptyPhotoHint}>
-                    <Symbol name="add_a_photo" className={styles.emptyPhotoIcon} />
-                    <span>No progress photos yet — snap one as the garment moves through Cutting, Sewing, or Fitting.</span>
-                  </div>
-                ) : (
-                  <div className={styles.galleryGrid}>
-                    {pendingPhotos.map((pending) => (
-                      <div key={pending.id} className={styles.galleryThumb}>
-                        <Image src={pending.previewUrl} alt={`${pending.stage} uploading`} width={400} height={400} unoptimized />
-                        {pending.status === 'uploading' ? (
-                          <div className={styles.optimisticUploadOverlay}>
-                            <span className={styles.optimisticUploadBadge}>
-                              <Symbol name="progress_activity" className="global-spinner" size={12} /> Uploading…
-                            </span>
-                          </div>
+                  </section>
+
+                  {/* Fabric & Inspiration Media Card */}
+                  <section className={styles.card + ' ' + styles.gaInspo}>
+                    <div className={styles.sectionHeaderRow}>
+                      <div className={styles.sectionTitleGroup}>
+                        <h3 className={styles.sectionTitle}>Fabric &amp; Style Inspiration</h3>
+                        <span className={styles.measureSubtitle}>Reference photos provided for this order</span>
+                      </div>
+                      <div className={styles.sectionActions}>
+                        {(!isPremium && (order.inspirationImages?.length || 0) >= FREE_ORDER_INSPIRATION_PHOTO_LIMIT) ? (
+                          <span className={styles.emptyNote}>Limit ({FREE_ORDER_INSPIRATION_PHOTO_LIMIT})</span>
                         ) : (
-                          <div className={styles.optimisticUploadOverlay}>
-                            <span className={styles.optimisticErrorBadge}>Failed</span>
-                            <button
-                              type="button"
-                              className={styles.retryUploadBtn}
-                              onClick={() => handleRetryPendingPhoto(pending.id)}
-                            >
-                              <Symbol name="cloud_sync" size={12} /> Retry
-                            </button>
-                          </div>
+                          <label className={styles.actionPillBtn}>
+                            <input type="file" accept="image/*" multiple hidden onChange={handleInspoUpload} disabled={uploadingInspo} />
+                            <Symbol name="add_photo_alternate" size={15} />
+                            <span>{uploadingInspo ? 'Uploading…' : 'Add Photo'}</span>
+                          </label>
                         )}
                       </div>
-                    ))}
-                    {/* Group workshop photos by stage so stages with >1 photo render as a single clean album card */}
-                    {(['Documented', 'Cutting', 'Sewing', 'Ready', 'Delivered'] as OrderStatus[])
-                      .map((stage) => ({
-                        stage,
-                        items: (order.images || [])
-                          .map((photo, originalIndex) => ({ photo, originalIndex }))
-                          .filter((entry) => entry.photo.stage === stage),
-                      }))
-                      .filter((group) => group.items.length > 0)
-                      .map((group) => {
-                        const isAlbum = group.items.length > 1;
-                        const coverEntry = group.items[group.items.length - 1];
-                        const coverPhoto = coverEntry.photo;
-                        return (
-                          <div
-                            key={group.stage}
-                            className={`${styles.galleryThumb} ${isAlbum ? styles.galleryAlbumCard : ''}`}
-                            onClick={(e) => {
-                              if (isAlbum) {
-                                setActiveStageAlbum(group.stage);
-                              } else {
-                                setLightbox({
-                                  src: coverPhoto.url,
-                                  rect: e.currentTarget.getBoundingClientRect(),
-                                });
-                              }
-                            }}
-                          >
+                    </div>
+                    {(order.inspirationImages || []).length === 0 ? (
+                      <div className={styles.emptyPhotoHint}>
+                        <Symbol name="add_photo_alternate" className={styles.emptyPhotoIcon} />
+                        <span>No reference photos attached yet — add customer inspiration photos or swatches here.</span>
+                      </div>
+                    ) : (
+                      <div className={styles.inspoGrid}>
+                        {(order.inspirationImages || []).map((url, i) => (
+                          <div key={i} className={styles.inspoThumb}>
                             <Image
-                              src={coverPhoto.url}
-                              alt={`${group.stage} progress`}
+                              src={url}
+                              alt={`Inspiration ${i + 1}`}
                               width={400}
                               height={400}
+                              onClick={(e) => setLightbox({ src: url, rect: e.currentTarget.getBoundingClientRect() })}
+                              style={{ cursor: 'zoom-in' }}
                               unoptimized
                             />
-                            {isAlbum && (
-                              <span className={styles.albumCountPill}>
-                                <Symbol name="photo_library" size={12} />
-                                <span>{group.items.length} Photos</span>
-                              </span>
-                            )}
-                            <div className={styles.glassCaption}>
-                              {group.stage === 'Delivered' ? (
-                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                                  <Symbol name="auto_awesome" size={11} />
-                                  {isAlbum
-                                    ? `Client Event Album (${group.items.length})`
-                                    : 'Client Event · Lookbook'}
-                                </span>
-                              ) : isAlbum ? (
-                                `${STATUS_CONFIG[group.stage]?.label || group.stage} Album · ${group.items.length} photos`
-                              ) : (
-                                `${STATUS_CONFIG[group.stage]?.label || group.stage} · ${new Date(
-                                  coverPhoto.uploadedAt
-                                ).toLocaleDateString('en-NG', { month: 'short', day: 'numeric' })}`
-                              )}
-                            </div>
-                            {!isAlbum && (
-                              <button
-                                type="button"
-                                className={styles.photoRemoveBtn}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRemovePhoto(coverEntry.originalIndex);
-                                }}
-                                aria-label="Remove photo"
-                              >
-                                <Symbol name="close" size={14} />
-                              </button>
-                            )}
+                            <button type="button" className={styles.photoRemoveBtn} onClick={() => handleRemoveInspo(i)} aria-label="Remove inspiration photo">
+                              <Symbol name="close" size={14} />
+                            </button>
                           </div>
-                        );
-                      })}
-                  </div>
-                )}
-              </section>
+                        ))}
+                      </div>
+                    )}
+                  </section>
 
-              {/* Share & communicate — Public Live Tracking */}
-              <section className={styles.card + ' ' + styles.gaShare}>
-                <div className={styles.sectionHeaderRow}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>Client Live Tracking</h3>
-                    <span className={styles.measureSubtitle}>Share real-time progress portal with client</span>
-                  </div>
-                  {order.status === 'Delivered' && Boolean(order.metadata?.ratingSubmitted) && (
-                    <button
-                      type="button"
-                      className={styles.actionPillBtn}
-                      onClick={async () => {
-                        const nextState = !Boolean(order.metadata?.trackingReactivated);
-                        await updateOrder(order.id, {
-                          metadata: {
-                            ...(order.metadata || {}),
-                            trackingReactivated: nextState,
-                          },
-                        });
-                        showToast(
-                          nextState
-                            ? 'Tracking link reactivated for customer'
-                            : 'Tracking link deactivated (Completed view)',
-                          'success'
-                        );
-                      }}
-                    >
-                      <Symbol name={order.metadata?.trackingReactivated ? 'lock' : 'lock_open'} size={14} />
-                      <span>
-                        {order.metadata?.trackingReactivated ? 'Deactivate Link' : 'Reactivate Link'}
-                      </span>
-                    </button>
-                  )}
-                </div>
-                <div className={styles.trackBlock}>
-                  <span className={styles.capsLabel}>Public Tracking Link</span>
-                  <div className={styles.trackRow}>
-                    <span className={styles.trackUrl}>{trackingUrl.replace(/^https?:\/\//, '')}</span>
-                    <button type="button" className={styles.copyBtn} onClick={handleCopyLink} aria-label="Copy tracking link">
-                      {copied ? <Symbol name="check" size={16} /> : <Symbol name="content_copy" size={16} />}
-                    </button>
-                  </div>
-                </div>
-                <label className={styles.toggleRow}>
-                  <span>
-                    <span className={styles.toggleLabel}>Include in WhatsApp updates</span>
-                    <span className={styles.toggleHint}>
-                      Adds the live tracking link above to WhatsApp stage notifications for this client.
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={includeTrackingLink}
-                    onChange={(e) => handleToggleTrackingLink(e.target.checked)}
+                  {/* Specialty Craft & Embroidery Tracker */}
+                  <CraftTaskCard
+                    order={order}
+                    staffMembers={staffMembers}
+                    onUpdate={async (craftTask, updatedDetails) => {
+                      const updates: Partial<Order> = { craftTask: craftTask || undefined };
+                      if (updatedDetails !== undefined) {
+                        updates.orderDetails = updatedDetails;
+                      }
+                      await updateOrder(order.id, updates);
+                      showToast('Craft details updated', 'success');
+                    }}
+                    currency={currentShop?.currency}
                   />
-                </label>
-              </section>
 
-              {/* Customer comments (from public tracking page) */}
-              {comments.length > 0 && (
-                <section className={styles.card + ' ' + styles.gaComments}>
-                  <div className={styles.sectionHeaderRow}>
-                    <div className={styles.sectionTitleGroup}>
-                      <h3 className={styles.sectionTitle}>Client Comments &amp; Feedback</h3>
-                      <span className={styles.measureSubtitle}>Sent by client through the live tracking page</span>
+                  {/* Order notes */}
+                  <section className={styles.card + ' ' + styles.gaNotes}>
+                    <div className={styles.sectionHeaderRow}>
+                      <div className={styles.sectionTitleGroup}>
+                        <h3 className={styles.sectionTitle}>Garment Notes &amp; Cutting Instructions</h3>
+                        <span className={styles.measureSubtitle}>Special styling requests, lining, stay, or collar notes</span>
+                      </div>
+                      <Symbol name="sticky_note_2" size={18} className={styles.capsIcon} />
                     </div>
-                    <Symbol name="chat_bubble" size={18} className={styles.capsIcon} />
-                  </div>
-                  <div className={styles.commentList}>
-                    {comments.map((c) => (
-                      <div key={c.id} className={styles.commentRow}>
-                        <div className={styles.commentMeta}>
-                          <span className={styles.commentStage}>{c.stage}</span>
-                          <span className={styles.commentDate}>{formatDate(c.createdAt)}</span>
+                    <textarea
+                      className={styles.notesArea}
+                      value={notesDraft ?? order.orderDetails}
+                      onChange={(e) => setNotesDraft(e.target.value)}
+                      placeholder="Add garment details and tailor notes here…"
+                      rows={3}
+                    />
+                    <div className={styles.notesActionRow}>
+                      <button
+                        type="button"
+                        className={styles.saveNoteBtn}
+                        onClick={handleSaveNotes}
+                        disabled={savingNotes || notesDraft === null || notesDraft.trim() === '' || notesDraft === order.orderDetails}
+                      >
+                        {savingNotes && <Symbol name="progress_activity" className="global-spinner" />}
+                        <span>Save Notes</span>
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* Desktop: Order Production Settings directly accessible on Overview */}
+                  {isDesktop && (
+                    <section className={styles.card + ' ' + styles.gaMeta}>
+                      <div className={styles.sectionHeaderRow}>
+                        <div className={styles.sectionTitleGroup}>
+                          <h3 className={styles.sectionTitle}>Order Production Settings</h3>
+                          <span className={styles.measureSubtitle}>Due date, assigned cutter/tailor, and priority</span>
                         </div>
-                        <p className={styles.commentMessage}>{c.message}</p>
+                        {isOwnerView && !isEditing && (
+                          <button type="button" className={styles.actionPillBtn} onClick={startEditing}>
+                            <Symbol name="edit" size={14} />
+                            <span>Edit Settings</span>
+                          </button>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
-          )}
 
-          {/* ── PILLAR 3: LEDGER & COSTS ── */}
-          {activeTab === 'ledger' && (
-            <div className={styles.tabContentGroup}>
-              {/* Payment summary (owner view) */}
-              {isOwnerView && !order.isInternalBatch && order.customerId && (
-                <OrderPayments
-                  orderId={order.id}
-                  customerId={order.customerId}
-                  walletBalance={customer?.wallet_balance || 0}
-                  totalBill={order.totalBill}
-                  initialAmountPaid={order.depositPaid}
-                  currency={currentShop?.currency}
-                  initialMuteBalance={Boolean(order.metadata?.mute_balance_reminders)}
-                  defaultOpen={isDesktop}
-                  onPaymentAdded={(newTotal) => {
-                    updateOrder(order.id, { depositPaid: newTotal });
-                  }}
-                  onMuteToggled={(muted) => {
-                    updateOrder(order.id, {
-                      metadata: { ...(order.metadata || {}), mute_balance_reminders: muted },
-                    });
-                  }}
-                />
-              )}
-
-              {/* Staff Handover payment summary */}
-              {!isOwnerView && !order.isInternalBatch && order.customerId && (
-                <section className={`${styles.card} ${styles.gaPayment}`}>
-                  <div className={styles.staffPayHeader}>
-                    <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Payment Status</h3>
-                    {balanceOwed > 0 ? (
-                      <span className={styles.balanceHeaderDue}>{formatCurrency(balanceOwed, currentShop?.currency)} Due</span>
-                    ) : (
-                      <span className={styles.balanceHeaderPaid}><Symbol name="check" size={14} /> Fully Paid</span>
-                    )}
-                  </div>
-                  <div className={styles.staffPayRows}>
-                    <div className={styles.payRow}>
-                      <span className={styles.payLabel}>Total Bill</span>
-                      <span className={styles.payValue}>{formatCurrency(order.totalBill, currentShop?.currency)}</span>
-                    </div>
-                    <div className={styles.payRow}>
-                      <span className={styles.payLabel}>Amount Paid</span>
-                      <span className={styles.payValue}>{formatCurrency(order.depositPaid, currentShop?.currency)}</span>
-                    </div>
-                    <div className={styles.payRowTotal}>
-                      <span>Balance at Handover</span>
-                      <span className={balanceOwed > 0 ? styles.balanceDue : undefined}>
-                        {formatCurrency(balanceOwed, currentShop?.currency)}
-                      </span>
-                    </div>
-                  </div>
-                  {balanceOwed > 0 && (
-                    <button
-                      type="button"
-                      className={styles.staffCollectBtn}
-                      onClick={() => setHandoverSheetOpen(true)}
-                    >
-                      <Symbol name="payments" size={18} />
-                      <span>Record Balance Collection</span>
-                    </button>
-                  )}
-                </section>
-              )}
-
-              {/* Cost & margin (owner only) */}
-              {isOwnerView && FEATURE_FLAGS.costMarginTracking && (
-                <OrderExpenses orderId={order.id} shopId={order.shopId} totalBill={order.totalBill} currency={currentShop?.currency} />
-              )}
-
-              {/* Materials Inventory */}
-              <OrderMaterials orderId={order.id} shopId={order.shopId} />
-
-              {/* Production Metadata & Assignment Settings (mobile keeps it on Ledger; desktop shows it on Overview) */}
-              {!isDesktop && (
-              <section className={styles.card + ' ' + styles.gaMeta}>
-                <div className={styles.sectionHeaderRow}>
-                  <div className={styles.sectionTitleGroup}>
-                    <h3 className={styles.sectionTitle}>Order Production Settings</h3>
-                    <span className={styles.measureSubtitle}>Due date, assigned cutter/tailor, and priority</span>
-                  </div>
-                  {isOwnerView && !isEditing && (
-                    <button type="button" className={styles.actionPillBtn} onClick={startEditing}>
-                      <Symbol name="edit" size={14} />
-                      <span>Edit Settings</span>
-                    </button>
-                  )}
-                </div>
-
-                <div className={styles.metaGrid}>
-                  <div className={styles.metaItem}>
-                    <span className={styles.metaLabel}>Assigned Tailor</span>
-                    <div className={styles.metaAssignee}>
-                      <span className={styles.metaAvatar}>
-                        {(order.assignedToName || '—').slice(0, 2).toUpperCase()}
-                      </span>
-                      <span className={styles.metaValueBold}>{order.assignedToName || 'Unassigned'}</span>
-                    </div>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <span className={styles.metaLabel}>Due Date</span>
-                    <span className={`${styles.metaValueBold} ${isOverdue(order) ? styles.overdueText : ''}`}>
-                      {order.dueDate
-                        ? new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
-                        : 'Not set'}
-                    </span>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <span className={styles.metaLabel}>Intake Date</span>
-                    <span className={styles.metaValue}>{formatDate(order.createdAt)}</span>
-                  </div>
-                  <div className={styles.metaItem}>
-                    <span className={styles.metaLabel}>Current Stage Entry</span>
-                    <span className={styles.metaValue}>
-                      {stageEntry ? `Entered ${STATUS_CONFIG[order.status]?.label || order.status} on ${formatDate(stageEntry.timestamp)}` : '—'}
-                    </span>
-                  </div>
-                </div>
-
-                {isEditing && (
-                  <div className={styles.editForm}>
-                    <div className={styles.editRow}>
-                      <Input label="Due Date" type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
-                      <Select
-                        label="Priority"
-                        options={priorityOptions}
-                        value={editPriority}
-                        onChange={(e) => setEditPriority(e.target.value as Priority)}
-                      />
-                    </div>
-                    <div className={styles.editRow}>
-                      <Select
-                        label="Assign To"
-                        options={staffOptions}
-                        value={editAssignedTo}
-                        onChange={(e) => setEditAssignedTo(e.target.value)}
-                      />
-                      <MoneyInput
-                        label={`Total Bill (${currentShop?.currency || 'NGN'})`}
-                        value={editTotalBill}
-                        onChange={setEditTotalBill}
-                      />
-                    </div>
-                    {FEATURE_FLAGS.costMarginTracking && (
-                      <div className={styles.editRow}>
-                        <Select
-                          label="Material Supplied By"
-                          options={[
-                            { value: 'shop', label: 'Shop' },
-                            { value: 'customer', label: 'Customer' },
-                          ]}
-                          value={editMaterialSuppliedBy}
-                          onChange={(e) => setEditMaterialSuppliedBy(e.target.value as 'shop' | 'customer')}
-                        />
+                      <div className={styles.metaGrid}>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Assigned Tailor</span>
+                          <div className={styles.metaAssignee}>
+                            <span className={styles.metaAvatar}>
+                              {(order.assignedToName || '—').slice(0, 2).toUpperCase()}
+                            </span>
+                            <span className={styles.metaValueBold}>{order.assignedToName || 'Unassigned'}</span>
+                          </div>
+                        </div>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Due Date</span>
+                          <span className={`${styles.metaValueBold} ${isOverdue(order) ? styles.overdueText : ''}`}>
+                            {order.dueDate
+                              ? new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
+                              : 'Not set'}
+                          </span>
+                        </div>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Intake Date</span>
+                          <span className={styles.metaValue}>{formatDate(order.createdAt)}</span>
+                        </div>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Current Stage Entry</span>
+                          <span className={styles.metaValue}>
+                            {stageEntry ? `Entered ${STATUS_CONFIG[order.status]?.label || order.status} on ${formatDate(stageEntry.timestamp)}` : '—'}
+                          </span>
+                        </div>
                       </div>
-                    )}
-                    <div className={styles.editActions}>
-                      <Button variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
-                      <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save Changes</Button>
-                    </div>
-                  </div>
-                )}
-              </section>
-              )}
 
-              {/* Activity timeline — full pipeline (premium feature) */}
-              {isPremium && (
-                <section className={styles.card + ' ' + styles.gaTimeline}>
-                  <div className={styles.sectionHeaderRow}>
-                    <div className={styles.sectionTitleGroup}>
-                      <h3 className={styles.sectionTitle}>Activity Timeline</h3>
-                      <span className={styles.measureSubtitle}>Stage progression &amp; audit history</span>
-                    </div>
-                  </div>
-                  <div className={styles.timeline}>
-                    {ORDER_STATUSES.map((status) => {
-                      const entry = (order.statusHistory || []).filter((h) => h.to === status).pop();
-                      const currentIndex = ORDER_STATUSES.indexOf(order.status);
-                      const stepIndex = ORDER_STATUSES.indexOf(status);
-                      const isTerminal = status === 'Delivered' && order.status === 'Delivered';
-                      const state = stepIndex < currentIndex || isTerminal ? 'done' : stepIndex === currentIndex ? 'current' : 'pending';
-                      return (
-                        <div key={status} className={styles.timelineStep}>
-                          <div className={styles.timelineLine} />
-                          <div className={`${styles.timelineDot} ${styles['dot_' + state]}`}>
-                            <Symbol
-                              name={state === 'done' ? 'check' : state === 'current' ? 'autorenew' : status === 'Delivered' ? 'check_circle' : 'hourglass_empty'}
-                              size={14}
+                      {isEditing && (
+                        <div className={styles.editForm}>
+                          <div className={styles.editRow}>
+                            <Input label="Due Date" type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
+                            <Select
+                              label="Priority"
+                              options={priorityOptions}
+                              value={editPriority}
+                              onChange={(e) => setEditPriority(e.target.value as Priority)}
                             />
                           </div>
-                          <div>
-                            <p className={`${styles.timelineTitle} ${state === 'pending' ? styles.timelineTitlePending : ''}`}>
-                              {STATUS_CONFIG[status].label}{state === 'current' ? ' (Current)' : ''}
-                            </p>
-                            <p className={styles.timelineMeta}>
-                              {entry
-                                ? `${formatDate(entry.timestamp)}${entry.changedByName ? ` • ${entry.changedByName}` : ''}`
-                                : state === 'pending' ? 'Pending' : '—'}
-                            </p>
+                          <div className={styles.editRow}>
+                            <Select
+                              label="Assign To"
+                              options={staffOptions}
+                              value={editAssignedTo}
+                              onChange={(e) => setEditAssignedTo(e.target.value)}
+                            />
+                            <MoneyInput
+                              label={`Total Bill (${currentShop?.currency || 'NGN'})`}
+                              value={editTotalBill}
+                              onChange={setEditTotalBill}
+                            />
+                          </div>
+                          {FEATURE_FLAGS.costMarginTracking && (
+                            <div className={styles.editRow}>
+                              <Select
+                                label="Material Supplied By"
+                                options={[
+                                  { value: 'shop', label: 'Shop' },
+                                  { value: 'customer', label: 'Customer' },
+                                ]}
+                                value={editMaterialSuppliedBy}
+                                onChange={(e) => setEditMaterialSuppliedBy(e.target.value as 'shop' | 'customer')}
+                              />
+                            </div>
+                          )}
+                          <div className={styles.editActions}>
+                            <Button variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
+                            <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save Changes</Button>
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </section>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Batch siblings */}
+                  {batchSiblings.length > 0 && (
+                    <section className={styles.card + ' ' + styles.gaBatch}>
+                      <div className={styles.sectionHeaderRow}>
+                        <div className={styles.sectionTitleGroup}>
+                          <h3 className={styles.sectionTitle}>From the Same Drop-off ({batchSiblings.length + 1} items)</h3>
+                          <span className={styles.measureSubtitle}>Sibling garments created in this same order batch</span>
+                        </div>
+                        <div className={styles.sectionActions}>
+                          {next && (
+                            <button
+                              type="button"
+                              className={styles.batchPillActionBtn}
+                              onClick={() => handleBatchAdvance(next)}
+                              disabled={advancingBatch}
+                              title={`Advance entire batch to ${STATUS_CONFIG[next]?.label || next}`}
+                            >
+                              <Symbol name="arrow_forward" size={13} />
+                              <span>{advancingBatch ? 'Advancing…' : `Advance All to ${STATUS_CONFIG[next]?.label || next}`}</span>
+                            </button>
+                          )}
+                          {batchSiblings.some((s) => s.status !== order.status) && (
+                            <button
+                              type="button"
+                              className={styles.copySpecBtn}
+                              onClick={() => handleBatchAdvance(order.status)}
+                              disabled={advancingBatch}
+                              title={`Sync all batch garments to ${STATUS_CONFIG[order.status]?.label || order.status}`}
+                            >
+                              <Symbol name="layers" size={13} />
+                              <span>Sync to {STATUS_CONFIG[order.status]?.label || order.status}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className={styles.batchList}>
+                        {batchSiblings.map((sibling) => (
+                          <Link key={sibling.id} href={ROUTES.productionOrder(sibling)} className={styles.batchRow}>
+                            <span className={styles.batchDetails}>{sibling.orderDetails}</span>
+                            <span className={styles.stageChipSm} style={{ background: STATUS_CONFIG[sibling.status]?.bgColor || 'transparent' }}>
+                              {sibling.status}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
               )}
 
-              {/* Danger Zone */}
-              {isOwnerView && (
-                <section className={styles.dangerZone}>
-                  <h3 className={styles.dangerZoneTitle}>Danger Zone</h3>
-                  <p className={styles.dangerZoneHint}>This action is permanent and cannot be undone.</p>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingDelete(true)}
-                    disabled={deletingOrder}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 'var(--sf-space-sm)',
-                      padding: 'var(--sf-space-sm) var(--sf-space-md)',
-                      borderRadius: 'var(--sf-radius-md)',
-                      border: 'none',
-                      background: 'var(--sf-error-bg)',
-                      color: 'var(--sf-error)',
-                      fontWeight: 'var(--sf-weight-medium)',
-                      cursor: deletingOrder ? 'not-allowed' : 'pointer',
-                      opacity: deletingOrder ? 0.6 : 1,
-                      marginTop: 'var(--sf-space-sm)',
-                    }}
-                  >
-                    <>
-                      {deletingOrder && <Symbol name="progress_activity" className="global-spinner" />}
-                      <Symbol name="delete" /> Delete Order
-                    </>
-                  </button>
-                </section>
+              {/* ── PILLAR 2: WORKSHOP FEED ── */}
+              {activeTab === 'feed' && (
+                <div className={styles.tabContentGroup}>
+                  {/* Progress gallery */}
+                  <section className={styles.card + ' ' + styles.gaGallery}>
+                    <div className={styles.sectionHeaderRow}>
+                      <div className={styles.sectionTitleGroup}>
+                        <h3 className={styles.sectionTitle}>Workshop Progress Photos</h3>
+                        <span className={styles.measureSubtitle}>Stage-stamped snapshots as garment is crafted</span>
+                      </div>
+                      <div className={styles.sectionActions}>
+                        {(order.status === 'Ready' || order.status === 'Delivered') && order.images && order.images.length > 0 && (
+                          <button
+                            type="button"
+                            className={styles.featurePortfolioBtn}
+                            onClick={handlePublishToPortfolio}
+                            disabled={publishingPortfolio}
+                            title="Feature this garment and its making-of sequence in your public storefront"
+                          >
+                            <Symbol name="auto_awesome" size={14} />
+                            <span>{publishingPortfolio ? 'Publishing…' : 'Feature on Storefront'}</span>
+                          </button>
+                        )}
+                        {(!isPremium && (order.images?.length || 0) >= FREE_ORDER_PROGRESS_PHOTO_LIMIT) ? (
+                          <span className={styles.emptyNote}>Limit ({FREE_ORDER_PROGRESS_PHOTO_LIMIT})</span>
+                        ) : (
+                          <>
+                            <label className={styles.actionPillBtn} title="Snap workshop progress photo">
+                              <input type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} disabled={uploadingPhoto} />
+                              <Symbol name="add_a_photo" size={14} />
+                              <span>{uploadingPhoto ? 'Uploading…' : 'Snap Photo'}</span>
+                            </label>
+                            {(order.status === 'Ready' || order.status === 'Delivered') && (
+                              <label className={styles.actionPillBtn} title="Upload client photos from fitting or event">
+                                <input type="file" accept="image/*" multiple hidden onChange={handleEventPhotoUpload} disabled={uploadingPhoto} />
+                                <Symbol name="photo_camera" size={14} />
+                                <span>Client Photo</span>
+                              </label>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    {(order.images || []).length === 0 && pendingPhotos.length === 0 ? (
+                      <div className={styles.emptyPhotoHint}>
+                        <Symbol name="add_a_photo" className={styles.emptyPhotoIcon} />
+                        <span>No progress photos yet — snap one as the garment moves through Cutting, Sewing, or Fitting.</span>
+                      </div>
+                    ) : (
+                      <div className={styles.galleryGrid}>
+                        {pendingPhotos.map((pending) => (
+                          <div key={pending.id} className={styles.galleryThumb}>
+                            <Image src={pending.previewUrl} alt={`${pending.stage} uploading`} width={400} height={400} unoptimized />
+                            {pending.status === 'uploading' ? (
+                              <div className={styles.optimisticUploadOverlay}>
+                                <span className={styles.optimisticUploadBadge}>
+                                  <Symbol name="progress_activity" className="global-spinner" size={12} /> Uploading…
+                                </span>
+                              </div>
+                            ) : (
+                              <div className={styles.optimisticUploadOverlay}>
+                                <span className={styles.optimisticErrorBadge}>Failed</span>
+                                <button
+                                  type="button"
+                                  className={styles.retryUploadBtn}
+                                  onClick={() => handleRetryPendingPhoto(pending.id)}
+                                >
+                                  <Symbol name="cloud_sync" size={12} /> Retry
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {/* Group workshop photos by stage so stages with >1 photo render as a single clean album card */}
+                        {(['Documented', 'Cutting', 'Sewing', 'Ready', 'Delivered'] as OrderStatus[])
+                          .map((stage) => ({
+                            stage,
+                            items: (order.images || [])
+                              .map((photo, originalIndex) => ({ photo, originalIndex }))
+                              .filter((entry) => entry.photo.stage === stage),
+                          }))
+                          .filter((group) => group.items.length > 0)
+                          .map((group) => {
+                            const isAlbum = group.items.length > 1;
+                            const coverEntry = group.items[group.items.length - 1];
+                            const coverPhoto = coverEntry.photo;
+                            return (
+                              <div
+                                key={group.stage}
+                                className={`${styles.galleryThumb} ${isAlbum ? styles.galleryAlbumCard : ''}`}
+                                onClick={(e) => {
+                                  if (isAlbum) {
+                                    setActiveStageAlbum(group.stage);
+                                  } else {
+                                    setLightbox({
+                                      src: coverPhoto.url,
+                                      rect: e.currentTarget.getBoundingClientRect(),
+                                    });
+                                  }
+                                }}
+                              >
+                                <Image
+                                  src={coverPhoto.url}
+                                  alt={`${group.stage} progress`}
+                                  width={400}
+                                  height={400}
+                                  unoptimized
+                                />
+                                {isAlbum && (
+                                  <span className={styles.albumCountPill}>
+                                    <Symbol name="photo_library" size={12} />
+                                    <span>{group.items.length} Photos</span>
+                                  </span>
+                                )}
+                                <div className={styles.glassCaption}>
+                                  {group.stage === 'Delivered' ? (
+                                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                      <Symbol name="auto_awesome" size={11} />
+                                      {isAlbum
+                                        ? `Client Event Album (${group.items.length})`
+                                        : 'Client Event · Lookbook'}
+                                    </span>
+                                  ) : isAlbum ? (
+                                    `${STATUS_CONFIG[group.stage]?.label || group.stage} Album · ${group.items.length} photos`
+                                  ) : (
+                                    `${STATUS_CONFIG[group.stage]?.label || group.stage} · ${new Date(
+                                      coverPhoto.uploadedAt
+                                    ).toLocaleDateString('en-NG', { month: 'short', day: 'numeric' })}`
+                                  )}
+                                </div>
+                                {!isAlbum && (
+                                  <button
+                                    type="button"
+                                    className={styles.photoRemoveBtn}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRemovePhoto(coverEntry.originalIndex);
+                                    }}
+                                    aria-label="Remove photo"
+                                  >
+                                    <Symbol name="close" size={14} />
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* Share & communicate — Public Live Tracking */}
+                  <section className={styles.card + ' ' + styles.gaShare}>
+                    <div className={styles.sectionHeaderRow}>
+                      <div className={styles.sectionTitleGroup}>
+                        <h3 className={styles.sectionTitle}>Client Live Tracking</h3>
+                        <span className={styles.measureSubtitle}>Share real-time progress portal with client</span>
+                      </div>
+                      {order.status === 'Delivered' && Boolean(order.metadata?.ratingSubmitted) && (
+                        <button
+                          type="button"
+                          className={styles.actionPillBtn}
+                          onClick={async () => {
+                            const nextState = !Boolean(order.metadata?.trackingReactivated);
+                            await updateOrder(order.id, {
+                              metadata: {
+                                ...(order.metadata || {}),
+                                trackingReactivated: nextState,
+                              },
+                            });
+                            showToast(
+                              nextState
+                                ? 'Tracking link reactivated for customer'
+                                : 'Tracking link deactivated (Completed view)',
+                              'success'
+                            );
+                          }}
+                        >
+                          <Symbol name={order.metadata?.trackingReactivated ? 'lock' : 'lock_open'} size={14} />
+                          <span>
+                            {order.metadata?.trackingReactivated ? 'Deactivate Link' : 'Reactivate Link'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                    <div className={styles.trackBlock}>
+                      <span className={styles.capsLabel}>Public Tracking Link</span>
+                      <div className={styles.trackRow}>
+                        <span className={styles.trackUrl}>{trackingUrl.replace(/^https?:\/\//, '')}</span>
+                        <button type="button" className={styles.copyBtn} onClick={handleCopyLink} aria-label="Copy tracking link">
+                          {copied ? <Symbol name="check" size={16} /> : <Symbol name="content_copy" size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                    <label className={styles.toggleRow}>
+                      <span>
+                        <span className={styles.toggleLabel}>Include in WhatsApp updates</span>
+                        <span className={styles.toggleHint}>
+                          Adds the live tracking link above to WhatsApp stage notifications for this client.
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={includeTrackingLink}
+                        onChange={(e) => handleToggleTrackingLink(e.target.checked)}
+                      />
+                    </label>
+                  </section>
+
+                  {/* Customer comments (from public tracking page) */}
+                  {comments.length > 0 && (
+                    <section className={styles.card + ' ' + styles.gaComments}>
+                      <div className={styles.sectionHeaderRow}>
+                        <div className={styles.sectionTitleGroup}>
+                          <h3 className={styles.sectionTitle}>Client Comments &amp; Feedback</h3>
+                          <span className={styles.measureSubtitle}>Sent by client through the live tracking page</span>
+                        </div>
+                        <Symbol name="chat_bubble" size={18} className={styles.capsIcon} />
+                      </div>
+                      <div className={styles.commentList}>
+                        {comments.map((c) => (
+                          <div key={c.id} className={styles.commentRow}>
+                            <div className={styles.commentMeta}>
+                              <span className={styles.commentStage}>{c.stage}</span>
+                              <span className={styles.commentDate}>{formatDate(c.createdAt)}</span>
+                            </div>
+                            <p className={styles.commentMessage}>{c.message}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {/* ── PILLAR 3: LEDGER & COSTS ── */}
+              {activeTab === 'ledger' && (
+                <div className={styles.tabContentGroup}>
+                  {/* Payment summary (owner view) */}
+                  {isOwnerView && !order.isInternalBatch && order.customerId && (
+                    <OrderPayments
+                      orderId={order.id}
+                      customerId={order.customerId}
+                      walletBalance={customer?.wallet_balance || 0}
+                      totalBill={order.totalBill}
+                      initialAmountPaid={order.depositPaid}
+                      currency={currentShop?.currency}
+                      initialMuteBalance={Boolean(order.metadata?.mute_balance_reminders)}
+                      defaultOpen={isDesktop}
+                      onPaymentAdded={(newTotal) => {
+                        updateOrder(order.id, { depositPaid: newTotal });
+                      }}
+                      onMuteToggled={(muted) => {
+                        updateOrder(order.id, {
+                          metadata: { ...(order.metadata || {}), mute_balance_reminders: muted },
+                        });
+                      }}
+                    />
+                  )}
+
+                  {/* Staff Handover payment summary */}
+                  {!isOwnerView && !order.isInternalBatch && order.customerId && (
+                    <section className={`${styles.card} ${styles.gaPayment}`}>
+                      <div className={styles.staffPayHeader}>
+                        <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Payment Status</h3>
+                        {balanceOwed > 0 ? (
+                          <span className={styles.balanceHeaderDue}>{formatCurrency(balanceOwed, currentShop?.currency)} Due</span>
+                        ) : (
+                          <span className={styles.balanceHeaderPaid}><Symbol name="check" size={14} /> Fully Paid</span>
+                        )}
+                      </div>
+                      <div className={styles.staffPayRows}>
+                        <div className={styles.payRow}>
+                          <span className={styles.payLabel}>Total Bill</span>
+                          <span className={styles.payValue}>{formatCurrency(order.totalBill, currentShop?.currency)}</span>
+                        </div>
+                        <div className={styles.payRow}>
+                          <span className={styles.payLabel}>Amount Paid</span>
+                          <span className={styles.payValue}>{formatCurrency(order.depositPaid, currentShop?.currency)}</span>
+                        </div>
+                        <div className={styles.payRowTotal}>
+                          <span>Balance at Handover</span>
+                          <span className={balanceOwed > 0 ? styles.balanceDue : undefined}>
+                            {formatCurrency(balanceOwed, currentShop?.currency)}
+                          </span>
+                        </div>
+                      </div>
+                      {balanceOwed > 0 && (
+                        <button
+                          type="button"
+                          className={styles.staffCollectBtn}
+                          onClick={() => setHandoverSheetOpen(true)}
+                        >
+                          <Symbol name="payments" size={18} />
+                          <span>Record Balance Collection</span>
+                        </button>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Cost & margin (owner only) */}
+                  {isOwnerView && FEATURE_FLAGS.costMarginTracking && (
+                    <OrderExpenses orderId={order.id} shopId={order.shopId} totalBill={order.totalBill} currency={currentShop?.currency} />
+                  )}
+
+                  {/* Materials Inventory */}
+                  <OrderMaterials orderId={order.id} shopId={order.shopId} />
+
+                  {/* Production Metadata & Assignment Settings (mobile keeps it on Ledger; desktop shows it on Overview) */}
+                  {!isDesktop && (
+                    <section className={styles.card + ' ' + styles.gaMeta}>
+                      <div className={styles.sectionHeaderRow}>
+                        <div className={styles.sectionTitleGroup}>
+                          <h3 className={styles.sectionTitle}>Order Production Settings</h3>
+                          <span className={styles.measureSubtitle}>Due date, assigned cutter/tailor, and priority</span>
+                        </div>
+                        {isOwnerView && !isEditing && (
+                          <button type="button" className={styles.actionPillBtn} onClick={startEditing}>
+                            <Symbol name="edit" size={14} />
+                            <span>Edit Settings</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className={styles.metaGrid}>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Assigned Tailor</span>
+                          <div className={styles.metaAssignee}>
+                            <span className={styles.metaAvatar}>
+                              {(order.assignedToName || '—').slice(0, 2).toUpperCase()}
+                            </span>
+                            <span className={styles.metaValueBold}>{order.assignedToName || 'Unassigned'}</span>
+                          </div>
+                        </div>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Due Date</span>
+                          <span className={`${styles.metaValueBold} ${isOverdue(order) ? styles.overdueText : ''}`}>
+                            {order.dueDate
+                              ? new Date(order.dueDate).toLocaleDateString('en-NG', { month: 'short', day: 'numeric', year: 'numeric' })
+                              : 'Not set'}
+                          </span>
+                        </div>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Intake Date</span>
+                          <span className={styles.metaValue}>{formatDate(order.createdAt)}</span>
+                        </div>
+                        <div className={styles.metaItem}>
+                          <span className={styles.metaLabel}>Current Stage Entry</span>
+                          <span className={styles.metaValue}>
+                            {stageEntry ? `Entered ${STATUS_CONFIG[order.status]?.label || order.status} on ${formatDate(stageEntry.timestamp)}` : '—'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {isEditing && (
+                        <div className={styles.editForm}>
+                          <div className={styles.editRow}>
+                            <Input label="Due Date" type="date" value={editDueDate} onChange={(e) => setEditDueDate(e.target.value)} />
+                            <Select
+                              label="Priority"
+                              options={priorityOptions}
+                              value={editPriority}
+                              onChange={(e) => setEditPriority(e.target.value as Priority)}
+                            />
+                          </div>
+                          <div className={styles.editRow}>
+                            <Select
+                              label="Assign To"
+                              options={staffOptions}
+                              value={editAssignedTo}
+                              onChange={(e) => setEditAssignedTo(e.target.value)}
+                            />
+                            <MoneyInput
+                              label={`Total Bill (${currentShop?.currency || 'NGN'})`}
+                              value={editTotalBill}
+                              onChange={setEditTotalBill}
+                            />
+                          </div>
+                          {FEATURE_FLAGS.costMarginTracking && (
+                            <div className={styles.editRow}>
+                              <Select
+                                label="Material Supplied By"
+                                options={[
+                                  { value: 'shop', label: 'Shop' },
+                                  { value: 'customer', label: 'Customer' },
+                                ]}
+                                value={editMaterialSuppliedBy}
+                                onChange={(e) => setEditMaterialSuppliedBy(e.target.value as 'shop' | 'customer')}
+                              />
+                            </div>
+                          )}
+                          <div className={styles.editActions}>
+                            <Button variant="ghost" onClick={() => setIsEditing(false)}>Cancel</Button>
+                            <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save Changes</Button>
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Activity timeline — full pipeline (premium feature) */}
+                  {isPremium && (
+                    <section className={styles.card + ' ' + styles.gaTimeline}>
+                      <div className={styles.sectionHeaderRow}>
+                        <div className={styles.sectionTitleGroup}>
+                          <h3 className={styles.sectionTitle}>Activity Timeline</h3>
+                          <span className={styles.measureSubtitle}>Stage progression &amp; audit history</span>
+                        </div>
+                      </div>
+                      <div className={styles.timeline}>
+                        {ORDER_STATUSES.map((status) => {
+                          const entry = (order.statusHistory || []).filter((h) => h.to === status).pop();
+                          const currentIndex = ORDER_STATUSES.indexOf(order.status);
+                          const stepIndex = ORDER_STATUSES.indexOf(status);
+                          const isTerminal = status === 'Delivered' && order.status === 'Delivered';
+                          const state = stepIndex < currentIndex || isTerminal ? 'done' : stepIndex === currentIndex ? 'current' : 'pending';
+                          return (
+                            <div key={status} className={styles.timelineStep}>
+                              <div className={styles.timelineLine} />
+                              <div className={`${styles.timelineDot} ${styles['dot_' + state]}`}>
+                                <Symbol
+                                  name={state === 'done' ? 'check' : state === 'current' ? 'autorenew' : status === 'Delivered' ? 'check_circle' : 'hourglass_empty'}
+                                  size={14}
+                                />
+                              </div>
+                              <div>
+                                <p className={`${styles.timelineTitle} ${state === 'pending' ? styles.timelineTitlePending : ''}`}>
+                                  {STATUS_CONFIG[status].label}{state === 'current' ? ' (Current)' : ''}
+                                </p>
+                                <p className={styles.timelineMeta}>
+                                  {entry
+                                    ? `${formatDate(entry.timestamp)}${entry.changedByName ? ` • ${entry.changedByName}` : ''}`
+                                    : state === 'pending' ? 'Pending' : '—'}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Danger Zone */}
+                  {isOwnerView && (
+                    <section className={styles.dangerZone}>
+                      <h3 className={styles.dangerZoneTitle}>Danger Zone</h3>
+                      <p className={styles.dangerZoneHint}>This action is permanent and cannot be undone.</p>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmingDelete(true)}
+                        disabled={deletingOrder}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 'var(--sf-space-sm)',
+                          padding: 'var(--sf-space-sm) var(--sf-space-md)',
+                          borderRadius: 'var(--sf-radius-md)',
+                          border: 'none',
+                          background: 'var(--sf-error-bg)',
+                          color: 'var(--sf-error)',
+                          fontWeight: 'var(--sf-weight-medium)',
+                          cursor: deletingOrder ? 'not-allowed' : 'pointer',
+                          opacity: deletingOrder ? 0.6 : 1,
+                          marginTop: 'var(--sf-space-sm)',
+                        }}
+                      >
+                        <>
+                          {deletingOrder && <Symbol name="progress_activity" className="global-spinner" />}
+                          <Symbol name="delete" /> Delete Order
+                        </>
+                      </button>
+                    </section>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
           </div>
         </div>
         {!isDesktop && <div className={styles.mobileBottomClearance} />}
