@@ -19,7 +19,7 @@ const BASE_PORTFOLIO: PublicPortfolio = {
     phone: '+2348012345678',
     address: '14 Zoo Road, Kano',
     currency: 'NGN',
-    logoUrl: null,
+    logoUrl: undefined,
     portfolioAccent: 'indigo',
     tagline: 'Hand-drafted silhouettes built to last.',
     bio: 'Crafting traditional and ceremonial garments since 2019.',
@@ -100,7 +100,7 @@ describe('Public Storefront Flow & Operational Fixes', () => {
       ...BASE_PORTFOLIO,
       shop: {
         ...BASE_PORTFOLIO.shop,
-        bio: null,
+        bio: undefined,
         tagline: 'Clean lines, tailored by hand.',
         foundedYear: 2021,
       },

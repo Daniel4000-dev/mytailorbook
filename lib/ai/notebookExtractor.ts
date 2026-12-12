@@ -132,7 +132,9 @@ const MEASUREMENT_ALIASES: Record<string, keyof Measurements> = {
   bottom: 'ankle',
 };
 
-const VALID_MEASUREMENT_KEYS = new Set<string>(Object.values(MEASUREMENT_ALIASES));
+const VALID_MEASUREMENT_KEYS = new Set<string>(
+  Object.values(MEASUREMENT_ALIASES).map((k) => String(k))
+);
 
 /** Parse handwritten tailor fractions like "17½", "17 1/2", "17.5" -> 17.5 */
 export function parseTailorNumber(raw: unknown): number | null {
@@ -276,10 +278,10 @@ export function normalizeRawExtractionPayload(rawText: string): {
       }
     }
 
-    const lowConfidenceFields = Array.isArray(obj.lowConfidenceFields)
+    const lowConfidenceFields: string[] = Array.isArray(obj.lowConfidenceFields)
       ? obj.lowConfidenceFields
           .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
-          .map((f) => normalizeMeasurementKey(f) || f.trim())
+          .map((f) => String(normalizeMeasurementKey(f) || f.trim()))
       : [];
 
     const combinedNotes = [rawNotes, unmappedNotes.length > 0 ? unmappedNotes.join(', ') : '']
