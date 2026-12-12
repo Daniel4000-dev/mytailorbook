@@ -7,7 +7,8 @@ import { ToastProvider } from '@/contexts/ToastContext';
 vi.mock('server-only', () => ({}));
 
 const mockAddCustomer = vi.fn();
-const mockUpdateCustomer = vi.fn();
+const mockUpdateCustomerMeasurements = vi.fn();
+const mockUpdateCustomerProfile = vi.fn();
 
 const EXISTING_CUSTOMERS = [
   {
@@ -26,7 +27,8 @@ vi.mock('@/contexts/DataContext', () => ({
     currentShop: { id: 'shop-1', name: 'Wuse II Bespoke' },
     customers: EXISTING_CUSTOMERS,
     addCustomer: (...args: unknown[]) => mockAddCustomer(...args),
-    updateCustomer: (...args: unknown[]) => mockUpdateCustomer(...args),
+    updateCustomerMeasurements: (...args: unknown[]) => mockUpdateCustomerMeasurements(...args),
+    updateCustomerProfile: (...args: unknown[]) => mockUpdateCustomerProfile(...args),
   }),
 }));
 
@@ -60,7 +62,8 @@ describe('AI Notebook Migration: Swappable Provider & ScanNotebookSheet Suite', 
       whatsappNumber: '+2348099998888',
       gender: 'male',
     });
-    mockUpdateCustomer.mockResolvedValue(undefined);
+    mockUpdateCustomerMeasurements.mockResolvedValue(undefined);
+    mockUpdateCustomerProfile.mockResolvedValue(undefined);
     mockRecordNotebookImportAction.mockResolvedValue({ success: true });
     mockSearchNotebookScansAction.mockResolvedValue({ scans: [] });
   });
@@ -170,7 +173,8 @@ describe('AI Notebook Migration: Swappable Provider & ScanNotebookSheet Suite', 
     fireEvent.click(screen.getByRole('button', { name: /Confirm & Import \(2\)/i }));
 
     await waitFor(() => {
-      expect(mockUpdateCustomer).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCustomerMeasurements).toHaveBeenCalledTimes(1);
+      expect(mockUpdateCustomerProfile).toHaveBeenCalledTimes(1);
       expect(mockAddCustomer).toHaveBeenCalledTimes(1);
       expect(mockRecordNotebookImportAction).toHaveBeenCalledTimes(1);
       expect(screen.getByText(/2 Clients Migrated Safely/i)).toBeDefined();

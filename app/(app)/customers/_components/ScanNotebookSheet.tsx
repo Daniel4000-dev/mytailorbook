@@ -108,7 +108,13 @@ export default function ScanNotebookSheet({
   onImported,
   onAddManually,
 }: ScanNotebookSheetProps) {
-  const { currentShop, customers, addCustomer, updateCustomer } = useData();
+  const {
+    currentShop,
+    customers,
+    addCustomer,
+    updateCustomerMeasurements,
+    updateCustomerProfile,
+  } = useData();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -334,11 +340,15 @@ export default function ScanNotebookSheet({
 
         if (draft.matchedCustomerId && draft.mergeMode === 'update') {
           const existing = customers.find((c) => c.id === draft.matchedCustomerId);
-          await updateCustomer(draft.matchedCustomerId, {
-            measurements: { ...(existing?.measurements || {}), ...parsedMeasurements },
-            measurementsUpdatedAt: new Date().toISOString(),
-            measurementNotes: combinedNotes || existing?.measurementNotes,
+          await updateCustomerMeasurements(draft.matchedCustomerId, {
+            ...(existing?.measurements || {}),
+            ...parsedMeasurements,
           });
+          if (combinedNotes) {
+            await updateCustomerProfile(draft.matchedCustomerId, {
+              measurementNotes: combinedNotes,
+            });
+          }
           importedPayload.push({
             customerId: draft.matchedCustomerId,
             fullName: draft.fullName.trim(),
