@@ -1,5 +1,5 @@
 import 'server-only';
-import { getTierPricing, type PlanTierType } from '@/lib/subscription';
+import { getBespokeTierPricing, getTierPricing, type PaidTierLevel, type PlanTierType } from '@/lib/subscription';
 
 export interface PaystackSubscriptionRecord {
   subscription_code: string;
@@ -43,9 +43,13 @@ export function computeNextPeriodEnd(
 export async function resolveOrCreatePaystackPlan(
   interval: 'monthly' | 'yearly',
   businessMode: PlanTierType,
-  secretKey: string
+  secretKey: string,
+  tierLevel: PaidTierLevel = 'pro'
 ): Promise<string | null> {
-  const pricing = getTierPricing(businessMode, interval);
+  const pricing =
+    businessMode === 'bespoke' && tierLevel === 'business'
+      ? getBespokeTierPricing('business', interval)
+      : getTierPricing(businessMode, interval);
   const paystackInterval = pricing.paystackInterval;
   const amountKobo = pricing.amountKobo;
 
@@ -72,7 +76,9 @@ export async function resolveOrCreatePaystackPlan(
         ? 'RTW Showroom'
         : businessMode === 'hybrid'
           ? 'Hybrid Fashion House'
-          : 'Bespoke Workshop';
+          : tierLevel === 'business'
+            ? 'Bespoke Business'
+            : 'Bespoke Workshop Pro';
     const intervalLabel = interval === 'yearly' ? 'Yearly' : 'Monthly';
 
     const createRes = await fetch('https://api.paystack.co/plan', {
@@ -82,7 +88,7 @@ export async function resolveOrCreatePaystackPlan(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        name: `MyStitchBook ${tierLabel} Pro (${intervalLabel})`,
+        name: `MyStitchBook ${tierLabel} (${intervalLabel})`,
         interval: paystackInterval,
         amount: amountKobo,
         currency: 'NGN',

@@ -31,9 +31,21 @@ vi.mock('@/contexts/DataContext', () => ({
     currentShop: {
       id: 'shop-1',
       name: 'Baan Fashion House',
+      isPrimary: true,
       subscriptionStatus: 'active',
+      subscriptionPlan: 'business',
       currency: 'NGN',
     },
+    shops: [
+      {
+        id: 'shop-1',
+        name: 'Baan Fashion House',
+        isPrimary: true,
+        subscriptionStatus: 'active',
+        subscriptionPlan: 'business',
+        currency: 'NGN',
+      },
+    ],
     staffMembers: [
       {
         uid: 'staff-1',

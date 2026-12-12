@@ -21,7 +21,13 @@ import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import type { User, AtelierCraftRole } from '@/lib/types';
 import { getStaffDisplayRole } from '@/lib/types';
-import { PREMIUM_STATUSES } from '@/lib/subscription';
+import {
+  BUSINESS_MONTHLY_PRICE_NGN,
+  PREMIUM_MONTHLY_PRICE_NGN,
+  getEffectivePlanLevel,
+  getStaffSeatLimit,
+  hasBusinessAccess,
+} from '@/lib/subscription';
 import { formatCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
@@ -38,6 +44,12 @@ const ACCESS_ROLE_HINTS: Record<'Staff' | 'Accountant' | 'BranchManager', string
   BranchManager: 'Full day-to-day shop access across orders, clients, finances, and team operations.',
 };
 
+const PRO_CRAFT_ROLE_OPTIONS: Array<{ value: AtelierCraftRole; label: string }> = [
+  { value: 'general', label: 'Workshop Assistant (Orders, Measurements & Progress)' },
+  { value: 'front_desk', label: 'Front Desk / Shop Assistant (Intake, Payments & Fittings)' },
+  { value: 'apprentice', label: 'Apprentice (Assigned Tasks & Measurements)' },
+];
+
 const CRAFT_ROLE_OPTIONS: Array<{ value: AtelierCraftRole; label: string }> = [
   { value: 'cutter', label: 'Cutter (Pattern & Cutting)' },
   { value: 'tailor', label: 'Tailor (Sewing & Assembly)' },
@@ -52,10 +64,21 @@ const CRAFT_ROLE_OPTIONS: Array<{ value: AtelierCraftRole; label: string }> = [
 export default function StaffSettingsPage() {
   const router = useRouter();
   const { user, isOwner } = useAuth();
-  const { currentShop, staffMembers, addStaff, updateStaff, isLoaded, orders } = useData();
-  const isPremium = !!currentShop && PREMIUM_STATUSES.includes(currentShop.subscriptionStatus);
+  const { currentShop, shops, staffMembers, addStaff, updateStaff, isLoaded, orders } = useData();
+  const billingShop = (shops ?? []).find((s) => s.isPrimary) ?? currentShop;
+  const effectivePlanLevel = getEffectivePlanLevel(billingShop);
+  const isPremium = effectivePlanLevel !== 'free';
+  const isBusiness = hasBusinessAccess(billingShop);
+  const seatLimit = getStaffSeatLimit(billingShop);
+  const activeNonOwnerCount = staffMembers.filter(
+    (s) => s.role !== 'OrgAdmin' && s.active !== false
+  ).length;
+  const isAtSeatCap = seatLimit !== null && activeNonOwnerCount >= seatLimit;
+  const availableCraftOptions = isBusiness ? CRAFT_ROLE_OPTIONS : PRO_CRAFT_ROLE_OPTIONS;
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
+
+  const [upsellContext, setUpsellContext] = useState<'pro' | 'business_seats' | 'business_payroll'>('pro');
 
   const [activeStaff, setActiveStaff] = useState<User | null>(null);
   const [sheetView, setSheetView] = useState<StaffSheetView>('actions');
@@ -77,7 +100,7 @@ export default function StaffSettingsPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [newStaffRole, setNewStaffRole] = useState<'Staff' | 'BranchManager' | 'Accountant'>('Staff');
-  const [newStaffCraftRole, setNewStaffCraftRole] = useState<AtelierCraftRole>('tailor');
+  const [newStaffCraftRole, setNewStaffCraftRole] = useState<AtelierCraftRole>('general');
   const [addLoading, setAddLoading] = useState(false);
   const [addError, setAddError] = useState('');
   const [invitedStaff, setInvitedStaff] = useState<{ name: string; email: string } | null>(null);
@@ -216,7 +239,7 @@ export default function StaffSettingsPage() {
       setName('');
       setEmail('');
       setNewStaffRole('Staff');
-      setNewStaffCraftRole('tailor');
+      setNewStaffCraftRole(isBusiness ? 'tailor' : 'general');
       showToast(`Invitation sent to ${trimmedName}`, 'success');
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : 'Could not invite team member';
@@ -259,7 +282,21 @@ export default function StaffSettingsPage() {
           rightAction={
             <CircleIconButton
               icon={<Symbol name="person_add" size={18} />}
-              onClick={() => (isPremium ? setIsAddSheetOpen(true) : setIsUpsellOpen(true))}
+              onClick={() => {
+                if (!isPremium) {
+                  setUpsellContext('pro');
+                  setIsUpsellOpen(true);
+                  return;
+                }
+                if (isAtSeatCap) {
+                  setUpsellContext('business_seats');
+                  setIsUpsellOpen(true);
+                  return;
+                }
+                setNewStaffRole('Staff');
+                setNewStaffCraftRole(isBusiness ? 'tailor' : 'general');
+                setIsAddSheetOpen(true);
+              }}
               ariaLabel="Register employee"
             />
           }
@@ -283,6 +320,29 @@ export default function StaffSettingsPage() {
         />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {effectivePlanLevel === 'pro' && seatLimit !== null && (
+            <div className={styles.guideBanner} data-testid="pro-seat-counter">
+              <div className={styles.guideBannerLeft}>
+                <Symbol name="group" size={20} className={styles.guideIcon} />
+                <div>
+                  <h3 className={styles.guideTitle}>
+                    {activeNonOwnerCount} / {seatLimit} staff seats used (+ Owner)
+                  </h3>
+                  <p className={styles.guideSubtitle}>
+                    Need unlimited staff, Branch Manager &amp; Accountant roles, or piece-rate payroll? Upgrade to Business.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.guideBtn}
+                onClick={() => router.push(ROUTES.settingsBilling)}
+              >
+                Business
+              </button>
+            </div>
+          )}
+
           {/* Educative Roles & Access Level Guide Banner */}
           <div className={styles.guideBanner}>
             <div className={styles.guideBannerLeft}>
@@ -355,8 +415,20 @@ export default function StaffSettingsPage() {
             })}
           </div>
 
-          <Button variant="secondary" onClick={() => setIsPayrollSheetOpen(true)} fullWidth>
-            <Symbol name="payments" size={18} /> Run Weekly Payroll
+          <Button
+            variant="secondary"
+            onClick={() => {
+              if (!isBusiness) {
+                setUpsellContext('business_payroll');
+                setIsUpsellOpen(true);
+                return;
+              }
+              setIsPayrollSheetOpen(true);
+            }}
+            fullWidth
+          >
+            <Symbol name="payments" size={18} />{' '}
+            {isBusiness ? 'Run Weekly Payroll' : 'Run Weekly Payroll · Business'}
           </Button>
         </div>
       )}
@@ -385,13 +457,19 @@ export default function StaffSettingsPage() {
               type="button"
               className={styles.actionRow}
               onClick={() => {
+                if (!isBusiness) {
+                  closeStaffSheet();
+                  setUpsellContext('business_payroll');
+                  setIsUpsellOpen(true);
+                  return;
+                }
                 setEditPayrollType(activeStaff.payrollType || 'none');
                 setEditPayrollAmount(activeStaff.payrollAmount ? String(activeStaff.payrollAmount) : '');
                 setSheetView('payroll');
               }}
             >
               <Symbol name="payments" size={20} className={styles.actionIcon} />
-              <span>Payment Structure</span>
+              <span>{isBusiness ? 'Payment Structure' : 'Payment Structure · Business'}</span>
             </button>
             <button
               type="button"
@@ -466,7 +544,7 @@ export default function StaffSettingsPage() {
                   onChange={(e) => setEditCraftRole(e.target.value as AtelierCraftRole)}
                   className={styles.selectInput}
                 >
-                  {CRAFT_ROLE_OPTIONS.map((opt) => (
+                  {availableCraftOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
@@ -625,35 +703,48 @@ export default function StaffSettingsPage() {
             <p className={styles.hintText} style={{ marginTop: '-4px' }}>
               We&apos;ll email them a secure verification link so they can set their own password.
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <label className={styles.label} htmlFor="new-staff-role">App Access Level</label>
-              <select
-                id="new-staff-role"
-                value={newStaffRole}
-                onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
-                className={styles.selectInput}
-              >
-                <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
-                <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
-                <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
-              </select>
+            {isBusiness ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label className={styles.label} htmlFor="new-staff-role">App Access Level</label>
+                <select
+                  id="new-staff-role"
+                  value={newStaffRole}
+                  onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
+                  className={styles.selectInput}
+                >
+                  <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
+                  <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
+                  <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
+                </select>
+                <p className={styles.hintText} style={{ marginTop: '2px' }}>
+                  {ACCESS_ROLE_HINTS[newStaffRole]}
+                </p>
+              </div>
+            ) : (
               <p className={styles.hintText} style={{ marginTop: '2px' }}>
-                {ACCESS_ROLE_HINTS[newStaffRole]}
+                Pro includes flexible Workshop Staff access (revenue &amp; profit stay private). Upgrade to Business for Accountant &amp; Branch Manager roles.
               </p>
-            </div>
+            )}
             {newStaffRole !== 'Accountant' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className={styles.label} htmlFor="new-staff-specialty">Workshop Specialty</label>
+                <label className={styles.label} htmlFor="new-staff-specialty">
+                  {isBusiness ? 'Workshop Specialty' : 'Role'}
+                </label>
                 <select
                   id="new-staff-specialty"
                   value={newStaffCraftRole}
                   onChange={(e) => setNewStaffCraftRole(e.target.value as AtelierCraftRole)}
                   className={styles.selectInput}
                 >
-                  {CRAFT_ROLE_OPTIONS.map((opt) => (
+                  {availableCraftOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
+                {!isBusiness && (
+                  <p className={styles.hintText} style={{ marginTop: '2px' }}>
+                    Specialized craft roles (Cutter, Tailor, Embroiderer, Finisher, Storekeeper) unlock on Business.
+                  </p>
+                )}
               </div>
             )}
             <button
@@ -670,12 +761,25 @@ export default function StaffSettingsPage() {
         )}
       </BottomSheet>
 
-      <BottomSheet isOpen={isUpsellOpen} onClose={() => setIsUpsellOpen(false)} title="Staff Accounts" variant="modal">
+      <BottomSheet
+        isOpen={isUpsellOpen}
+        onClose={() => setIsUpsellOpen(false)}
+        title={
+          upsellContext === 'business_payroll'
+            ? 'Automated Piece-Rate Payroll'
+            : upsellContext === 'business_seats'
+              ? 'Need More Than 3 Staff?'
+              : 'Staff Accounts'
+        }
+        variant="modal"
+      >
         <div className={styles.sheetBody}>
           <p className={styles.hintText}>
-            Adding team members is a Premium feature. Upgrade to give staff their own login, track who&apos;s handling
-            each order, and unlock analytics — all while your free-tier customers, orders, and styles stay exactly as
-            they are.
+            {upsellContext === 'business_payroll'
+              ? `Automated piece-rate and weekly salary payroll runs are available on Bespoke Business (₦${BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo), along with unlimited staff, Branch Manager & Accountant roles, anti-theft audit logs, and multi-branch support.`
+              : upsellContext === 'business_seats'
+                ? `Your Pro plan includes up to 3 staff (+ Owner). Upgrade to Bespoke Business (₦${BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo) for unlimited staff seats, specialized craft roles, payroll runs, and audit logs.`
+                : `Adding team members starts on Bespoke Pro (₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo for up to 3 staff + Owner) and scales to unlimited staff on Bespoke Business (₦${BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo).`}
           </p>
           <Button
             variant="primary"

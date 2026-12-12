@@ -153,7 +153,8 @@ export function validateWebhookEnvironment(mode: 'live' | 'test') {
 
 export function getPlanCode(
   interval: 'monthly' | 'yearly',
-  businessMode: 'bespoke' | 'rtw' | 'hybrid' = 'bespoke'
+  businessMode: 'bespoke' | 'rtw' | 'hybrid' = 'bespoke',
+  tierLevel: 'pro' | 'business' = 'pro'
 ): string {
   let rawCode: string | undefined;
   if (businessMode === 'rtw') {
@@ -166,6 +167,13 @@ export function getPlanCode(
       interval === 'yearly'
         ? process.env.PAYSTACK_HYBRID_YEARLY_PLAN_CODE
         : process.env.PAYSTACK_HYBRID_MONTHLY_PLAN_CODE;
+  } else if (tierLevel === 'business') {
+    rawCode =
+      interval === 'yearly'
+        ? process.env.PAYSTACK_BUSINESS_YEARLY_PLAN_CODE ||
+          process.env.NEXT_PUBLIC_PAYSTACK_BUSINESS_YEARLY_PLAN_CODE
+        : process.env.PAYSTACK_BUSINESS_MONTHLY_PLAN_CODE ||
+          process.env.NEXT_PUBLIC_PAYSTACK_BUSINESS_MONTHLY_PLAN_CODE;
   } else {
     rawCode =
       interval === 'yearly'
@@ -175,7 +183,7 @@ export function getPlanCode(
   const code = rawCode?.trim();
 
   if (!code) {
-    throw new Error(`Missing plan code configuration for ${businessMode}/${interval}`);
+    throw new Error(`Missing plan code configuration for ${businessMode}/${tierLevel}/${interval}`);
   }
   return code;
 }

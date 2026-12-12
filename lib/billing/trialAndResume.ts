@@ -3,8 +3,14 @@ import type { createAdminClient } from '@/lib/supabase/admin';
 import {
   TRIAL_LENGTH_DAYS,
   TRIAL_VERIFICATION_AMOUNT_NGN,
+  encodeSubscriptionPlan,
+  extractPaystackPlanCode,
+  getBespokeTierPricing,
   getTierPricing,
+  isBusinessPlanIdentifier,
+  isDowngradeToProScheduled,
   normalizePlanTier,
+  type PaidTierLevel,
   type PlanTierType,
 } from '@/lib/subscription';
 import { getBillingEnv, getPlanCode } from '@/lib/billing/environment';
@@ -21,10 +27,11 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 
 export function getConfiguredPlanCodeSafe(
   interval: 'monthly' | 'yearly',
-  businessMode: PlanTierType = 'bespoke'
+  businessMode: PlanTierType = 'bespoke',
+  tierLevel: PaidTierLevel = 'pro'
 ): string | null {
   try {
-    const code = getPlanCode(interval, businessMode);
+    const code = getPlanCode(interval, businessMode, tierLevel);
     return isValidPaystackPlanCode(code) ? code : null;
   } catch {
     return null;
@@ -34,11 +41,12 @@ export function getConfiguredPlanCodeSafe(
 export async function resolveValidPlanCode(
   interval: 'monthly' | 'yearly',
   businessMode: PlanTierType,
-  secretKey: string
+  secretKey: string,
+  tierLevel: PaidTierLevel = 'pro'
 ): Promise<string | null> {
-  const configured = getConfiguredPlanCodeSafe(interval, businessMode);
+  const configured = getConfiguredPlanCodeSafe(interval, businessMode, tierLevel);
   if (configured) return configured;
-  return resolveOrCreatePaystackPlan(interval, businessMode, secretKey);
+  return resolveOrCreatePaystackPlan(interval, businessMode, secretKey, tierLevel);
 }
 
 /** Shared idempotent trial activation used by both confirmFreeTrial (client return)
@@ -152,7 +160,6 @@ export async function activateTrialFromVerifiedTransaction(params: {
       trial_plan_code: resolvedPlanCode,
       subscription_plan: resolvedPlanCode,
       subscription_status: 'trialing',
-      is_primary: true,
       trial_ends_at: trialEndsAt,
       trial_used_at: trialUsedAt,
       trial_verification_reference: reference,
@@ -160,7 +167,7 @@ export async function activateTrialFromVerifiedTransaction(params: {
       grace_expires_at: null,
       paystack_environment: mode,
     })
-    .in('id', shopIdsToUpdate);
+    .eq('id', primaryShopId);
 
   // Schedule the Paystack recurring subscription with start_date = trial_ends_at.
   // Kept in 'trialing' until the first verified paid charge lands.
@@ -182,7 +189,7 @@ export async function activateTrialFromVerifiedTransaction(params: {
           paystack_subscription_code: schedResult.subscriptionCode,
           trial_subscription_scheduled_at: new Date().toISOString(),
         })
-        .in('id', shopIdsToUpdate);
+        .eq('id', primaryShopId);
     } else {
       console.error(
         `Trial subscription scheduling deferred for shop ${primaryShopId} (recoverable by cron):`,
@@ -247,15 +254,24 @@ export async function resumePausedSubscriptionCore(params: {
   try {
     const businessMode = normalizePlanTier(claimed.business_mode);
     const savedPlan = claimed.subscription_plan || claimed.trial_plan_code;
-    const yearlyEnvCode = getConfiguredPlanCodeSafe('yearly', businessMode);
+    const savedTierLevel: PaidTierLevel =
+      isBusinessPlanIdentifier(savedPlan) && !isDowngradeToProScheduled(savedPlan)
+        ? 'business'
+        : 'pro';
+    const rawSavedPlanCode = extractPaystackPlanCode(savedPlan);
+    const yearlyEnvCode = getConfiguredPlanCodeSafe('yearly', businessMode, savedTierLevel);
     const interval: 'monthly' | 'yearly' =
-      savedPlan && yearlyEnvCode && savedPlan === yearlyEnvCode ? 'yearly' : 'monthly';
-    const pricing = getTierPricing(businessMode, interval);
+      rawSavedPlanCode && yearlyEnvCode && rawSavedPlanCode === yearlyEnvCode ? 'yearly' : 'monthly';
+    const pricing =
+      businessMode === 'bespoke' && savedTierLevel === 'business'
+        ? getBespokeTierPricing('business', interval)
+        : getTierPricing(businessMode, interval);
 
-    let planCode = isValidPaystackPlanCode(savedPlan) ? savedPlan : null;
+    let planCode = isValidPaystackPlanCode(rawSavedPlanCode) ? rawSavedPlanCode : null;
     if (!planCode) {
-      planCode = await resolveValidPlanCode(interval, businessMode, secretKey);
+      planCode = await resolveValidPlanCode(interval, businessMode, secretKey, savedTierLevel);
     }
+    const storedPlanValue = planCode ? encodeSubscriptionPlan(planCode, savedTierLevel) : null;
 
     if (!planCode || !claimed.paystack_customer_code || !claimed.paystack_authorization_code) {
       if (source === 'manual') await revertToPaused();
@@ -295,7 +311,7 @@ export async function resumePausedSubscriptionCore(params: {
         .from('shops')
         .update({
           subscription_status: 'active',
-          subscription_plan: planCode,
+          subscription_plan: storedPlanValue ?? planCode,
           paystack_subscription_code: sched.subscriptionCode,
           current_period_end: startDateIso,
           subscription_paused_at: null,
@@ -356,7 +372,7 @@ export async function resumePausedSubscriptionCore(params: {
       .from('shops')
       .update({
         subscription_status: 'active',
-        subscription_plan: planCode,
+        subscription_plan: storedPlanValue ?? planCode,
         paystack_subscription_code: sched.ok ? sched.subscriptionCode : null,
         current_period_end: nextPeriodEnd,
         grace_expires_at: null,

@@ -3,12 +3,18 @@ import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { recordSubscriptionEvent } from '@/lib/subscriptionEvents';
 import {
+  encodeSubscriptionPlan,
+  extractPaystackPlanCode,
   inferIntervalFromAmountKobo,
+  isBusinessPlanIdentifier,
+  isDowngradeToProScheduled,
   normalizePlanTier,
+  type PaidTierLevel,
 } from '@/lib/subscription';
 import { validateWebhookEnvironment } from '@/lib/billing/environment';
 import {
   computeNextPeriodEnd,
+  disablePaystackSubscription,
   isValidPaystackPlanCode,
 } from '@/lib/billing/paystackHelpers';
 import { activateTrialFromVerifiedTransaction } from '@/lib/billing/trialAndResume';
@@ -156,7 +162,30 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             : metadata?.interval === 'monthly'
               ? 'monthly'
               : undefined;
-        const matchedInterval = inferIntervalFromAmountKobo(businessMode, amountKobo, metaInterval);
+        const wasBusiness = isBusinessPlanIdentifier(targetShop.subscription_plan);
+        let resolvedTierLevel: PaidTierLevel =
+          metadata?.tier_level === 'business' || wasBusiness
+            ? 'business'
+            : 'pro';
+        let matchedInterval = inferIntervalFromAmountKobo(
+          businessMode,
+          amountKobo,
+          metaInterval,
+          resolvedTierLevel
+        );
+        if (!matchedInterval && businessMode === 'bespoke') {
+          const fallbackTier: PaidTierLevel = resolvedTierLevel === 'business' ? 'pro' : 'business';
+          const fallbackMatch = inferIntervalFromAmountKobo(
+            businessMode,
+            amountKobo,
+            metaInterval,
+            fallbackTier
+          );
+          if (fallbackMatch) {
+            matchedInterval = fallbackMatch;
+            resolvedTierLevel = fallbackTier;
+          }
+        }
         if (!matchedInterval) {
           console.warn(
             `Ignoring charge.success with unexpected amount ${amountKobo} kobo for ${businessMode} shop ${targetShop.id}`
@@ -164,12 +193,13 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
           break;
         }
 
-        const incomingPlanCode =
+        const rawIncomingPlan =
           (typeof plan === 'string' ? plan : plan?.plan_code) ||
           metadata?.plan_code ||
           targetShop.subscription_plan ||
           targetShop.trial_plan_code ||
           null;
+        const incomingPlanCode = extractPaystackPlanCode(rawIncomingPlan);
 
         if (!isValidPaystackPlanCode(incomingPlanCode) && !targetShop.paystack_subscription_code) {
           console.warn(`Ignoring charge.success without valid plan or subscription for shop ${targetShop.id}`);
@@ -196,7 +226,9 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
           .update({
             paystack_customer_code: customer?.customer_code || undefined,
             ...(authorizationCode ? { paystack_authorization_code: authorizationCode } : {}),
-            ...(isValidPaystackPlanCode(incomingPlanCode) ? { subscription_plan: incomingPlanCode } : {}),
+            ...(isValidPaystackPlanCode(incomingPlanCode)
+              ? { subscription_plan: encodeSubscriptionPlan(incomingPlanCode, resolvedTierLevel) }
+              : {}),
             subscription_status: 'active',
             current_period_end: nextPeriodEnd,
             trial_ends_at: null,
@@ -208,6 +240,16 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             paystack_environment: mode,
           })
           .eq('id', targetShop.id);
+
+        // When a scheduled Business -> Pro downgrade renews on Pro, revert
+        // Business-only management roles to standard Workshop Staff access.
+        if (wasBusiness && resolvedTierLevel === 'pro' && targetShop.org_id) {
+          await supabaseAdmin
+            .from('profiles')
+            .update({ role: 'Staff' })
+            .eq('org_id', targetShop.org_id)
+            .in('role', ['BranchManager', 'Accountant']);
+        }
 
         await recordSubscriptionEvent(supabaseAdmin, {
           shopId: targetShop.id,
@@ -226,14 +268,23 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
         if (!targetShop) break;
 
         const incomingPlanCode = typeof plan === 'string' ? plan : plan?.plan_code || null;
+        const downgradePending = isDowngradeToProScheduled(targetShop.subscription_plan);
+        const existingTierLevel: PaidTierLevel = isBusinessPlanIdentifier(targetShop.subscription_plan)
+          ? 'business'
+          : 'pro';
+        const encodedIncomingPlan = isValidPaystackPlanCode(incomingPlanCode)
+          ? downgradePending
+            ? `business:${incomingPlanCode}:to_pro`
+            : encodeSubscriptionPlan(incomingPlanCode, existingTierLevel)
+          : null;
 
         if (targetShop.subscription_status === 'trialing') {
           await supabaseAdmin
             .from('shops')
             .update({
               paystack_subscription_code: subscription_code,
-              ...(isValidPaystackPlanCode(incomingPlanCode)
-                ? { subscription_plan: incomingPlanCode, trial_plan_code: incomingPlanCode }
+              ...(encodedIncomingPlan
+                ? { subscription_plan: encodedIncomingPlan, trial_plan_code: incomingPlanCode }
                 : {}),
               trial_subscription_scheduled_at: new Date().toISOString(),
             })
@@ -248,6 +299,23 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
         }
 
         if (targetShop.subscription_status === 'active') {
+          if (
+            targetShop.paystack_subscription_code &&
+            subscription_code &&
+            targetShop.paystack_subscription_code !== subscription_code
+          ) {
+            const disableOld = await disablePaystackSubscription(
+              targetShop.paystack_subscription_code,
+              secret
+            );
+            if (!disableOld.ok) {
+              console.error(
+                `Failed to disable superseded Paystack subscription ${targetShop.paystack_subscription_code} on subscription.create:`,
+                disableOld.error
+              );
+            }
+          }
+
           const existingMs = targetShop.current_period_end
             ? new Date(targetShop.current_period_end).getTime()
             : 0;
@@ -259,7 +327,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             .from('shops')
             .update({
               paystack_subscription_code: subscription_code,
-              ...(isValidPaystackPlanCode(incomingPlanCode) ? { subscription_plan: incomingPlanCode } : {}),
+              ...(encodedIncomingPlan ? { subscription_plan: encodedIncomingPlan } : {}),
               current_period_end: updatedPeriodEnd || null,
               grace_expires_at: null,
             })
@@ -278,7 +346,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
           .from('shops')
           .update({
             paystack_subscription_code: subscription_code,
-            ...(isValidPaystackPlanCode(incomingPlanCode) ? { subscription_plan: incomingPlanCode } : {}),
+            ...(encodedIncomingPlan ? { subscription_plan: encodedIncomingPlan } : {}),
           })
           .eq('id', targetShop.id);
 
@@ -319,8 +387,8 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
         // once current_period_end passes.
         const hasRemainingPaidPeriod = Boolean(
           targetShop.subscription_status === 'active' &&
-            targetShop.current_period_end &&
-            new Date(targetShop.current_period_end).getTime() > Date.now()
+          targetShop.current_period_end &&
+          new Date(targetShop.current_period_end).getTime() > Date.now()
         );
 
         if (hasRemainingPaidPeriod) {

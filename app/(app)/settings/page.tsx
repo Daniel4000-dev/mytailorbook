@@ -23,8 +23,7 @@ import InstagramIcon from '@/components/ui/InstagramIcon/InstagramIcon';
 import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
 import TiktokIcon from '@/components/ui/TiktokIcon/TiktokIcon';
 import { addBranchAction } from '@/app/actions';
-import { FEATURE_FLAGS } from '@/lib/featureFlags';
-import { PREMIUM_STATUSES } from '@/lib/subscription';
+import { getEffectivePlanLevel, hasBusinessAccess } from '@/lib/subscription';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { getShopCurrency } from '@/lib/formatters';
@@ -38,6 +37,9 @@ export default function SettingsPage() {
   const searchParams = useSearchParams();
   const { user, isOwner, loading: authLoading, logout } = useAuth();
   const { currentShop, staffMembers, shops, refreshBranches, isLoaded } = useData();
+  const billingShop = (shops ?? []).find((s) => s.isPrimary) ?? currentShop;
+  const effectivePlanLevel = getEffectivePlanLevel(billingShop);
+  const isBusiness = hasBusinessAccess(billingShop);
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -319,13 +321,15 @@ export default function SettingsPage() {
             icon="workspace_premium"
             label="Subscriptions"
             subtitle={
-              currentShop?.subscriptionStatus === 'active'
-                ? 'Pro Member · Active Plan'
-                : currentShop?.subscriptionStatus === 'trialing'
-                  ? 'Free Trial Active'
-                  : currentShop?.subscriptionStatus === 'past_due'
-                    ? 'Payment Failed · Update Card'
-                    : 'Free Tier · Tap to Upgrade'
+              effectivePlanLevel === 'business'
+                ? 'Business Member · Active Plan'
+                : billingShop?.subscriptionStatus === 'active'
+                  ? 'Pro Member · Active Plan'
+                  : billingShop?.subscriptionStatus === 'trialing'
+                    ? 'Free Trial Active'
+                    : billingShop?.subscriptionStatus === 'past_due'
+                      ? 'Payment Failed · Update Card'
+                      : 'Free Tier · Tap to Upgrade'
             }
             external
             onClick={() => router.push(ROUTES.settingsBilling)}
@@ -363,10 +367,21 @@ export default function SettingsPage() {
         <div className={styles.groupCard}>
           <SettingsRow
             icon="group"
-            label="Staff &amp; Master Cutters"
-            subtitle={`${activeStaffCount} active workshop members`}
-            meta={!currentShop || !PREMIUM_STATUSES.includes(currentShop.subscriptionStatus) ? <span className={styles.premiumBadge}>Premium</span> : undefined}
+            label="Staff &amp; Team"
+            subtitle={
+              effectivePlanLevel === 'pro'
+                ? `${activeStaffCount} active · Up to 3 staff (+ Owner)`
+                : `${activeStaffCount} active workshop members`
+            }
+            meta={effectivePlanLevel === 'free' ? <span className={styles.premiumBadge}>Pro</span> : undefined}
             onClick={() => router.push(ROUTES.settingsStaff)}
+          />
+          <SettingsRow
+            icon="history"
+            label="Activity Log"
+            subtitle="Anti-theft audit trail of orders, payments &amp; edits"
+            meta={!isBusiness ? <span className={styles.premiumBadge}>Business</span> : undefined}
+            onClick={() => router.push(ROUTES.settingsActivity)}
           />
           <SettingsRow
             icon="verified_user"
@@ -381,27 +396,36 @@ export default function SettingsPage() {
             subtitle="Push alerts and customer status pings"
             onClick={() => router.push('/notifications')}
           />
-          {FEATURE_FLAGS.orgBranchMultiTenancy && (
+          {effectivePlanLevel !== 'free' && (
             <>
-              {shops.map((branch) => (
-                <SettingsRow
-                  key={branch.id}
-                  icon="storefront"
-                  label={branch.name}
-                  subtitle={
-                    branch.isPrimary
-                      ? (branch.address || 'Primary branch')
-                      : (branch.address || 'Branch')
-                  }
-                  meta={branch.isPrimary ? <span className={styles.primaryBadge}>Primary</span> : undefined}
-                  onClick={() => { }}
-                />
-              ))}
+              {isBusiness &&
+                shops.map((branch) => (
+                  <SettingsRow
+                    key={branch.id}
+                    icon="storefront"
+                    label={branch.name}
+                    subtitle={
+                      branch.isPrimary
+                        ? (branch.address || 'Primary branch')
+                        : (branch.address || 'Branch')
+                    }
+                    meta={branch.isPrimary ? <span className={styles.primaryBadge}>Primary</span> : undefined}
+                    onClick={() => { }}
+                  />
+                ))}
               <SettingsRow
-                icon="add"
+                icon="add_business"
                 label="Add Branch"
-                subtitle="Add another physical location"
-                onClick={() => setAddBranchOpen(true)}
+                subtitle="Add another physical workshop location"
+                meta={!isBusiness ? <span className={styles.premiumBadge}>Business</span> : undefined}
+                onClick={() => {
+                  if (!isBusiness) {
+                    showToast('Multiple branches unlock on the Business plan.', 'info');
+                    router.push(ROUTES.settingsBilling);
+                    return;
+                  }
+                  setAddBranchOpen(true);
+                }}
               />
             </>
           )}

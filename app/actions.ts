@@ -5,7 +5,14 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { logAudit } from '@/lib/audit';
-import { checkOrderQuota, isOrgPremiumByOrgId } from '@/lib/subscription';
+import {
+  PRO_ALLOWED_CRAFT_ROLES,
+  checkOrderQuota,
+  getOrgSubscriptionRecord,
+  getStaffSeatLimit,
+  hasBusinessAccess,
+  isOrgPremiumByOrgId,
+} from '@/lib/subscription';
 import { createAtelierNotification } from '@/lib/notifications';
 import { toOrderSlug } from '@/lib/slugs';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
@@ -410,7 +417,9 @@ export async function getShopBundle(shopId: string, orgId: string) {
   if (shopRes.data && !shopRes.data.is_primary) {
     const { data: primaryShop } = await supabase
       .from('shops')
-      .select('subscription_status, subscription_plan, current_period_end, grace_expires_at, trial_ends_at, trial_used_at')
+      .select(
+        'subscription_status, subscription_plan, current_period_end, grace_expires_at, trial_ends_at, trial_used_at, paystack_customer_code, paystack_subscription_code, subscription_paused_at, subscription_pause_ends_at, subscription_pause_months'
+      )
       .eq('org_id', orgId)
       .eq('is_primary', true)
       .maybeSingle();
@@ -422,6 +431,11 @@ export async function getShopBundle(shopId: string, orgId: string) {
       shopRes.data.grace_expires_at = primaryShop.grace_expires_at;
       shopRes.data.trial_ends_at = primaryShop.trial_ends_at;
       shopRes.data.trial_used_at = primaryShop.trial_used_at;
+      shopRes.data.paystack_customer_code = primaryShop.paystack_customer_code;
+      shopRes.data.paystack_subscription_code = primaryShop.paystack_subscription_code;
+      shopRes.data.subscription_paused_at = primaryShop.subscription_paused_at;
+      shopRes.data.subscription_pause_ends_at = primaryShop.subscription_pause_ends_at;
+      shopRes.data.subscription_pause_months = primaryShop.subscription_pause_months;
     }
   }
 
@@ -611,6 +625,17 @@ export async function addBranchAction(
   // is used here after the Owner/org check above, the same pattern as
   // other Owner-gated mutations in this file (e.g. deleteOwnShopAction).
   const admin = createAdminClient();
+  const { data: primaryShop } = await admin
+    .from('shops')
+    .select('subscription_status, subscription_plan, trial_ends_at, current_period_end, grace_expires_at, paystack_subscription_code')
+    .eq('org_id', profile.org_id)
+    .eq('is_primary', true)
+    .maybeSingle();
+
+  if (!hasBusinessAccess(primaryShop)) {
+    return { error: 'Adding extra workshop branches requires the Business plan. Upgrade from Billing Settings.' };
+  }
+
   const { data, error } = await admin
     .from('shops')
     .insert({ name, phone, address, owner_id: user.id, org_id: profile.org_id, is_primary: false })
@@ -1239,6 +1264,70 @@ export async function updateStaffAction(uid: string, updates: Partial<User>, sho
   const supabase = await createClient();
   const row: Record<string, unknown> = {};
   if (updates.name !== undefined) row.name = updates.name;
+
+  const needsTierCheck =
+    updates.active === true ||
+    updates.payrollType !== undefined ||
+    updates.payrollAmount !== undefined ||
+    updates.craftRole !== undefined ||
+    updates.role !== undefined;
+
+  if (needsTierCheck) {
+    const admin = createAdminClient();
+    const subRecord = await getOrgSubscriptionRecord(admin, shopId);
+    const isBusiness = hasBusinessAccess(subRecord);
+    const seatLimit = getStaffSeatLimit(subRecord);
+
+    if (
+      !isBusiness &&
+      (updates.payrollType !== undefined || updates.payrollAmount !== undefined)
+    ) {
+      return { error: 'Staff payroll structures require the Business plan. Upgrade in Billing Settings.' };
+    }
+
+    if (
+      !isBusiness &&
+      (updates.role === 'BranchManager' || updates.role === 'Accountant')
+    ) {
+      return { error: 'Branch Manager and Accountant roles require the Business plan. Upgrade in Billing Settings.' };
+    }
+
+    if (
+      !isBusiness &&
+      updates.craftRole !== undefined &&
+      !(PRO_ALLOWED_CRAFT_ROLES as readonly string[]).includes(updates.craftRole)
+    ) {
+      return {
+        error: 'Specialized craft department roles require the Business plan. Choose Workshop Assistant, Front Desk, or Apprentice on Pro.',
+      };
+    }
+
+    if (updates.active === true) {
+      if (seatLimit === 0) {
+        return { error: 'Reactivating staff requires a Pro or Business subscription.' };
+      }
+      if (seatLimit !== null && subRecord.org_id) {
+        const { data: targetRow } = await admin
+          .from('profiles')
+          .select('active, role')
+          .eq('id', uid)
+          .maybeSingle();
+        if (targetRow && targetRow.role !== 'OrgAdmin' && targetRow.active === false) {
+          const { count: activeStaffCount } = await admin
+            .from('profiles')
+            .select('id', { count: 'exact', head: true })
+            .eq('org_id', subRecord.org_id)
+            .neq('role', 'OrgAdmin')
+            .eq('active', true);
+          if ((activeStaffCount ?? 0) >= seatLimit) {
+            return {
+              error: `Your Pro plan includes up to ${seatLimit} staff (+ Owner). Upgrade to Business for unlimited staff.`,
+            };
+          }
+        }
+      }
+    }
+  }
 
   if (updates.active !== undefined) row.active = updates.active;
   if (updates.avatarUrl !== undefined) row.avatar_url = updates.avatarUrl || null;
@@ -2255,6 +2344,12 @@ export async function exportShopDataAction(): Promise<{ data?: string; error?: s
  *  so a Staff member calling this simply gets zero rows back, not an error. */
 export async function getAuditLogAction(shopId: string): Promise<AuditLogEntry[] | { error: string }> {
   const supabase = await createClient();
+  const admin = createAdminClient();
+  const subRecord = await getOrgSubscriptionRecord(admin, shopId);
+  if (!hasBusinessAccess(subRecord)) {
+    return { error: 'Anti-Theft Activity Log requires the Business plan.' };
+  }
+
   const { data, error } = await supabase
     .from('audit_log')
     .select('*')

@@ -23,6 +23,11 @@ import BadgeCelebrationModal from '@/components/gamification/BadgeCelebrationMod
 import OfflineSyncManager from '@/components/pwa/OfflineSyncManager/OfflineSyncManager';
 import NavigationGuard from '@/components/layout/NavigationGuard/NavigationGuard';
 import DeactivatedStaffScreen from '@/components/layout/DeactivatedStaffScreen/DeactivatedStaffScreen';
+import {
+  SubscriptionExpiryScreen,
+  SubscriptionPastDueBanner,
+  useSubscriptionExpiryGate,
+} from '@/components/layout/SubscriptionNotice/SubscriptionNotice';
 import styles from './layout.module.css';
 
 /** Plays the 360ms entrance animation, then drops it entirely (not just
@@ -56,6 +61,7 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
   const { preference } = useTheme();
   const { currentShop } = useData();
   const isRtw = currentShop?.businessMode === 'rtw';
+  const expiryGate = useSubscriptionExpiryGate();
 
   // The new-client wizard is a focused, transactional flow — global nav
   // and the create-FAB get out of its way (it brings its own action bar).
@@ -129,6 +135,22 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
     return <DeactivatedStaffScreen shopName={currentShop?.name} />;
   }
 
+  // Explicitly notify the workshop when a paid plan, trial, or pause has ended
+  // before falling back to the Free tier so nothing happens silently.
+  if (expiryGate.shouldBlock && expiryGate.notice.kind === 'expired') {
+    return (
+      <SubscriptionExpiryScreen
+        notice={expiryGate.notice}
+        shopName={expiryGate.shopName}
+        isOwner={expiryGate.isOwner}
+        onContinueFree={expiryGate.handleContinueFree}
+        onRenew={expiryGate.handleRenew}
+        onCheckAgain={expiryGate.handleCheckAgain}
+        onLogout={expiryGate.handleLogout}
+      />
+    );
+  }
+
   return (
     <div className={`${styles.outerWrapper} ${isCollapsed ? styles.sidebarCollapsed : ''}`}>
       {/* 1. Fixed sidebar menu sitting behind the appShell */}
@@ -143,6 +165,7 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
       >
         {/* Vercel-style Desktop Top Navigation (strictly hidden below 1024px) */}
         <DesktopTopNav />
+        <SubscriptionPastDueBanner />
         <main className={`${styles.main} ${isTransactional ? styles.mainTransactional : ''}`}>
           <PageEnter key={pathname}>{children}</PageEnter>
         </main>

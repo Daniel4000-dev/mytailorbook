@@ -8,6 +8,7 @@ import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import Button from '@/components/ui/Button/Button';
+import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { scrollContentToTop } from '@/lib/scrollToTop';
 import {
@@ -16,14 +17,22 @@ import {
   startFreeTrial,
   confirmFreeTrial,
   cancelSubscriptionAction,
+  downgradeBusinessToProAction,
   pauseSubscriptionAction,
   resumeSubscriptionAction,
 } from '@/app/actions/payments';
 import {
+  BESPOKE_PLANS,
+  BUSINESS_MONTHLY_PRICE_NGN,
+  BUSINESS_YEARLY_PRICE_NGN,
   PREMIUM_MONTHLY_PRICE_NGN,
   PREMIUM_YEARLY_PRICE_NGN,
+  PRO_MAX_STAFF_SEATS,
   TRIAL_VERIFICATION_AMOUNT_NGN,
   PLAN_TIERS,
+  getEffectivePlanLevel,
+  isDowngradeToProScheduled,
+  type PaidTierLevel,
   type PlanTierType,
 } from '@/lib/subscription';
 import { ROUTES } from '@/lib/routes';
@@ -36,11 +45,21 @@ export default function BillingSettingsPage() {
   const { user, isOwner, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { currentShop, orders, staffMembers, refreshShop } = useData();
+  const { currentShop, shops, orders, staffMembers, refreshShop } = useData();
+  const billingShop = useMemo(
+    () => (shops ?? []).find((s) => s.isPrimary) ?? currentShop,
+    [shops, currentShop]
+  );
+  const effectivePlanLevel = getEffectivePlanLevel(billingShop);
+  const bespokeProPlan = BESPOKE_PLANS.find((p) => p.level === 'pro')!;
+  const bespokeBusinessPlan = BESPOKE_PLANS.find((p) => p.level === 'business')!;
+  const bespokeFreePlan = BESPOKE_PLANS.find((p) => p.level === 'free')!;
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
 
   const [upgrading, setUpgrading] = useState(false);
+  const [downgradeOpen, setDowngradeOpen] = useState(false);
+  const [downgrading, setDowngrading] = useState(false);
   const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly');
   const [cancelling, setCancelling] = useState(false);
@@ -83,18 +102,23 @@ export default function BillingSettingsPage() {
     }
   }, [currentShop?.businessMode]);
 
-  const activePlanConfig = PLAN_TIERS[selectedPlanTab] || PLAN_TIERS.bespoke;
-  const planPriceMonthly = activePlanConfig.monthlyPriceNgn;
-  const planPriceYearly = activePlanConfig.yearlyPriceNgn;
-
   const [nowMs] = useState(() => Date.now());
-  const graceDaysLeft = currentShop?.graceExpiresAt
-    ? Math.max(1, Math.ceil((new Date(currentShop.graceExpiresAt).getTime() - nowMs) / (24 * 60 * 60 * 1000)))
+  const graceDaysLeft = billingShop?.graceExpiresAt
+    ? Math.max(1, Math.ceil((new Date(billingShop.graceExpiresAt).getTime() - nowMs) / (24 * 60 * 60 * 1000)))
     : null;
-  const trialDaysLeft = currentShop?.trialEndsAt
-    ? Math.max(1, Math.ceil((new Date(currentShop.trialEndsAt).getTime() - nowMs) / (24 * 60 * 60 * 1000)))
+  const trialDaysLeft = billingShop?.trialEndsAt
+    ? Math.max(1, Math.ceil((new Date(billingShop.trialEndsAt).getTime() - nowMs) / (24 * 60 * 60 * 1000)))
     : null;
-  const trialEligible = currentShop?.subscriptionStatus === 'free' && !currentShop?.trialUsedAt;
+  const trialEligible = billingShop?.subscriptionStatus === 'free' && !billingShop?.trialUsedAt;
+  const downgradeScheduled = isDowngradeToProScheduled(billingShop?.subscriptionPlan);
+  const downgradeDateLabel =
+    downgradeScheduled && billingShop?.currentPeriodEnd
+      ? new Date(billingShop.currentPeriodEnd).toLocaleDateString('en-NG', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })
+      : null;
 
   useEffect(() => {
     if (authLoading) return;
@@ -147,9 +171,53 @@ export default function BillingSettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams, authLoading]);
 
-  const handleUpgrade = (interval: 'monthly' | 'yearly' = 'monthly') => {
+  const activeNonOwnerStaffCount = staffMembers.filter(
+    (s) => s.role !== 'OrgAdmin' && s.active !== false
+  ).length;
+  const excessStaffForPro = Math.max(0, activeNonOwnerStaffCount - PRO_MAX_STAFF_SEATS);
+
+  const handleConfirmDowngradeToPro = async () => {
+    setDowngrading(true);
+    try {
+      const result = await downgradeBusinessToProAction(billingInterval);
+      if ('error' in result) {
+        showToast(result.error, 'error');
+        return;
+      }
+      setDowngradeOpen(false);
+      if (result.mode === 'needs_checkout') {
+        showToast('Business auto-renewal stopped. Complete Pro checkout to switch plans.', 'info');
+        handleUpgrade(billingInterval, 'pro');
+        return;
+      }
+      if (result.mode === 'scheduled' && result.effectiveAt) {
+        const until = new Date(result.effectiveAt).toLocaleDateString('en-NG', {
+          month: 'long',
+          day: 'numeric',
+          year: 'numeric',
+        });
+        showToast(
+          `Switch to Pro scheduled — Business stays active through ${until}, then renews on Pro.`,
+          'success'
+        );
+      } else {
+        showToast('Your workshop has switched to Bespoke Pro.', 'success');
+      }
+      refreshShop();
+      router.refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not switch to Pro right now', 'error');
+    } finally {
+      setDowngrading(false);
+    }
+  };
+
+  const handleUpgrade = (
+    interval: 'monthly' | 'yearly' = 'monthly',
+    tierLevel: PaidTierLevel = 'pro'
+  ) => {
     setUpgrading(true);
-    initializeSubscription(interval)
+    initializeSubscription(interval, '/settings/billing?payment=success', tierLevel)
       .then((res) => {
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Upgrade failed', 'error');
@@ -209,7 +277,7 @@ export default function BillingSettingsPage() {
   };
 
   const openPauseFlow = () => {
-    if (currentShop?.subscriptionStatus !== 'active') {
+    if (billingShop?.subscriptionStatus !== 'active') {
       showToast('Subscription pause is only available on an active paid subscription.', 'info');
       return;
     }
@@ -294,7 +362,7 @@ export default function BillingSettingsPage() {
             </div>
           )}
 
-          {currentShop?.subscriptionStatus === 'paused' && (
+          {billingShop?.subscriptionStatus === 'paused' && (
             <div className={styles.pauseBanner}>
               <div className={styles.pauseBannerHeader}>
                 <div className={styles.pauseBannerTitle}>
@@ -302,21 +370,30 @@ export default function BillingSettingsPage() {
                   <span>Subscription Paused</span>
                 </div>
                 <span className={styles.pauseBadge}>
-                  {currentShop.subscriptionPauseMonths || 2} {currentShop.subscriptionPauseMonths === 1 ? 'Month' : 'Months'}
+                  {billingShop.subscriptionPauseMonths || 2} {billingShop.subscriptionPauseMonths === 1 ? 'Month' : 'Months'}
                 </span>
               </div>
               <p className={styles.pauseBannerBody}>
                 Your workshop subscription is currently paused. Your catalogue pictures and customer albums are <strong>100% preserved and protected</strong> from being cleared.
-                {currentShop.currentPeriodEnd && new Date(currentShop.currentPeriodEnd).getTime() > nowMs && (
-                  <> You keep full Pro access through <strong>{new Date(currentShop.currentPeriodEnd).toLocaleDateString('en-NG', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.</>
+                {billingShop.currentPeriodEnd && new Date(billingShop.currentPeriodEnd).getTime() > nowMs && (
+                  <> You keep full Pro access through <strong>{new Date(billingShop.currentPeriodEnd).toLocaleDateString('en-NG', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.</>
                 )}
-                {currentShop.subscriptionPauseEndsAt && (
-                  <> Scheduled to resume on <strong>{new Date(currentShop.subscriptionPauseEndsAt).toLocaleDateString('en-NG', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.</>
+                {billingShop.subscriptionPauseEndsAt && (
+                  <> Scheduled to resume on <strong>{new Date(billingShop.subscriptionPauseEndsAt).toLocaleDateString('en-NG', { month: 'long', day: 'numeric', year: 'numeric' })}</strong>.</>
                 )}
               </p>
               <Button variant="primary" loading={resuming} onClick={handleResumeSubscription}>
                 <Symbol name="play_arrow" size={16} /> Resume Subscription Now
               </Button>
+            </div>
+          )}
+
+          {downgradeScheduled && effectivePlanLevel === 'business' && (
+            <div className={styles.graceBanner} data-testid="scheduled-downgrade-banner">
+              <Symbol name="event_available" size={16} />
+              <span>
+                Your switch to Bespoke Pro is scheduled{downgradeDateLabel ? ` for ${downgradeDateLabel}` : ' for your next billing date'}. You keep full Business features until then.
+              </span>
             </div>
           )}
 
@@ -342,7 +419,7 @@ export default function BillingSettingsPage() {
             </button>
           </div>
 
-          {currentShop?.subscriptionStatus === 'past_due' && graceDaysLeft !== null && (
+          {billingShop?.subscriptionStatus === 'past_due' && graceDaysLeft !== null && (
             <div className={styles.graceBanner}>
               <Symbol name="warning" size={16} />
               <span>
@@ -351,7 +428,7 @@ export default function BillingSettingsPage() {
             </div>
           )}
 
-          {currentShop?.subscriptionStatus === 'trialing' && trialDaysLeft !== null && (
+          {billingShop?.subscriptionStatus === 'trialing' && trialDaysLeft !== null && (
             <div className={styles.graceBanner}>
               <Symbol name="workspace_premium" size={16} />
               <span>
@@ -389,86 +466,156 @@ export default function BillingSettingsPage() {
             })}
           </div> */}
 
-          <div className={`${styles.planCard} ${styles.planCardHighlight}`}>
+          {/* Bespoke Pro Plan Card (₦2,699/mo — Up to 3 staff + Owner) */}
+          <div className={`${styles.planCard} ${effectivePlanLevel !== 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-pro">
             <div className={styles.planCardHeader}>
               <div>
-                <span className={styles.planName}>{activePlanConfig.name}</span>
+                <span className={styles.planName}>Bespoke {bespokeProPlan.name}</span>
                 <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
-                  {activePlanConfig.tagline}
+                  {bespokeProPlan.tagline}
                 </p>
               </div>
-              <span className={styles.planBadge}>
-                {selectedPlanTab === currentMode ? 'Your Current Model' : 'Available Plan'}
-              </span>
+              <span className={styles.planBadge}>{bespokeProPlan.staffLimitLabel}</span>
             </div>
 
             {billingInterval === 'monthly' ? (
               <span className={styles.planPrice}>
-                ₦{planPriceMonthly.toLocaleString()}
+                ₦{PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}
                 <span className={styles.planPriceUnit}>/month</span>
               </span>
             ) : (
               <span className={styles.planPrice}>
-                ₦{planPriceYearly.toLocaleString()}
+                ₦{PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}
                 <span className={styles.planPriceUnit}>/year</span>
               </span>
             )}
             {billingInterval === 'yearly' && (
               <span className={styles.priceSubtext}>
-                Pay for 10 months, get 12 — vs. ₦{(planPriceMonthly * 12).toLocaleString()}/year billed monthly.
+                Pay for 10 months, get 12 — vs. ₦{(PREMIUM_MONTHLY_PRICE_NGN * 12).toLocaleString()}/year billed monthly.
               </span>
             )}
 
             <ul className={styles.planFeatures}>
-              {activePlanConfig.features.map((feat, idx) => (
+              {bespokeProPlan.features.map((feat, idx) => (
                 <li key={idx}><strong>{feat}</strong></li>
               ))}
-              <li>Priority support</li>
             </ul>
-            {currentShop?.subscriptionStatus === 'active' || currentShop?.subscriptionStatus === 'trialing' ? (
+            {effectivePlanLevel === 'pro' ? (
               <div className={styles.currentPlanBadge}>
-                <Symbol name="check" size={18} /> {currentShop.subscriptionStatus === 'trialing' ? 'Free Trial Active' : 'Current Plan'}
+                <Symbol name="check" size={18} /> {billingShop?.subscriptionStatus === 'trialing' ? 'Free Trial Active' : 'Current Plan'}
               </div>
+            ) : effectivePlanLevel === 'business' ? (
+              downgradeScheduled ? (
+                <div className={styles.currentPlanBadge}>
+                  <Symbol name="schedule" size={18} />{' '}
+                  {downgradeDateLabel ? `Scheduled for ${downgradeDateLabel}` : 'Switch to Pro Scheduled'}
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={() => setDowngradeOpen(true)}
+                  fullWidth
+                >
+                  {billingInterval === 'monthly'
+                    ? `Switch to Pro — ₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
+                    : `Switch to Pro — ₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
+                </Button>
+              )
             ) : trialEligible ? (
               <Button variant="primary" loading={upgrading} onClick={() => handleStartTrial(billingInterval)} fullWidth>
-                Try free for 30 days
+                Try Pro free for 30 days
               </Button>
             ) : (
-              <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval)} fullWidth>
+              <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval, 'pro')} fullWidth>
                 {billingInterval === 'monthly'
-                  ? `Upgrade to Pro — ₦${planPriceMonthly.toLocaleString()}/mo`
-                  : `Upgrade to Pro — ₦${planPriceYearly.toLocaleString()}/yr`}
+                  ? `Upgrade to Pro — ₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
+                  : `Upgrade to Pro — ₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
               </Button>
             )}
-            {trialEligible && (
+            {trialEligible && effectivePlanLevel === 'free' && (
               <p className={styles.priceSubtext}>
-                We place a small ₦{TRIAL_VERIFICATION_AMOUNT_NGN} card-verification charge, refunded within a few business days — it&apos;s not a fee. Free for 30 days, then ₦{(billingInterval === 'monthly' ? planPriceMonthly : planPriceYearly).toLocaleString()}/{billingInterval === 'monthly' ? 'month' : 'year'} unless you cancel — cancel anytime, before or during the trial, right from this page.
+                We place a small ₦{TRIAL_VERIFICATION_AMOUNT_NGN} card-verification charge, refunded within a few business days — it&apos;s not a fee. Free for 30 days, then ₦{(billingInterval === 'monthly' ? PREMIUM_MONTHLY_PRICE_NGN : PREMIUM_YEARLY_PRICE_NGN).toLocaleString()}/{billingInterval === 'monthly' ? 'month' : 'year'} unless you cancel anytime right from this page.
               </p>
             )}
           </div>
 
-          <div className={styles.planCard}>
+          {/* Bespoke Business Plan Card (₦5,000/mo — Unlimited staff, Payroll, Audit Log, Multi-Branch) */}
+          <div className={`${styles.planCard} ${effectivePlanLevel === 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-business">
             <div className={styles.planCardHeader}>
-              <span className={styles.planName}>Free Starter</span>
+              <div>
+                <span className={styles.planName}>Bespoke {bespokeBusinessPlan.name}</span>
+                <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
+                  {bespokeBusinessPlan.tagline}
+                </p>
+              </div>
+              <span className={styles.planBadge}>{bespokeBusinessPlan.staffLimitLabel}</span>
+            </div>
+
+            {billingInterval === 'monthly' ? (
+              <span className={styles.planPrice}>
+                ₦{BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}
+                <span className={styles.planPriceUnit}>/month</span>
+              </span>
+            ) : (
+              <span className={styles.planPrice}>
+                ₦{BUSINESS_YEARLY_PRICE_NGN.toLocaleString()}
+                <span className={styles.planPriceUnit}>/year</span>
+              </span>
+            )}
+            {billingInterval === 'yearly' && (
+              <span className={styles.priceSubtext}>
+                Pay for 10 months, get 12 — vs. ₦{(BUSINESS_MONTHLY_PRICE_NGN * 12).toLocaleString()}/year billed monthly.
+              </span>
+            )}
+
+            <ul className={styles.planFeatures}>
+              {bespokeBusinessPlan.features.map((feat, idx) => (
+                <li key={idx}><strong>{feat}</strong></li>
+              ))}
+            </ul>
+            {effectivePlanLevel === 'business' ? (
+              <div className={styles.currentPlanBadge}>
+                <Symbol name="check" size={18} /> Current Plan
+              </div>
+            ) : (
+              <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval, 'business')} fullWidth>
+                {billingInterval === 'monthly'
+                  ? `Upgrade to Business — ₦${BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
+                  : `Upgrade to Business — ₦${BUSINESS_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
+              </Button>
+            )}
+          </div>
+
+          {/* Free Starter Plan Card */}
+          <div className={styles.planCard} data-testid="plan-card-free">
+            <div className={styles.planCardHeader}>
+              <div>
+                <span className={styles.planName}>{bespokeFreePlan.name}</span>
+                <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
+                  {bespokeFreePlan.tagline}
+                </p>
+              </div>
               <span className={styles.planPrice}>₦0</span>
             </div>
             <ul className={styles.planFeatures}>
-              <li>Unlimited customers</li>
-              <li>Unlimited custom styles & rack categories</li>
-              <li><strong>{activePlanConfig.freeLimitDescription}</strong></li>
-              <li>Receipts, POS register & invoices</li>
-              <li>WhatsApp ticket, tracking link & digital showroom</li>
+              {bespokeFreePlan.features.map((feat, idx) => (
+                <li key={idx}>{feat}</li>
+              ))}
               <li className={styles.planFeatureMuted}>&quot;Powered by MyStitchBook&quot; badge shown</li>
-              <li className={styles.planFeatureMuted}>No staff accounts</li>
-              <li className={styles.planFeatureMuted}>No analytics & insights</li>
+              <li className={styles.planFeatureMuted}>{bespokeFreePlan.staffLimitLabel}</li>
             </ul>
+            {effectivePlanLevel === 'free' && (
+              <div className={styles.currentPlanBadge}>
+                <Symbol name="check" size={18} /> Current Plan
+              </div>
+            )}
           </div>
 
           <p className={styles.hintText}>
             Cancel anytime. If a renewal payment fails, you keep Premium features for a 3-day grace period with reminders before reverting to Free — your data is never locked either way.
           </p>
 
-          {currentShop?.subscriptionStatus === 'active' && (
+          {billingShop?.subscriptionStatus === 'active' && (
             <div className={styles.subActionsRow}>
               <button type="button" className={styles.pausePlanBtn} onClick={openPauseFlow}>
                 <Symbol name="pause_circle" size={15} /> Pause subscription (1–3 mo)
@@ -479,7 +626,7 @@ export default function BillingSettingsPage() {
             </div>
           )}
 
-          {currentShop?.subscriptionStatus === 'trialing' && (
+          {billingShop?.subscriptionStatus === 'trialing' && (
             <button type="button" className={styles.cancelPlanLink} onClick={openCancelFlow}>
               Cancel trial
             </button>
@@ -489,7 +636,7 @@ export default function BillingSettingsPage() {
 
       {cancelStep === 'why-stay' && (
         <>
-          {currentShop?.subscriptionStatus === 'active' && (
+          {billingShop?.subscriptionStatus === 'active' && (
             <div style={{ padding: '14px', background: 'rgba(67, 56, 202, 0.06)', borderRadius: '12px', border: '1px solid rgba(67, 56, 202, 0.2)', marginBottom: '16px' }}>
               <strong style={{ display: 'block', fontSize: '13px', color: 'var(--sf-brand-indigo, #4338CA)', marginBottom: '4px' }}>
                 Taking an off-season breath?
@@ -522,16 +669,16 @@ export default function BillingSettingsPage() {
             None of this happens right away — you keep Premium until your current billing period ends, and your data is never deleted or locked either way.
           </p>
           <div className={styles.cancelActions}>
-            {currentShop?.subscriptionStatus === 'active' && (
+            {billingShop?.subscriptionStatus === 'active' && (
               <Button variant="primary" fullWidth onClick={openPauseFlow}>
                 <Symbol name="pause_circle" size={16} /> Pause Subscription Instead (1–3 Months)
               </Button>
             )}
-            <Button variant={currentShop?.subscriptionStatus === 'active' ? 'secondary' : 'primary'} fullWidth onClick={() => setCancelStep('plans')}>
-              Never mind, keep my {currentShop?.subscriptionStatus === 'trialing' ? 'trial' : 'plan'}
+            <Button variant={billingShop?.subscriptionStatus === 'active' ? 'secondary' : 'primary'} fullWidth onClick={() => setCancelStep('plans')}>
+              Never mind, keep my {billingShop?.subscriptionStatus === 'trialing' ? 'trial' : 'plan'}
             </Button>
             <Button variant="ghost" fullWidth onClick={() => setCancelStep('why-leave')}>
-              Continue to cancel {currentShop?.subscriptionStatus === 'trialing' ? 'trial' : 'subscription'}
+              Continue to cancel {billingShop?.subscriptionStatus === 'trialing' ? 'trial' : 'subscription'}
             </Button>
           </div>
         </>
@@ -634,6 +781,100 @@ export default function BillingSettingsPage() {
           </div>
         </>
       )}
+
+      <BottomSheet
+        isOpen={downgradeOpen}
+        onClose={() => !downgrading && setDowngradeOpen(false)}
+        title="Switch from Business to Pro"
+        variant="modal"
+      >
+        <div className={styles.downgradeBody} data-testid="downgrade-to-pro-modal">
+          {excessStaffForPro > 0 ? (
+            <>
+              <div className={styles.downgradeAlertBox}>
+                <span className={styles.downgradeAlertIcon}>
+                  <Symbol name="group" size={20} />
+                </span>
+                <span>
+                  You currently have <strong>{activeNonOwnerStaffCount} active staff</strong>. Bespoke Pro supports up to{' '}
+                  <strong>{PRO_MAX_STAFF_SEATS} staff (+ Owner)</strong>. Please deactivate{' '}
+                  <strong>{excessStaffForPro} staff member{excessStaffForPro === 1 ? '' : 's'}</strong> before switching to Pro so nobody is locked out unexpectedly.
+                </span>
+              </div>
+              <div className={styles.downgradeActions}>
+                <Button
+                  variant="primary"
+                  fullWidth
+                  onClick={() => {
+                    setDowngradeOpen(false);
+                    router.push(ROUTES.settingsStaff);
+                  }}
+                >
+                  Manage Staff
+                </Button>
+                <Button variant="secondary" fullWidth onClick={() => setDowngradeOpen(false)}>
+                  Keep Business Plan
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={styles.downgradeSummaryBox}>
+                <p className={styles.downgradeSummaryHeading}>What happens when you switch</p>
+                <ul className={styles.downgradeList}>
+                  <li className={styles.downgradeListItem}>
+                    <span className={styles.downgradeListIcon}>
+                      <Symbol name="event_available" size={16} />
+                    </span>
+                    <span>
+                      Your Business plan stays active through the end of your current paid period with no double billing, then renews on Pro at{' '}
+                      <strong>
+                        {billingInterval === 'monthly'
+                          ? `₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/month`
+                          : `₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/year`}
+                      </strong>.
+                    </span>
+                  </li>
+                  <li className={styles.downgradeListItem}>
+                    <span className={styles.downgradeListIcon}>
+                      <Symbol name="manage_accounts" size={16} />
+                    </span>
+                    <span>
+                      Pro supports up to {PRO_MAX_STAFF_SEATS} staff (+ Owner). Any Branch Manager or Accountant roles revert to standard Workshop Staff access.
+                    </span>
+                  </li>
+                  <li className={styles.downgradeListItem}>
+                    <span className={styles.downgradeListIcon}>
+                      <Symbol name="verified_user" size={16} />
+                    </span>
+                    <span>
+                      Piece-rate payroll, Anti-Theft Activity Log, and adding new branches pause on Pro. All existing customers, orders, branches, and history stay 100% safe.
+                    </span>
+                  </li>
+                </ul>
+              </div>
+              <div className={styles.downgradeActions}>
+                <Button
+                  variant="primary"
+                  fullWidth
+                  loading={downgrading}
+                  onClick={handleConfirmDowngradeToPro}
+                >
+                  Confirm Switch to Pro
+                </Button>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  disabled={downgrading}
+                  onClick={() => setDowngradeOpen(false)}
+                >
+                  Keep Business Plan
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </BottomSheet>
     </PageLayout>
   );
 }

@@ -73,9 +73,101 @@
 
 .planCardHeader {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.downgradeBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.downgradeSummaryBox {
+  background: var(--sf-bg-subtle);
+  border: 1px solid var(--sf-border-light);
+  border-radius: var(--sf-radius-md);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+}
+
+.downgradeSummaryHeading {
+  margin: 0;
+  font-size: 11px;
+  font-weight: var(--sf-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--sf-tracking-caps);
+  color: var(--sf-text-accent);
+}
+
+.downgradeList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--sf-text-sm);
+  color: var(--sf-text-primary);
+  line-height: var(--sf-leading-normal);
+}
+
+.downgradeListItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.downgradeListIcon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--sf-brand-primary);
+  display: flex;
+  align-items: center;
+}
+
+.downgradeAlertBox {
+  background: var(--sf-surface-container-high);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: var(--sf-text-sm);
+  color: var(--sf-text-primary);
+  line-height: var(--sf-leading-normal);
+}
+
+.downgradeAlertIcon {
+  flex-shrink: 0;
+  color: var(--sf-brand-primary);
+  margin-top: 2px;
+}
+
+.downgradeActions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 768px) {
+  .planCard {
+    padding: var(--sf-space-lg);
+  }
+
+  .downgradeActions {
+    flex-direction: row-reverse;
+    align-items: center;
+  }
+
+  .downgradeActions > * {
+    flex: 1;
+  }
 }
 
 .planName {

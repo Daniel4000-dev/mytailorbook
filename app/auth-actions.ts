@@ -4,7 +4,12 @@ import { cookies, headers } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { logAudit } from '@/lib/audit';
-import { isOrgPremium } from '@/lib/subscription';
+import {
+  PRO_ALLOWED_CRAFT_ROLES,
+  getOrgSubscriptionRecord,
+  getStaffSeatLimit,
+  hasBusinessAccess,
+} from '@/lib/subscription';
 import { isOwnerLikeRole, type AtelierCraftRole } from '@/lib/types';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
@@ -232,9 +237,41 @@ export async function createStaffAccount(
     return { error: 'Only the Owner can add staff' };
   }
 
-  const premium = await isOrgPremium(admin, shopId);
-  if (!premium) {
-    return { error: 'Adding staff requires a premium subscription. Upgrade from Settings to add team members.' };
+  const subRecord = await getOrgSubscriptionRecord(admin, shopId);
+  const seatLimit = getStaffSeatLimit(subRecord);
+  const isBusiness = hasBusinessAccess(subRecord);
+
+  if (seatLimit === 0) {
+    return {
+      error: 'Adding staff requires a Pro or Business subscription. Upgrade from Settings to add team members.',
+    };
+  }
+
+  if (seatLimit !== null) {
+    const { count: activeStaffCount } = await admin
+      .from('profiles')
+      .select('id', { count: 'exact', head: true })
+      .eq('org_id', callerProfile.org_id)
+      .neq('role', 'OrgAdmin')
+      .eq('active', true);
+
+    if ((activeStaffCount ?? 0) >= seatLimit) {
+      return {
+        error: `Your Pro plan includes up to ${seatLimit} staff (+ Owner). Upgrade to Business for unlimited staff.`,
+      };
+    }
+  }
+
+  if (!isBusiness && (role === 'BranchManager' || role === 'Accountant')) {
+    return {
+      error: 'Branch Manager and Accountant roles require the Business plan. Upgrade in Billing Settings.',
+    };
+  }
+
+  if (!isBusiness && !(PRO_ALLOWED_CRAFT_ROLES as readonly string[]).includes(craftRole)) {
+    return {
+      error: 'Specialized craft department roles require the Business plan. Choose Workshop Assistant, Front Desk, or Apprentice on Pro.',
+    };
   }
 
   const trimmedName = name.trim();

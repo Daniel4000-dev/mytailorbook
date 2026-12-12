@@ -7,12 +7,18 @@ import { checkRateLimit } from '@/lib/rateLimit';
 import { isOwnerLikeRole } from '@/lib/types';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import {
+  PRO_MAX_STAFF_SEATS,
   TRIAL_VERIFICATION_AMOUNT_NGN,
   SUBSCRIPTION_PAUSE_MIN_MONTHS,
   SUBSCRIPTION_PAUSE_MAX_MONTHS,
+  encodeSubscriptionPlan,
+  getBespokeTierPricing,
   getTierPricing,
+  hasBusinessAccess,
   inferIntervalFromAmountKobo,
+  isDowngradeToProScheduled,
   normalizePlanTier,
+  type PaidTierLevel,
 } from '@/lib/subscription';
 import { validateBillingEnvironment, getBillingEnv } from '@/lib/billing/environment';
 import {
@@ -21,6 +27,7 @@ import {
   findExistingPaystackSubscription,
   isValidPaystackPlanCode,
   resolveOrCreatePaystackPlan,
+  schedulePaystackSubscription,
 } from '@/lib/billing/paystackHelpers';
 import {
   activateTrialFromVerifiedTransaction,
@@ -65,7 +72,8 @@ async function resolveOrgBillingShop(admin: ReturnType<typeof createAdminClient>
  *  falls back to a non-recurring one-time charge. */
 export async function initializeSubscription(
   interval: 'monthly' | 'yearly' = 'monthly',
-  returnPath: string = '/settings/billing?payment=success'
+  returnPath: string = '/settings/billing?payment=success',
+  tierLevel: PaidTierLevel = 'pro'
 ): Promise<{ authorizationUrl: string; accessCode: string; reference: string; error?: string }> {
   try {
     const supabase = await createClient();
@@ -106,9 +114,19 @@ export async function initializeSubscription(
     }
 
     const businessMode = normalizePlanTier(billingShop.business_mode);
-    const pricing = getTierPricing(businessMode, interval);
+    const effectiveTierLevel: PaidTierLevel =
+      businessMode === 'bespoke' && tierLevel === 'business' ? 'business' : 'pro';
+    const pricing =
+      businessMode === 'bespoke' && effectiveTierLevel === 'business'
+        ? getBespokeTierPricing('business', interval)
+        : getTierPricing(businessMode, interval);
 
-    const planCode = await resolveValidPlanCode(interval, businessMode, PAYSTACK_SECRET);
+    const planCode = await resolveValidPlanCode(
+      interval,
+      businessMode,
+      PAYSTACK_SECRET,
+      effectiveTierLevel
+    );
     if (!isValidPaystackPlanCode(planCode)) {
       return {
         authorizationUrl: '',
@@ -140,6 +158,7 @@ export async function initializeSubscription(
         plan_code: planToUse,
         interval,
         business_mode: businessMode,
+        tier_level: effectiveTierLevel,
       },
     });
 
@@ -157,7 +176,12 @@ export async function initializeSubscription(
     // If the configured plan code does not exist in this Paystack environment,
     // attempt to resolve/create a different valid plan code. Never retry with plan=null.
     if (!response.ok || !data.status) {
-      const resolvedPlan = await resolveOrCreatePaystackPlan(interval, businessMode, PAYSTACK_SECRET);
+      const resolvedPlan = await resolveOrCreatePaystackPlan(
+        interval,
+        businessMode,
+        PAYSTACK_SECRET,
+        effectiveTierLevel
+      );
       if (isValidPaystackPlanCode(resolvedPlan) && resolvedPlan !== planCode) {
         response = await fetch('https://api.paystack.co/transaction/initialize', {
           method: 'POST',
@@ -309,7 +333,14 @@ export async function confirmSubscriptionPayment(
         : verifyData.data.metadata?.interval === 'monthly'
           ? 'monthly'
           : undefined;
-    const matchedInterval = inferIntervalFromAmountKobo(businessMode, amountKobo, metaInterval);
+    const metaTierLevel: PaidTierLevel =
+      verifyData.data.metadata?.tier_level === 'business' ? 'business' : 'pro';
+    const matchedInterval = inferIntervalFromAmountKobo(
+      businessMode,
+      amountKobo,
+      metaInterval,
+      metaTierLevel
+    );
     if (!matchedInterval) {
       throw new Error('Verified payment amount does not match the workshop plan price');
     }
@@ -333,13 +364,26 @@ export async function confirmSubscriptionPayment(
         : undefined;
 
     // Look up the Paystack subscription code created by this checkout if available
-    let subscriptionCode = billingShop.paystack_subscription_code || null;
+    const previousSubCode = billingShop.paystack_subscription_code || null;
+    let subscriptionCode = previousSubCode;
     let nextPaymentDate: string | null = null;
     if (customerCode) {
       const existingSub = await findExistingPaystackSubscription(customerCode, planCode, PAYSTACK_SECRET);
       if (existingSub?.subscription_code) {
         subscriptionCode = existingSub.subscription_code;
         nextPaymentDate = existingSub.next_payment_date || null;
+      }
+    }
+
+    // Prevent double-billing when upgrading/switching plans (e.g. Pro -> Business):
+    // disable the previous Paystack subscription once a distinct new one is active.
+    if (previousSubCode && subscriptionCode && previousSubCode !== subscriptionCode) {
+      const disableOld = await disablePaystackSubscription(previousSubCode, PAYSTACK_SECRET);
+      if (!disableOld.ok) {
+        console.error(
+          `Failed to disable superseded Paystack subscription ${previousSubCode} after switching to ${subscriptionCode}:`,
+          disableOld.error
+        );
       }
     }
 
@@ -356,9 +400,10 @@ export async function confirmSubscriptionPayment(
         ...(authorizationCode ? { paystack_authorization_code: authorizationCode } : {}),
         ...(subscriptionCode ? { paystack_subscription_code: subscriptionCode } : {}),
         subscription_status: 'active',
-        subscription_plan: planCode,
+        subscription_plan: encodeSubscriptionPlan(planCode, metaTierLevel),
         current_period_end: finalPeriodEnd,
-        is_primary: true,
+        trial_ends_at: null,
+        trial_subscription_scheduled_at: null,
         grace_expires_at: null,
         subscription_paused_at: null,
         subscription_pause_ends_at: null,
@@ -366,7 +411,7 @@ export async function confirmSubscriptionPayment(
         subscription_pause_reason: null,
         paystack_environment: getBillingEnv(),
       })
-      .in('id', shopIdsToUpdate);
+      .eq('id', billingShop.id);
 
     return { success: true };
   } catch (err) {
@@ -708,12 +753,183 @@ export async function cancelSubscriptionAction(): Promise<{ success: true; acces
 
   // Keep subscription_status = 'active' through current_period_end; clearing
   // paystack_subscription_code tells the webhook and cron that renewal is turned off.
+  // Also strip any pending ':to_pro' downgrade suffix so Billing UI never shows a
+  // phantom scheduled switch after cancellation.
+  const cleanedPlan = isDowngradeToProScheduled(billingShop.subscription_plan)
+    ? (billingShop.subscription_plan as string).replace(/:to_pro$/i, '')
+    : undefined;
+
   await admin
     .from('shops')
-    .update({ paystack_subscription_code: null })
+    .update({
+      paystack_subscription_code: null,
+      ...(cleanedPlan ? { subscription_plan: cleanedPlan } : {}),
+    })
     .eq('org_id', billingShop.org_id);
 
   return { success: true, accessUntil: billingShop.current_period_end };
+}
+
+/** Switches an active Bespoke Business workshop down to Bespoke Pro (₦2,699/mo or
+ *  ₦26,990/yr) without double-billing:
+ *  1. Verifies active non-owner staff count is within Pro's 3-staff (+ Owner) limit.
+ *  2. Disables the active Business Paystack subscription so ₦5,000 will not recur.
+ *  3. Schedules the Pro subscription starting at `current_period_end` using the saved
+ *     card authorization so the workshop keeps Business for days already paid for.
+ *     Falls back cleanly to checkout if no saved card is on file. */
+export async function downgradeBusinessToProAction(
+  interval: 'monthly' | 'yearly' = 'monthly'
+): Promise<
+  | { success: true; mode: 'scheduled' | 'immediate' | 'needs_checkout'; effectiveAt: string | null }
+  | { error: string }
+> {
+  try {
+    const supabase = await createClient();
+    validateBillingEnvironment();
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'Not authenticated' };
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('shop_id, role')
+      .eq('id', user.id)
+      .single();
+    if (!profile?.shop_id) return { error: 'No shop profile found' };
+    if (!isOwnerLikeRole(profile.role)) {
+      return { error: 'Only the Owner can change the subscription plan' };
+    }
+
+    const { allowed } = await checkRateLimit(`downgrade-subscription:${user.id}`, {
+      limit: 10,
+      windowSeconds: 3600,
+    });
+    if (!allowed) return { error: 'Too many attempts — please try again in a few minutes.' };
+
+    const admin = createAdminClient();
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) return { error: 'Shop not found' };
+
+    if (!hasBusinessAccess(billingShop)) {
+      return { error: 'Your workshop is not currently on the Business plan.' };
+    }
+
+    if (isDowngradeToProScheduled(billingShop.subscription_plan)) {
+      return {
+        error: 'Your switch to Bespoke Pro is already scheduled for the end of your current billing period.',
+      };
+    }
+
+    // Enforce Pro's 3-staff (+ Owner) limit before switching so nobody is randomly locked out
+    const { count: activeStaffCount } = await admin
+      .from('profiles')
+      .select('id', { count: 'exact', head: true })
+      .eq('org_id', billingShop.org_id)
+      .neq('role', 'OrgAdmin')
+      .eq('active', true);
+
+    const excessCount = (activeStaffCount ?? 0) - PRO_MAX_STAFF_SEATS;
+    if (excessCount > 0) {
+      return {
+        error: `You currently have ${activeStaffCount} active staff. Please deactivate ${excessCount} staff member${excessCount === 1 ? '' : 's'} in Staff Settings (down to ${PRO_MAX_STAFF_SEATS} staff + Owner) before switching to Pro.`,
+      };
+    }
+
+    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!PAYSTACK_SECRET) return { error: 'Server configuration error' };
+
+    const proPlanCode = await resolveValidPlanCode(interval, 'bespoke', PAYSTACK_SECRET, 'pro');
+    if (!isValidPaystackPlanCode(proPlanCode)) {
+      return { error: 'Could not resolve the Bespoke Pro plan right now. Please try again shortly.' };
+    }
+
+    // 1. Disable active Business subscription on Paystack so ₦5,000 never recurs
+    if (billingShop.paystack_subscription_code) {
+      const disableRes = await disablePaystackSubscription(
+        billingShop.paystack_subscription_code,
+        PAYSTACK_SECRET
+      );
+      if (!disableRes.ok) {
+        console.error('Failed to disable Business subscription before downgrade:', disableRes.error);
+        return { error: 'Could not stop your current Business renewal on Paystack — please try again.' };
+      }
+    }
+
+    const nowMs = Date.now();
+    const periodEndMs = billingShop.current_period_end
+      ? new Date(billingShop.current_period_end).getTime()
+      : 0;
+    const hasFuturePeriodEnd = Number.isFinite(periodEndMs) && periodEndMs > nowMs;
+
+    // 2. If still inside paid Business period and we have a saved card, schedule Pro at period end
+    if (
+      hasFuturePeriodEnd &&
+      billingShop.current_period_end &&
+      billingShop.paystack_customer_code &&
+      billingShop.paystack_authorization_code
+    ) {
+      const sched = await schedulePaystackSubscription({
+        customerCode: billingShop.paystack_customer_code,
+        planCode: proPlanCode,
+        authorizationCode: billingShop.paystack_authorization_code,
+        startDateIso: billingShop.current_period_end,
+        secretKey: PAYSTACK_SECRET,
+      });
+
+      if (sched.ok && sched.subscriptionCode) {
+        await admin
+          .from('shops')
+          .update({
+            paystack_subscription_code: sched.subscriptionCode,
+            subscription_plan: `business:${proPlanCode}:to_pro`,
+          })
+          .eq('org_id', billingShop.org_id);
+        return {
+          success: true,
+          mode: 'scheduled',
+          effectiveAt: billingShop.current_period_end,
+        };
+      }
+    }
+
+    // 3. No Paystack subscription / admin-granted Business plan -> switch immediately to Pro
+    if (!billingShop.paystack_customer_code && !billingShop.paystack_subscription_code) {
+      await admin
+        .from('shops')
+        .update({ subscription_plan: encodeSubscriptionPlan(proPlanCode, 'pro') })
+        .eq('org_id', billingShop.org_id);
+      await admin
+        .from('profiles')
+        .update({ role: 'Staff' })
+        .eq('org_id', billingShop.org_id)
+        .in('role', ['BranchManager', 'Accountant']);
+      return {
+        success: true,
+        mode: 'immediate',
+        effectiveAt: null,
+      };
+    }
+
+    // 4. Fallback: Business auto-renewal is now turned off; send owner through Pro checkout
+    await admin
+      .from('shops')
+      .update({ paystack_subscription_code: null })
+      .eq('org_id', billingShop.org_id);
+
+    return {
+      success: true,
+      mode: 'needs_checkout',
+      effectiveAt: billingShop.current_period_end || null,
+    };
+  } catch (err) {
+    console.error('downgradeBusinessToProAction failed:', err);
+    return {
+      error: formatUserFriendlyError(
+        err,
+        'Could not switch to Pro right now. Please try again shortly.'
+      ),
+    };
+  }
 }
 
 /** Pauses the caller's paid subscription for 1, 2, or 3 months.

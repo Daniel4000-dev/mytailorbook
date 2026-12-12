@@ -46,7 +46,7 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
 
   // Custom comp form state
   const [showCustomComp, setShowCustomComp] = useState(false);
-  const [compPlan, setCompPlan] = useState('growth');
+  const [compPlan, setCompPlan] = useState('pro');
   const [compDays, setCompDays] = useState(30);
   const [compReason, setCompReason] = useState('VIP Tailor Onboarding');
 
@@ -406,9 +406,9 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
                     value={compPlan}
                     onChange={(e) => setCompPlan(e.target.value)}
                   >
-                    <option value="growth">Growth (Most Popular)</option>
-                    <option value="pro">Pro (Multi-Branch)</option>
-                    <option value="starter">Starter</option>
+                    <option value="pro">Bespoke Pro (₦2,699/mo · up to 3 staff)</option>
+                    <option value="business">Bespoke Business (₦5,000/mo · unlimited staff &amp; branches)</option>
+                    <option value="growth">Legacy Growth (maps to Pro)</option>
                   </select>
                 </div>
 

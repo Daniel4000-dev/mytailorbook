@@ -73,7 +73,7 @@ export function hasActiveProAccess(
   if (status === 'paused') {
     return Boolean(currentPeriodEnd && new Date(currentPeriodEnd).getTime() > nowMs);
   }
-  if (status === 'converting') {
+  if (status === 'converting' || status === 'resuming') {
     return true;
   }
   return false;
@@ -93,8 +93,178 @@ export function isPausedSubscription(status?: string): boolean {
   return PAUSED_STATUSES.includes(status ?? '');
 }
 
+export interface SubscriptionNoticeInput extends SubscriptionAccessInput {
+  id?: string;
+  businessMode?: string | null;
+  business_mode?: string | null;
+  trialUsedAt?: string | null;
+  trial_used_at?: string | null;
+  subscriptionPlan?: string | null;
+  subscription_plan?: string | null;
+  paystackCustomerCode?: string | null;
+  paystack_customer_code?: string | null;
+  subscriptionPauseEndsAt?: string | null;
+  subscription_pause_ends_at?: string | null;
+}
+
+export type SubscriptionExpiryReason =
+  | 'payment_failed'
+  | 'canceled'
+  | 'trial_ended'
+  | 'paused'
+  | 'expired';
+
+export type SubscriptionNoticeState =
+  | { kind: 'none' }
+  | {
+    kind: 'past_due';
+    daysLeft: number;
+    graceExpiresAt?: string;
+  }
+  | {
+    kind: 'paused_scheduled';
+    proUntil?: string;
+    resumeAt?: string;
+  }
+  | {
+    kind: 'expired';
+    reason: SubscriptionExpiryReason;
+    endedAt?: string;
+    resumeAt?: string;
+    ackKey: string;
+    freeLimitDescription: string;
+    planName: string;
+  };
+
+function parseValidDateMs(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const ms = new Date(iso).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** Classifies whether the workshop should see a past-due renewal warning banner,
+ *  a calm scheduled-pause banner (while paid-through Pro access is still active),
+ *  or an explicit full-screen notice before falling back to the Free tier.
+ *  Brand-new Free workshops with no prior trial or subscription return 'none'. */
+export function getSubscriptionNoticeState(
+  shop: SubscriptionNoticeInput | null | undefined,
+  nowMs: number = Date.now()
+): SubscriptionNoticeState {
+  if (!shop) return { kind: 'none' };
+
+  const status = shop.subscriptionStatus ?? shop.subscription_status ?? 'free';
+  const trialEndsAt = shop.trialEndsAt ?? shop.trial_ends_at ?? null;
+  const trialUsedAt = shop.trialUsedAt ?? shop.trial_used_at ?? null;
+  const currentPeriodEnd = shop.currentPeriodEnd ?? shop.current_period_end ?? null;
+  const graceExpiresAt = shop.graceExpiresAt ?? shop.grace_expires_at ?? null;
+  const subscriptionPlan = shop.subscriptionPlan ?? shop.subscription_plan ?? null;
+  const paystackCustomerCode = shop.paystackCustomerCode ?? shop.paystack_customer_code ?? null;
+  const pauseEndsAt = shop.subscriptionPauseEndsAt ?? shop.subscription_pause_ends_at ?? null;
+  const businessMode = shop.businessMode ?? shop.business_mode ?? null;
+
+  const tierCfg = PLAN_TIERS[normalizePlanTier(businessMode)];
+  const hasPro = hasActiveProAccess(shop, nowMs);
+
+  // 1. Active grace window after a failed renewal: keep Pro access, warn loudly.
+  if (status === 'past_due' && hasPro) {
+    const graceMs = parseValidDateMs(graceExpiresAt);
+    const daysLeft =
+      graceMs !== null
+        ? Math.max(1, Math.ceil((graceMs - nowMs) / (24 * 60 * 60 * 1000)))
+        : 3;
+    return {
+      kind: 'past_due',
+      daysLeft,
+      graceExpiresAt: graceMs !== null ? (graceExpiresAt ?? undefined) : undefined,
+    };
+  }
+
+  // 2. Paused while still inside the paid-through period: full Pro stays active,
+  //    show a calm informational banner with the exact end & auto-resume dates.
+  if (status === 'paused' && hasPro) {
+    const proUntil = parseValidDateMs(currentPeriodEnd) !== null ? (currentPeriodEnd ?? undefined) : undefined;
+    const resumeAt = parseValidDateMs(pauseEndsAt) !== null ? (pauseEndsAt ?? undefined) : undefined;
+    return {
+      kind: 'paused_scheduled',
+      proUntil,
+      resumeAt,
+    };
+  }
+
+  // Still has active Pro/Trial/Converting access -> no warning needed.
+  if (hasPro) {
+    return { kind: 'none' };
+  }
+
+  // 3. Check if this workshop previously had a trial or paid plan that ended.
+  const hadPriorPlan = Boolean(
+    currentPeriodEnd ||
+    trialEndsAt ||
+    trialUsedAt ||
+    subscriptionPlan ||
+    paystackCustomerCode
+  );
+
+  if (status === 'free' && !hadPriorPlan) {
+    return { kind: 'none' };
+  }
+
+  let reason: SubscriptionExpiryReason = 'expired';
+  if (status === 'canceled') {
+    reason = 'canceled';
+  } else if (status === 'paused') {
+    reason = 'paused';
+  } else if (status === 'past_due') {
+    reason = 'payment_failed';
+  } else if (status === 'trialing' || (status === 'free' && trialUsedAt && !currentPeriodEnd)) {
+    reason = 'trial_ended';
+  }
+
+  const rawEndedAt =
+    status === 'paused'
+      ? currentPeriodEnd
+      : status === 'trialing'
+        ? trialEndsAt
+        : currentPeriodEnd ?? graceExpiresAt ?? trialEndsAt;
+  const endedAt = parseValidDateMs(rawEndedAt) !== null ? (rawEndedAt ?? undefined) : undefined;
+  const resumeAt =
+    status === 'paused' && parseValidDateMs(pauseEndsAt) !== null
+      ? (pauseEndsAt ?? undefined)
+      : undefined;
+
+  const shopKey = shop.id || 'org';
+  const cycleToken = resumeAt || endedAt || status;
+  const ackKey = `mtb_sub_expiry_ack_${shopKey}_${cycleToken}`;
+
+  return {
+    kind: 'expired',
+    reason,
+    endedAt,
+    resumeAt,
+    ackKey,
+    freeLimitDescription: tierCfg.freeLimitDescription,
+    planName: tierCfg.name,
+  };
+}
+
 export const PREMIUM_MONTHLY_PRICE_NGN = 2699;
 export const PREMIUM_YEARLY_PRICE_NGN = 26990;
+
+export const BUSINESS_MONTHLY_PRICE_NGN = 5000;
+export const BUSINESS_YEARLY_PRICE_NGN = 50000;
+
+/** Max non-owner staff seats on Bespoke Pro (Owner + 3 staff = 4 people total).
+ *  Free = 0 staff (Owner only), Business = null (unlimited). */
+export const PRO_MAX_STAFF_SEATS = 3;
+
+export type SubscriptionTierLevel = 'free' | 'pro' | 'business';
+export type PaidTierLevel = 'pro' | 'business';
+
+/** Flexible small-shop craft roles available on Pro (up to 3 staff + Owner).
+ *  Specialized department craft roles (cutter, tailor, embroiderer, finisher,
+ *  storekeeper) and management roles (BranchManager, Accountant) require Business. */
+export const PRO_ALLOWED_CRAFT_ROLES = ['general', 'front_desk', 'apprentice'] as const;
+export const BUSINESS_ONLY_ACCESS_ROLES = ['BranchManager', 'Accountant'] as const;
 
 export const RTW_SHOWROOM_MONTHLY_PRICE_NGN = 7999;
 export const RTW_SHOWROOM_YEARLY_PRICE_NGN = 79990;
@@ -103,6 +273,165 @@ export const HYBRID_ATELIER_MONTHLY_PRICE_NGN = 14999;
 export const HYBRID_ATELIER_YEARLY_PRICE_NGN = 149990;
 
 export type PlanTierType = 'bespoke' | 'rtw' | 'hybrid';
+
+export interface BespokePlanConfig {
+  level: SubscriptionTierLevel;
+  name: string;
+  tagline: string;
+  monthlyPriceNgn: number;
+  yearlyPriceNgn: number;
+  staffLimitLabel: string;
+  features: string[];
+}
+
+export const BESPOKE_PLANS: BespokePlanConfig[] = [
+  {
+    level: 'free',
+    name: 'Free',
+    tagline: 'For solo tailors getting started and building daily workshop records',
+    monthlyPriceNgn: 0,
+    yearlyPriceNgn: 0,
+    staffLimitLabel: 'Owner only (0 staff)',
+    features: [
+      'Up to 15 bespoke orders per month',
+      'Customer directory, measurements & cutting table',
+      '30-day earnings reports, debt list & daily reconciliation',
+      'Basic quotes, digital receipts & live tracking links',
+    ],
+  },
+  {
+    level: 'pro',
+    name: 'Pro',
+    tagline: 'For growing bespoke shops ready for unlimited orders and a small team',
+    monthlyPriceNgn: PREMIUM_MONTHLY_PRICE_NGN,
+    yearlyPriceNgn: PREMIUM_YEARLY_PRICE_NGN,
+    staffLimitLabel: 'Up to 3 staff (+ Owner)',
+    features: [
+      'Unlimited bespoke orders & progress photos',
+      'Up to 3 staff (+ Owner) with flexible small-shop roles',
+      'Style Catalogues, custom studio branding & WhatsApp templates',
+      'Full-history reports, CSV export, branded quotes & materials stockroom',
+    ],
+  },
+  {
+    level: 'business',
+    name: 'Business',
+    tagline: 'For established bespoke houses with larger teams, payroll, and multiple branches',
+    monthlyPriceNgn: BUSINESS_MONTHLY_PRICE_NGN,
+    yearlyPriceNgn: BUSINESS_YEARLY_PRICE_NGN,
+    staffLimitLabel: 'Unlimited staff',
+    features: [
+      'Everything in Pro, plus unlimited staff seats',
+      'Branch Manager & Accountant roles + specialized craft departments',
+      'Automated piece-rate & salary payroll runs',
+      'Anti-theft activity audit log, multi-branch & scheduled weekly reports',
+    ],
+  },
+];
+
+/** Extracts the raw Paystack `PLN_...` code from a stored `subscription_plan`
+ *  value that may carry a `business:` tier prefix or `:to_pro` scheduled-downgrade
+ *  suffix (e.g. `business:PLN_abc123` or `business:PLN_abc123:to_pro`). */
+export function extractPaystackPlanCode(rawPlan?: string | null): string | null {
+  if (!rawPlan || typeof rawPlan !== 'string') return null;
+  let stripped = rawPlan.trim();
+  if (stripped.startsWith('business:')) stripped = stripped.slice('business:'.length);
+  if (stripped.endsWith(':to_pro')) stripped = stripped.slice(0, -':to_pro'.length);
+  return /^PLN_[A-Za-z0-9]+$/.test(stripped) ? stripped : null;
+}
+
+/** Returns true when a Business workshop has already scheduled a downgrade to
+ *  Bespoke Pro at the end of its current paid period. */
+export function isDowngradeToProScheduled(rawPlan?: string | null): boolean {
+  if (!rawPlan || typeof rawPlan !== 'string') return false;
+  return rawPlan.trim().toLowerCase().endsWith(':to_pro');
+}
+
+/** Encodes a Paystack plan code with the tier marker so both client and server
+ *  can distinguish Pro vs Business without requiring a separate DB column. */
+export function encodeSubscriptionPlan(planCode: string, level: PaidTierLevel): string {
+  const clean = extractPaystackPlanCode(planCode) ?? planCode.trim();
+  return level === 'business' ? `business:${clean}` : clean;
+}
+
+/** Checks whether a stored `subscription_plan` string belongs to the Business tier. */
+export function isBusinessPlanIdentifier(rawPlan?: string | null): boolean {
+  if (!rawPlan || typeof rawPlan !== 'string') return false;
+  const normalized = rawPlan.trim();
+  if (!normalized) return false;
+  const lower = normalized.toLowerCase();
+  if (lower === 'business' || lower === 'bespoke_business' || lower.startsWith('business:')) {
+    return true;
+  }
+  const businessPlanCodes = [
+    process.env.NEXT_PUBLIC_PAYSTACK_BUSINESS_MONTHLY_PLAN_CODE,
+    process.env.NEXT_PUBLIC_PAYSTACK_BUSINESS_YEARLY_PLAN_CODE,
+    process.env.PAYSTACK_BUSINESS_MONTHLY_PLAN_CODE,
+    process.env.PAYSTACK_BUSINESS_YEARLY_PLAN_CODE,
+  ]
+    .map((c) => c?.trim())
+    .filter((c): c is string => Boolean(c));
+  return businessPlanCodes.includes(normalized);
+}
+
+/** Resolves the workshop's effective Bespoke tier ('free' | 'pro' | 'business').
+ *  Inactive/expired/paused shops always resolve to 'free'. */
+export function getEffectivePlanLevel(
+  shop: (SubscriptionAccessInput & { subscriptionPlan?: string | null; subscription_plan?: string | null }) | null | undefined,
+  nowMs: number = Date.now()
+): SubscriptionTierLevel {
+  if (!shop || !hasActiveProAccess(shop, nowMs)) return 'free';
+  const rawPlan = shop.subscriptionPlan ?? shop.subscription_plan ?? null;
+  if (isBusinessPlanIdentifier(rawPlan)) return 'business';
+  return 'pro';
+}
+
+export function hasBusinessAccess(
+  shop: (SubscriptionAccessInput & { subscriptionPlan?: string | null; subscription_plan?: string | null }) | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  return getEffectivePlanLevel(shop, nowMs) === 'business';
+}
+
+/** Returns the maximum number of non-owner staff allowed for this workshop:
+ *  0 on Free, 3 on Pro (+ Owner = 4 people total), null (unlimited) on Business. */
+export function getStaffSeatLimit(
+  shop: (SubscriptionAccessInput & { subscriptionPlan?: string | null; subscription_plan?: string | null }) | null | undefined,
+  nowMs: number = Date.now()
+): number | null {
+  const level = getEffectivePlanLevel(shop, nowMs);
+  if (level === 'business') return null;
+  if (level === 'pro') return PRO_MAX_STAFF_SEATS;
+  return 0;
+}
+
+export function getBespokeTierPricing(
+  tierLevel: PaidTierLevel,
+  interval: 'monthly' | 'yearly'
+): {
+  tierLevel: PaidTierLevel;
+  interval: 'monthly' | 'yearly';
+  paystackInterval: 'monthly' | 'annually';
+  priceNgn: number;
+  amountKobo: number;
+} {
+  const priceNgn =
+    tierLevel === 'business'
+      ? interval === 'yearly'
+        ? BUSINESS_YEARLY_PRICE_NGN
+        : BUSINESS_MONTHLY_PRICE_NGN
+      : interval === 'yearly'
+        ? PREMIUM_YEARLY_PRICE_NGN
+        : PREMIUM_MONTHLY_PRICE_NGN;
+
+  return {
+    tierLevel,
+    interval,
+    paystackInterval: interval === 'yearly' ? 'annually' : 'monthly',
+    priceNgn,
+    amountKobo: priceNgn * 100,
+  };
+}
 
 export function normalizePlanTier(businessMode?: string | null): PlanTierType {
   if (businessMode === 'rtw' || businessMode === 'hybrid') return businessMode;
@@ -132,14 +461,21 @@ export function getTierPricing(
 }
 
 /** Validates whether a Paystack kobo amount matches the expected monthly or yearly
- *  price for the shop's business mode (and optional explicit interval). */
+ *  price for the shop's business mode (and optional explicit interval / tierLevel). */
 export function inferIntervalFromAmountKobo(
   businessMode: string | null | undefined,
   amountKobo: number,
-  expectedInterval?: 'monthly' | 'yearly'
+  expectedInterval?: 'monthly' | 'yearly',
+  tierLevel: PaidTierLevel = 'pro'
 ): 'monthly' | 'yearly' | null {
-  const monthly = getTierPricing(businessMode, 'monthly').amountKobo;
-  const yearly = getTierPricing(businessMode, 'yearly').amountKobo;
+  const monthly =
+    tierLevel === 'business' && normalizePlanTier(businessMode) === 'bespoke'
+      ? getBespokeTierPricing('business', 'monthly').amountKobo
+      : getTierPricing(businessMode, 'monthly').amountKobo;
+  const yearly =
+    tierLevel === 'business' && normalizePlanTier(businessMode) === 'bespoke'
+      ? getBespokeTierPricing('business', 'yearly').amountKobo
+      : getTierPricing(businessMode, 'yearly').amountKobo;
   if (expectedInterval === 'monthly') return amountKobo === monthly ? 'monthly' : null;
   if (expectedInterval === 'yearly') return amountKobo === yearly ? 'yearly' : null;
   if (amountKobo === monthly) return 'monthly';
@@ -232,12 +568,12 @@ function monthStartISO(): string {
 }
 
 const ACCESS_SELECT =
-  'org_id, subscription_status, is_primary, trial_ends_at, current_period_end, grace_expires_at, paystack_subscription_code';
+  'org_id, subscription_status, subscription_plan, is_primary, trial_ends_at, current_period_end, grace_expires_at, paystack_subscription_code';
 
 export async function getOrgSubscriptionRecord(
   supabase: AnySupabaseClient,
   shopId: string
-): Promise<SubscriptionAccessInput & { org_id?: string }> {
+): Promise<SubscriptionAccessInput & { org_id?: string; subscription_plan?: string | null }> {
   const { data: shop, error: shopError } = await supabase
     .from('shops')
     .select(ACCESS_SELECT)
