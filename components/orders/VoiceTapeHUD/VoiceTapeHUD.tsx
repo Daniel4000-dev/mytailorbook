@@ -185,7 +185,7 @@ export default function VoiceTapeHUD({
             }
           >
             <Symbol
-              name={aiProcessing ? 'sync' : isListening ? (isAiMode ? 'stop' : 'mic') : isAiMode ? 'auto_awesome' : 'mic_none'}
+              name={aiProcessing ? 'sync' : isListening ? 'mic' : isAiMode ? 'auto_awesome' : 'mic_none'}
               size={18}
             />
           </button>
