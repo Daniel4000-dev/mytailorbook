@@ -320,17 +320,21 @@ function cleanGeminiModelName(rawModel: string): string {
   return rawModel.trim().replace(/^models\//i, '');
 }
 
-/** Queries the Gemini ListModels API for this API key and picks the best available
- *  multimodal `generateContent` Flash model, avoiding retired/404 model names. */
-async function discoverAvailableGeminiModel(
+/** Queries the Gemini ListModels API for this API key and returns ranked
+ *  multimodal `generateContent` Flash models, avoiding retired/404 model names.
+ *  When `preferLite` is true (e.g. after a 503 overload on standard Flash),
+ *  Flash-Lite models are prioritized first because they run on a separate,
+ *  higher-throughput serving pool. */
+async function discoverAvailableGeminiModels(
   apiKey: string,
-  excludeModels: Set<string>
-): Promise<string | null> {
+  excludeModels: Set<string>,
+  preferLite = false
+): Promise<string[]> {
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
     );
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = (await res.json()) as {
       models?: Array<{
         name?: string;
@@ -363,15 +367,19 @@ async function discoverAvailableGeminiModel(
         return true;
       });
 
-    if (candidates.length === 0) return null;
+    if (candidates.length === 0) return [];
 
-    // Prefer stable standard flash models (newest first), then flash-lite
     const score = (name: string): number => {
       const lower = name.toLowerCase();
       let s = 0;
-      if (!lower.includes('lite')) s += 100;
-      else s += 80;
-      if (lower.includes('latest')) s += 30;
+      const isLite = lower.includes('lite');
+      if (preferLite) {
+        s += isLite ? 120 : 80;
+      } else {
+        s += isLite ? 80 : 100;
+      }
+      // Avoid -latest aliases on 503 because they often alias the exact overloaded pool
+      if (lower.includes('latest')) s += preferLite ? -15 : 20;
       if (!lower.includes('exp') && !lower.includes('preview') && !lower.includes('thinking')) s += 20;
       const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
       if (verMatch) s += Number(verMatch[1]) * 10;
@@ -379,10 +387,10 @@ async function discoverAvailableGeminiModel(
     };
 
     candidates.sort((a, b) => score(b) - score(a));
-    return candidates[0] || null;
+    return candidates;
   } catch (err) {
-    console.warn('discoverAvailableGeminiModel failed:', err);
-    return null;
+    console.warn('discoverAvailableGeminiModels failed:', err);
+    return [];
   }
 }
 
@@ -443,13 +451,20 @@ async function callGeminiMultimodal(
     }
   }
 
-  // If the configured model is unavailable (404) or overloaded (503), dynamically
-  // discover a live generateContent Flash model for this API key and retry once.
-  if (!res.ok && (res.status === 404 || res.status === 503)) {
-    const discovered = await discoverAvailableGeminiModel(config.apiKey, triedModels);
-    if (discovered) {
-      console.warn(`Gemini model ${activeModel} returned HTTP ${res.status}; retrying with discovered model ${discovered}`);
-      activeModel = discovered;
+  // If the configured model is unavailable (404) or overloaded (503/500), dynamically
+  // discover live Flash-tier models (prioritizing Flash-Lite on 503 overload because it
+  // runs on a separate, less-congested pool) and try up to 3 distinct Flash models.
+  if (!res.ok && (res.status === 404 || res.status === 503 || res.status === 500)) {
+    const preferLite = res.status === 503 || res.status === 500;
+    const candidates = await discoverAvailableGeminiModels(config.apiKey, triedModels, preferLite);
+    for (const candidate of candidates.slice(0, 3)) {
+      console.warn(
+        `Gemini model ${activeModel} returned HTTP ${res.status}; retrying with Flash candidate ${candidate}`
+      );
+      if (res.status >= 500) {
+        await new Promise((r) => setTimeout(r, 600));
+      }
+      activeModel = candidate;
       triedModels.add(activeModel);
       res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true);
       if (!res.ok && res.status === 400) {
@@ -457,6 +472,9 @@ async function callGeminiMultimodal(
         if (errPreview.toLowerCase().includes('thinking')) {
           res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false);
         }
+      }
+      if (res.ok || (res.status !== 404 && res.status !== 503 && res.status !== 500)) {
+        break;
       }
     }
   }
