@@ -512,22 +512,14 @@ export default function CustomersPage() {
         showLogo
         rightAction={
           <div className={styles.headerActions}>
-            <button
-              type="button"
-              onClick={() => setIsScanSheetOpen(true)}
-              className={styles.mobileScanBtn}
-              aria-label="Scan Notebook"
-              title="Scan handwritten notebook page"
-            >
-              <Symbol name="photo_camera" size={16} />
-            </button>
             <Button
               variant="primary"
               size="sm"
               onClick={() => setIsAddSheetOpen(true)}
               className={styles.addCustomerBtn}
+              aria-label="New Client"
             >
-              <Symbol name="person_add" size={16} /> New Client
+              <Symbol name="person_add" size={15} /> New
             </Button>
             <NotificationBell />
           </div>
@@ -591,6 +583,27 @@ export default function CustomersPage() {
             </button>
           </div>
         </header>
+
+        {/* ── Mobile-Only Scan Notebook Quick Action (< 1024px) ── */}
+        <button
+          type="button"
+          className={styles.mobileScanStrip}
+          onClick={() => setIsScanSheetOpen(true)}
+        >
+          <span className={styles.mobileScanStripLeft}>
+            <span className={styles.mobileScanStripIcon}>
+              <Symbol name="photo_camera" size={16} />
+            </span>
+            <span className={styles.mobileScanStripText}>
+              <span className={styles.mobileScanStripTitle}>Scan Measurement Notebook</span>
+              <span className={styles.mobileScanStripSub}>Snap a notebook page to import clients</span>
+            </span>
+          </span>
+          <span className={styles.mobileScanStripRight}>
+            <span className={styles.mobileScanAiTag}>AI</span>
+            <Symbol name="chevron_right" size={16} />
+          </span>
+        </button>
 
         {/* ── 1. Four-Metric Client Pulse Grid ── */}
       <div className={styles.kpiGrid} role="tablist" aria-label="Filter clients by status">
