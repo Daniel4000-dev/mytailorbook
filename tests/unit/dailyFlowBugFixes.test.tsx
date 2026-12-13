@@ -5,12 +5,14 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { ToastProvider } from '@/contexts/ToastContext';
 
 const mockAddPayment = vi.fn();
+const mockDeletePaymentAction = vi.fn();
 const mockGetOrderPayments = vi.fn();
 const mockUpdateCustomerWallet = vi.fn();
 const mockToggleOrderReminderMuteAction = vi.fn();
 
 vi.mock('@/app/actions/order_payments', () => ({
   addPayment: (...args: unknown[]) => mockAddPayment(...args),
+  deletePaymentAction: (...args: unknown[]) => mockDeletePaymentAction(...args),
   getOrderPayments: (...args: unknown[]) => mockGetOrderPayments(...args),
 }));
 
@@ -189,6 +191,60 @@ describe('Daily Bespoke Flow Bug Fixes: HandoverPaymentSheet & OrderPayments', (
 
     const submitBtn = screen.getByRole('button', { name: /Record ₦0 & Deliver/i }) as HTMLButtonElement;
     expect(submitBtn.disabled).toBe(true);
+  });
+
+  it('Void Mistyped Payment: requires 2-step confirmation, voids payment, refunds store credit wallet, and updates balance', async () => {
+    const onPaymentAdded = vi.fn();
+    mockGetOrderPayments.mockResolvedValue({
+      data: [
+        {
+          id: '11111111-1111-1111-1111-111111111111',
+          order_id: 'ord-daily-1',
+          amount: 15000,
+          method: 'store_credit',
+          reference_note: 'Mistyped amount',
+          date: '2026-06-03T10:00:00.000Z',
+        },
+      ],
+    });
+    mockDeletePaymentAction.mockResolvedValue({
+      success: true,
+      updatedDepositPaid: 15000,
+      refundedMethod: 'store_credit',
+      refundedAmount: 15000,
+    });
+
+    render(
+      <ToastProvider>
+        <OrderPayments
+          orderId="ord-daily-1"
+          customerId="cust-daily-1"
+          walletBalance={5000}
+          totalBill={80000}
+          initialAmountPaid={30000}
+          currency="NGN"
+          defaultOpen={true}
+          onPaymentAdded={onPaymentAdded}
+        />
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Mistyped amount/i)).toBeDefined();
+    });
+
+    // Step 1: tap Void -> reveals inline Confirm & Cancel (does not delete yet)
+    fireEvent.click(screen.getByRole('button', { name: /Void ₦15,000 payment/i }));
+    expect(mockDeletePaymentAction).not.toHaveBeenCalled();
+
+    // Step 2: tap Confirm -> voids payment, refunds store credit, and updates order total
+    fireEvent.click(screen.getByRole('button', { name: /^Confirm$/i }));
+
+    await waitFor(() => {
+      expect(mockDeletePaymentAction).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111');
+      expect(mockUpdateCustomerWallet).toHaveBeenCalledWith('cust-daily-1', 15000);
+      expect(onPaymentAdded).toHaveBeenCalledWith(15000);
+    });
   });
 });
 

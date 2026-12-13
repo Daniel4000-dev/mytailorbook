@@ -49,6 +49,7 @@ import CuttingSlipModal from '../_components/CuttingSlipModal';
 import ScheduleFittingPromptModal from '../_components/ScheduleFittingPromptModal';
 import { createCalendarEvent } from '@/app/actions/calendar';
 import { publishOrderStoryToPortfolioAction } from '@/app/(app)/settings/portfolio/actions';
+import { getCustomerNotebookScansAction, type NotebookScanRecord } from '@/app/actions/notebookImport';
 import styles from './page.module.css';
 
 type DetailTab = 'spec' | 'feed' | 'ledger';
@@ -90,6 +91,27 @@ export default function OrderDetailPage() {
   const [quickAdjustTarget, setQuickAdjustTarget] = useState<{ key: string; label: string; value: number } | null>(null);
   const [quickAdjustVal, setQuickAdjustVal] = useState<number>(0);
   const [savingQuickAdjust, setSavingQuickAdjust] = useState(false);
+  const [linkedNotebookScan, setLinkedNotebookScan] = useState<NotebookScanRecord | null>(null);
+
+  useEffect(() => {
+    if (!order?.shopId || !order?.customerId) {
+      setLinkedNotebookScan(null);
+      return;
+    }
+    let cancelled = false;
+    getCustomerNotebookScansAction({ shopId: order.shopId, customerId: order.customerId })
+      .then((res) => {
+        if (cancelled) return;
+        const firstWithImage = (res.scans || []).find((s) => Boolean(s.imageUrl)) || null;
+        setLinkedNotebookScan(firstWithImage);
+      })
+      .catch(() => {
+        if (!cancelled) setLinkedNotebookScan(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [order?.shopId, order?.customerId]);
 
   // Optimistic progress photos queue
   const [pendingPhotos, setPendingPhotos] = useState<Array<{
@@ -1348,6 +1370,25 @@ export default function OrderDetailPage() {
                           <Symbol name="receipt_long" size={13} />
                           <span>Cutting Slip</span>
                         </button>
+                        {linkedNotebookScan?.imageUrl && (
+                          <button
+                            type="button"
+                            className={styles.copySpecBtn}
+                            onClick={(e) => {
+                              if (linkedNotebookScan.imageUrl) {
+                                setLightbox({
+                                  src: linkedNotebookScan.imageUrl,
+                                  rect: e.currentTarget.getBoundingClientRect(),
+                                });
+                              }
+                            }}
+                            aria-label="View original handwritten notebook page"
+                            title={`Open ${linkedNotebookScan.notebookLabel || 'Notebook'}${linkedNotebookScan.pageNumber ? ` · Page ${linkedNotebookScan.pageNumber}` : ''}`}
+                          >
+                            <Symbol name="menu_book" size={13} />
+                            <span>Notebook Page</span>
+                          </button>
+                        )}
                         {measurementEntries.length > 0 && (
                           <button
                             type="button"

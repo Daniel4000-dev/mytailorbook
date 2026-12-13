@@ -8,7 +8,7 @@ import MoneyInput from '@/components/ui/MoneyInput/MoneyInput';
 import Select from '@/components/ui/Select/Select';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import type { Payment, PaymentMethod } from '@/lib/types';
-import { addPayment, getOrderPayments } from '@/app/actions/order_payments';
+import { addPayment, deletePaymentAction, getOrderPayments } from '@/app/actions/order_payments';
 import { updateCustomerWallet } from '@/app/actions/customers';
 import { toggleOrderReminderMuteAction } from '@/app/actions';
 import styles from '../page.module.css';
@@ -54,6 +54,8 @@ export default function OrderPayments({
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('transfer');
   const [note, setNote] = useState('');
+  const [confirmVoidId, setConfirmVoidId] = useState<string | null>(null);
+  const [voidingId, setVoidingId] = useState<string | null>(null);
 
   const [paymentsLoaded, setPaymentsLoaded] = useState(false);
   const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
@@ -165,6 +167,31 @@ export default function OrderPayments({
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleVoidPayment(payment: Payment) {
+    if (voidingId) return;
+    setVoidingId(payment.id);
+    try {
+      const res = await deletePaymentAction(payment.id);
+      if (!res.success) {
+        showToast(res.error || 'Could not void payment', 'error');
+        return;
+      }
+      if (res.refundedMethod === 'store_credit' && res.refundedAmount && res.refundedAmount > 0) {
+        await updateCustomerWallet(customerId, res.refundedAmount);
+      }
+      setPayments((prev) => prev.filter((item) => item.id !== payment.id));
+      setConfirmVoidId(null);
+      if (typeof res.updatedDepositPaid === 'number') {
+        onPaymentAdded(res.updatedDepositPaid);
+      }
+      showToast('Payment voided — order balance updated', 'success');
+    } catch {
+      showToast('Failed to void payment', 'error');
+    } finally {
+      setVoidingId(null);
     }
   }
 
@@ -309,15 +336,74 @@ export default function OrderPayments({
               </div>
             ) : (
               payments.map(p => (
-                <div key={p.id} className={styles.payHistoryRow} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--sf-border-light)' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div key={p.id} className={styles.payHistoryRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '8px 0', borderBottom: '1px solid var(--sf-border-light)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <span style={{ fontSize: '14px', fontWeight: 500 }}>{p.method.replace('_', ' ')}</span>
                     {p.reference_note && <span style={{ fontSize: '12px', color: 'var(--sf-text-tertiary)' }}>{p.reference_note}</span>}
                     <span className={styles.payHistoryMeta} style={{ marginTop: '2px' }}>{formatDate(p.date)}</span>
                   </div>
-                  <span className={styles.payHistoryAmount} style={{ color: 'var(--sf-success)' }}>
-                    +{formatCurrency(p.amount, currency)}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                    <span className={styles.payHistoryAmount} style={{ color: 'var(--sf-success)' }}>
+                      +{formatCurrency(p.amount, currency)}
+                    </span>
+                    {confirmVoidId === p.id ? (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleVoidPayment(p)}
+                          disabled={voidingId === p.id}
+                          style={{
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '3px 8px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            background: '#dc2626',
+                            color: '#ffffff',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {voidingId === p.id ? 'Voiding...' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmVoidId(null)}
+                          disabled={voidingId === p.id}
+                          style={{
+                            border: '1px solid var(--sf-border-light, #e5e7eb)',
+                            borderRadius: '6px',
+                            padding: '3px 7px',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            background: 'transparent',
+                            color: 'var(--sf-text-secondary)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmVoidId(p.id)}
+                        aria-label={`Void ${formatCurrency(p.amount, currency)} payment`}
+                        title="Void mistyped payment"
+                        style={{
+                          border: '1px solid var(--sf-border-light, #e5e7eb)',
+                          borderRadius: '6px',
+                          padding: '2px 7px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          background: 'transparent',
+                          color: 'var(--sf-text-tertiary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Void
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))
             )}
