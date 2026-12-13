@@ -343,7 +343,11 @@ async function discoverAvailableGeminiModel(
       .filter((name) => {
         if (!name || excludeModels.has(name)) return false;
         const lower = name.toLowerCase();
-        if (!lower.startsWith('gemini-')) return false;
+        // Strictly allow Flash-tier Gemini models only — never silently fall back
+        // to higher-cost Pro models so unit economics stay predictable.
+        if (!lower.startsWith('gemini-') || !lower.includes('flash') || lower.includes('pro')) {
+          return false;
+        }
         if (
           lower.includes('embedding') ||
           lower.includes('imagen') ||
@@ -361,13 +365,12 @@ async function discoverAvailableGeminiModel(
 
     if (candidates.length === 0) return null;
 
-    // Prefer stable flash models (newest first), then flash-lite, then pro
+    // Prefer stable standard flash models (newest first), then flash-lite
     const score = (name: string): number => {
       const lower = name.toLowerCase();
       let s = 0;
-      if (lower.includes('flash') && !lower.includes('lite')) s += 100;
-      else if (lower.includes('flash-lite')) s += 80;
-      else if (lower.includes('pro')) s += 50;
+      if (!lower.includes('lite')) s += 100;
+      else s += 80;
       if (lower.includes('latest')) s += 30;
       if (!lower.includes('exp') && !lower.includes('preview') && !lower.includes('thinking')) s += 20;
       const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
