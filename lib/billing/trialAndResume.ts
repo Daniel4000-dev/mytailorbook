@@ -120,10 +120,12 @@ export async function activateTrialFromVerifiedTransaction(params: {
     throw new Error('Could not resolve a valid Paystack recurring plan for this trial');
   }
 
-  // Read existing shop state to avoid extending trial_ends_at or overwriting an active paid state
+  // Read existing shop state to avoid extending trial_ends_at or overwriting an active paid state.
+  // Only select core columns guaranteed to exist across all migrations so a pending 0073
+  // migration never causes this lookup to fail silently.
   const { data: existingShop } = await admin
     .from('shops')
-    .select('subscription_status, trial_ends_at, trial_used_at, paystack_subscription_code, trial_subscription_scheduled_at')
+    .select('subscription_status, trial_ends_at, trial_used_at, paystack_subscription_code')
     .eq('id', primaryShopId)
     .maybeSingle();
 
@@ -150,9 +152,9 @@ export async function activateTrialFromVerifiedTransaction(params: {
         ? 'failed'
         : 'processing';
 
-  // Persist the trial BEFORE scheduling Paystack subscription so a transient scheduling
-  // error never loses the customer's trial or forces another ₦50 payment.
-  await admin
+  // Persist the core trial state BEFORE scheduling Paystack subscription so a transient
+  // scheduling error never loses the customer's trial or forces another ₦50 payment.
+  const { error: coreTrialError } = await admin
     .from('shops')
     .update({
       paystack_customer_code: customerCode,
@@ -162,10 +164,23 @@ export async function activateTrialFromVerifiedTransaction(params: {
       subscription_status: 'trialing',
       trial_ends_at: trialEndsAt,
       trial_used_at: trialUsedAt,
-      trial_verification_reference: reference,
-      trial_refund_status: refundStatusForColumn,
       grace_expires_at: null,
       paystack_environment: mode,
+    })
+    .eq('id', primaryShopId);
+
+  if (coreTrialError) {
+    console.error(`Core trial activation update failed for shop ${primaryShopId}:`, coreTrialError);
+    throw new Error(`Could not activate your free trial in our database: ${coreTrialError.message}`);
+  }
+
+  // Best-effort tracking columns added in migration 0073 — never block trial activation
+  // if a staging/dev database has not applied 0073 yet.
+  await admin
+    .from('shops')
+    .update({
+      trial_verification_reference: reference,
+      trial_refund_status: refundStatusForColumn,
     })
     .eq('id', primaryShopId);
 
@@ -185,10 +200,11 @@ export async function activateTrialFromVerifiedTransaction(params: {
       subscriptionScheduled = true;
       await admin
         .from('shops')
-        .update({
-          paystack_subscription_code: schedResult.subscriptionCode,
-          trial_subscription_scheduled_at: new Date().toISOString(),
-        })
+        .update({ paystack_subscription_code: schedResult.subscriptionCode })
+        .eq('id', primaryShopId);
+      await admin
+        .from('shops')
+        .update({ trial_subscription_scheduled_at: new Date().toISOString() })
         .eq('id', primaryShopId);
     } else {
       console.error(

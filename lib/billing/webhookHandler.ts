@@ -286,8 +286,11 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
               ...(encodedIncomingPlan
                 ? { subscription_plan: encodedIncomingPlan, trial_plan_code: incomingPlanCode }
                 : {}),
-              trial_subscription_scheduled_at: new Date().toISOString(),
             })
+            .eq('id', targetShop.id);
+          await supabaseAdmin
+            .from('shops')
+            .update({ trial_subscription_scheduled_at: new Date().toISOString() })
             .eq('id', targetShop.id);
 
           await recordSubscriptionEvent(supabaseAdmin, {

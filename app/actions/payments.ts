@@ -393,7 +393,7 @@ export async function confirmSubscriptionPayment(
         ? nextPaymentDate
         : computedNextEnd;
 
-    await admin
+    const { error: activateError } = await admin
       .from('shops')
       .update({
         paystack_customer_code: customerCode,
@@ -403,7 +403,6 @@ export async function confirmSubscriptionPayment(
         subscription_plan: encodeSubscriptionPlan(planCode, metaTierLevel),
         current_period_end: finalPeriodEnd,
         trial_ends_at: null,
-        trial_subscription_scheduled_at: null,
         grace_expires_at: null,
         subscription_paused_at: null,
         subscription_pause_ends_at: null,
@@ -411,6 +410,17 @@ export async function confirmSubscriptionPayment(
         subscription_pause_reason: null,
         paystack_environment: getBillingEnv(),
       })
+      .eq('id', billingShop.id);
+
+    if (activateError) {
+      console.error(`confirmSubscriptionPayment shop update failed for ${billingShop.id}:`, activateError);
+      throw new Error(`Could not activate your subscription in our database: ${activateError.message}`);
+    }
+
+    // Best-effort clear of migration 0073 tracking column
+    await admin
+      .from('shops')
+      .update({ trial_subscription_scheduled_at: null })
       .eq('id', billingShop.id);
 
     return { success: true };
@@ -734,8 +744,11 @@ export async function cancelSubscriptionAction(): Promise<{ success: true; acces
         subscription_status: 'free',
         trial_ends_at: null,
         paystack_subscription_code: null,
-        trial_subscription_scheduled_at: null,
       })
+      .eq('org_id', billingShop.org_id);
+    await admin
+      .from('shops')
+      .update({ trial_subscription_scheduled_at: null })
       .eq('org_id', billingShop.org_id);
     return { success: true, accessUntil: null };
   }
