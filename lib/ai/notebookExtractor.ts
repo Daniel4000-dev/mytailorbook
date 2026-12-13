@@ -316,7 +316,72 @@ export function normalizeRawExtractionPayload(rawText: string): {
   return { pageNumber, clients };
 }
 
-const GEMINI_FALLBACK_MODEL = 'gemini-2.0-flash';
+function cleanGeminiModelName(rawModel: string): string {
+  return rawModel.trim().replace(/^models\//i, '');
+}
+
+/** Queries the Gemini ListModels API for this API key and picks the best available
+ *  multimodal `generateContent` Flash model, avoiding retired/404 model names. */
+async function discoverAvailableGeminiModel(
+  apiKey: string,
+  excludeModels: Set<string>
+): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      models?: Array<{
+        name?: string;
+        supportedGenerationMethods?: string[];
+      }>;
+    };
+    const candidates = (data.models || [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => cleanGeminiModelName(m.name || ''))
+      .filter((name) => {
+        if (!name || excludeModels.has(name)) return false;
+        const lower = name.toLowerCase();
+        if (!lower.startsWith('gemini-')) return false;
+        if (
+          lower.includes('embedding') ||
+          lower.includes('imagen') ||
+          lower.includes('veo') ||
+          lower.includes('tts') ||
+          lower.includes('audio') ||
+          lower.includes('robotics') ||
+          lower.includes('computer-use') ||
+          lower.includes('deep-research')
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+    if (candidates.length === 0) return null;
+
+    // Prefer stable flash models (newest first), then flash-lite, then pro
+    const score = (name: string): number => {
+      const lower = name.toLowerCase();
+      let s = 0;
+      if (lower.includes('flash') && !lower.includes('lite')) s += 100;
+      else if (lower.includes('flash-lite')) s += 80;
+      else if (lower.includes('pro')) s += 50;
+      if (lower.includes('latest')) s += 30;
+      if (!lower.includes('exp') && !lower.includes('preview') && !lower.includes('thinking')) s += 20;
+      const verMatch = lower.match(/gemini-(\d+(?:\.\d+)?)/);
+      if (verMatch) s += Number(verMatch[1]) * 10;
+      return s;
+    };
+
+    candidates.sort((a, b) => score(b) - score(a));
+    return candidates[0] || null;
+  } catch (err) {
+    console.warn('discoverAvailableGeminiModel failed:', err);
+    return null;
+  }
+}
 
 async function callGeminiVisionOnce(
   model: string,
@@ -324,8 +389,9 @@ async function callGeminiVisionOnce(
   base64Data: string,
   mimeType: string
 ): Promise<Response> {
+  const cleanModel = cleanGeminiModelName(model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
+    cleanModel
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   return fetch(endpoint, {
@@ -353,15 +419,20 @@ async function callGeminiVision(
   base64Data: string,
   mimeType: string
 ): Promise<{ text: string; tokenUsage?: NotebookExtractionResult['tokenUsage']; usedModel?: string }> {
-  let activeModel = config.model;
+  let activeModel = cleanGeminiModelName(config.model);
+  const triedModels = new Set<string>([activeModel]);
   let res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
 
-  // If the primary model is unavailable (404) or temporarily overloaded (503),
-  // retry once with the fallback flash model before failing.
-  if (!res.ok && (res.status === 404 || res.status === 503) && activeModel !== GEMINI_FALLBACK_MODEL) {
-    console.warn(`Gemini model ${activeModel} returned HTTP ${res.status}; retrying with ${GEMINI_FALLBACK_MODEL}`);
-    activeModel = GEMINI_FALLBACK_MODEL;
-    res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
+  // If the configured model is unavailable (404) or overloaded (503), dynamically
+  // discover a live generateContent Flash model for this API key and retry once.
+  if (!res.ok && (res.status === 404 || res.status === 503)) {
+    const discovered = await discoverAvailableGeminiModel(config.apiKey, triedModels);
+    if (discovered) {
+      console.warn(`Gemini model ${activeModel} returned HTTP ${res.status}; retrying with discovered model ${discovered}`);
+      activeModel = discovered;
+      triedModels.add(activeModel);
+      res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
+    }
   }
 
   if (!res.ok) {
@@ -573,12 +644,16 @@ export async function extractNotebookClientsFromImage(
       : await callGeminiVision(config, base64Data, mimeType);
 
   const normalized = normalizeRawExtractionPayload(response.text);
+  const effectiveModel =
+    'usedModel' in response && typeof response.usedModel === 'string' && response.usedModel
+      ? response.usedModel
+      : config.model;
 
   return {
     pageNumber: normalized.pageNumber,
     clients: normalized.clients,
     provider: config.provider,
-    model: config.model,
+    model: effectiveModel,
     tokenUsage: response.tokenUsage,
     latencyMs: Date.now() - startedAt,
   };
