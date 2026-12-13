@@ -47,21 +47,33 @@ const DEFAULT_MODELS: Record<AiNotebookProviderId, string> = {
  *   AI_NOTEBOOK_MODEL    = optional model override
  *   GEMINI_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY
  */
+function cleanEnvValue(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 export function resolveNotebookProviderConfig(): NotebookProviderConfig {
-  const rawProvider = (process.env.AI_NOTEBOOK_PROVIDER || 'gemini').trim().toLowerCase();
+  const rawProvider = cleanEnvValue(process.env.AI_NOTEBOOK_PROVIDER || 'gemini').toLowerCase();
   const provider: AiNotebookProviderId =
     rawProvider === 'openai' || rawProvider === 'anthropic' ? rawProvider : 'gemini';
 
-  const model = (process.env.AI_NOTEBOOK_MODEL || DEFAULT_MODELS[provider]).trim();
+  const model = cleanEnvValue(process.env.AI_NOTEBOOK_MODEL) || DEFAULT_MODELS[provider];
 
   const apiKey =
     provider === 'gemini'
-      ? process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || ''
+      ? cleanEnvValue(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY)
       : provider === 'openai'
-      ? process.env.OPENAI_API_KEY || ''
-      : process.env.ANTHROPIC_API_KEY || '';
+      ? cleanEnvValue(process.env.OPENAI_API_KEY)
+      : cleanEnvValue(process.env.ANTHROPIC_API_KEY);
 
-  return { provider, model, apiKey: apiKey.trim() };
+  return { provider, model, apiKey };
 }
 
 /**
@@ -304,16 +316,19 @@ export function normalizeRawExtractionPayload(rawText: string): {
   return { pageNumber, clients };
 }
 
-async function callGeminiVision(
-  config: NotebookProviderConfig,
+const GEMINI_FALLBACK_MODEL = 'gemini-2.0-flash';
+
+async function callGeminiVisionOnce(
+  model: string,
+  apiKey: string,
   base64Data: string,
   mimeType: string
-): Promise<{ text: string; tokenUsage?: NotebookExtractionResult['tokenUsage'] }> {
+): Promise<Response> {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    config.model
-  )}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-  const res = await fetch(endpoint, {
+  return fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -321,7 +336,7 @@ async function callGeminiVision(
         {
           parts: [
             { text: EXTRACTION_PROMPT },
-            { inline_data: { mime_type: mimeType, data: base64Data } },
+            { inlineData: { mimeType, data: base64Data } },
           ],
         },
       ],
@@ -331,15 +346,58 @@ async function callGeminiVision(
       },
     }),
   });
+}
+
+async function callGeminiVision(
+  config: NotebookProviderConfig,
+  base64Data: string,
+  mimeType: string
+): Promise<{ text: string; tokenUsage?: NotebookExtractionResult['tokenUsage']; usedModel?: string }> {
+  let activeModel = config.model;
+  let res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
+
+  // If the primary model is unavailable (404) or temporarily overloaded (503),
+  // retry once with the fallback flash model before failing.
+  if (!res.ok && (res.status === 404 || res.status === 503) && activeModel !== GEMINI_FALLBACK_MODEL) {
+    console.warn(`Gemini model ${activeModel} returned HTTP ${res.status}; retrying with ${GEMINI_FALLBACK_MODEL}`);
+    activeModel = GEMINI_FALLBACK_MODEL;
+    res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
+  }
 
   if (!res.ok) {
-    if (res.status === 429) {
-      throw new Error('The AI scanner is briefly busy. Wait 15 seconds and tap Scan again.');
+    const rawErr = await res.text().catch(() => '');
+    let apiErrorMsg = '';
+    try {
+      const parsed = JSON.parse(rawErr) as { error?: { message?: string; status?: string } };
+      apiErrorMsg = parsed?.error?.message || '';
+    } catch {
+      apiErrorMsg = rawErr.slice(0, 200);
     }
-    if (res.status === 401 || res.status === 403) {
-      throw new Error('AI scanner authentication failed. Please check your GEMINI_API_KEY configuration.');
+    console.error(`Gemini vision failed (HTTP ${res.status}, model=${activeModel}):`, apiErrorMsg || rawErr.slice(0, 300));
+
+    const lowerMsg = apiErrorMsg.toLowerCase();
+    if (res.status === 429 || lowerMsg.includes('quota') || lowerMsg.includes('resource_exhausted')) {
+      throw new Error('The AI scanner is briefly busy or over quota. Wait 15 seconds and tap Scan again.');
     }
-    throw new Error('Could not process this notebook photo right now. Please try again with a clearer photo.');
+    if (
+      res.status === 401 ||
+      res.status === 403 ||
+      lowerMsg.includes('api key') ||
+      lowerMsg.includes('api_key_invalid')
+    ) {
+      throw new Error('AI scanner API key was rejected by Gemini. Please verify GEMINI_API_KEY in your server environment.');
+    }
+    if (res.status === 404) {
+      throw new Error(`AI scanner model (${activeModel}) was not found. Please check AI_NOTEBOOK_MODEL.`);
+    }
+    if (res.status >= 500) {
+      throw new Error('The AI scanner service is temporarily overloaded. Please wait a moment and try again.');
+    }
+    throw new Error(
+      apiErrorMsg
+        ? `AI scanner could not process this image (${res.status}): ${apiErrorMsg.slice(0, 160)}`
+        : `Could not process this notebook photo right now (HTTP ${res.status}).`
+    );
   }
 
   const data = (await res.json()) as {
@@ -356,6 +414,7 @@ async function callGeminiVision(
 
   return {
     text,
+    usedModel: activeModel,
     tokenUsage: data.usageMetadata
       ? {
           promptTokens: data.usageMetadata.promptTokenCount,
