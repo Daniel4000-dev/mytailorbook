@@ -39,11 +39,13 @@ vi.mock('@/lib/compressImage', () => ({
 const mockScanNotebookPageAction = vi.fn();
 const mockRecordNotebookImportAction = vi.fn();
 const mockSearchNotebookScansAction = vi.fn();
+const mockGetSmartCaptureQuotaAction = vi.fn();
 
 vi.mock('@/app/actions/notebookImport', () => ({
   scanNotebookPageAction: (...args: unknown[]) => mockScanNotebookPageAction(...args),
   recordNotebookImportAction: (...args: unknown[]) => mockRecordNotebookImportAction(...args),
   searchNotebookScansAction: (...args: unknown[]) => mockSearchNotebookScansAction(...args),
+  getSmartCaptureQuotaAction: (...args: unknown[]) => mockGetSmartCaptureQuotaAction(...args),
 }));
 
 import {
@@ -66,6 +68,21 @@ describe('AI Notebook Migration: Swappable Provider & ScanNotebookSheet Suite', 
     mockUpdateCustomerProfile.mockResolvedValue(undefined);
     mockRecordNotebookImportAction.mockResolvedValue({ success: true });
     mockSearchNotebookScansAction.mockResolvedValue({ scans: [] });
+    mockGetSmartCaptureQuotaAction.mockResolvedValue({
+      success: true,
+      quota: {
+        tier: 'free',
+        dailyUsed: 0,
+        dailyLimit: 4,
+        dailyRemaining: 4,
+        monthlyUsed: 1,
+        monthlyLimit: 8,
+        monthlyRemaining: 7,
+        remaining: 4,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
   });
 
   afterEach(() => {
@@ -240,6 +257,58 @@ describe('AI Notebook Migration: Swappable Provider & ScanNotebookSheet Suite', 
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeDefined();
       expect(screen.getByText(/GEMINI_API_KEY is missing/i)).toBeDefined();
+    });
+  });
+
+  it('Smart Captures Quota & Load Failed Handling: shows 0-left upgrade fallback and translates Safari Load failed errors', async () => {
+    const onAddManually = vi.fn();
+    mockGetSmartCaptureQuotaAction.mockResolvedValueOnce({
+      success: true,
+      quota: {
+        tier: 'free',
+        dailyUsed: 4,
+        dailyLimit: 4,
+        dailyRemaining: 0,
+        monthlyUsed: 8,
+        monthlyLimit: 8,
+        monthlyRemaining: 0,
+        remaining: 0,
+        canCapture: false,
+        blockedReason: 'monthly_limit',
+      },
+    });
+
+    render(
+      <ToastProvider>
+        <ScanNotebookSheet isOpen={true} onClose={vi.fn()} onAddManually={onAddManually} />
+      </ToastProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/0 of 8 Smart Captures left this month/i)).toBeDefined();
+      expect(screen.getAllByText(/Upgrade to Pro/i).length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Client Manually/i }));
+    expect(onAddManually).toHaveBeenCalledTimes(1);
+
+    cleanup();
+
+    // Verify Safari "Load failed" network error translates to a clear message
+    mockScanNotebookPageAction.mockRejectedValueOnce(new TypeError('Load failed'));
+    render(
+      <ToastProvider>
+        <ScanNotebookSheet isOpen={true} onClose={vi.fn()} />
+      </ToastProvider>
+    );
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['img'], 'page.jpg', { type: 'image/jpeg' })] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Upload timed out or connection dropped/i)).toBeDefined();
     });
   });
 });

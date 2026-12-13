@@ -1133,3 +1133,7 @@ export function useData(): DataContextValue {
   }
   return ctx;
 }
+
+export function useOptionalData(): DataContextValue | null {
+  return useContext(DataContext);
+}

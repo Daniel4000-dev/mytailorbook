@@ -1,10 +1,12 @@
 'use client';
 
-import { useRef, useState, useMemo } from 'react';
+import { useRef, useState, useMemo, useEffect } from 'react';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import MeasureGuide from '@/components/orders/MeasureGuide/MeasureGuide';
 import VoiceTapeHUD from '@/components/orders/VoiceTapeHUD/VoiceTapeHUD';
 import { useVoiceTape } from '@/hooks/useVoiceTape';
+import { useAiVoiceTape, type VoiceCaptureMode } from '@/hooks/useAiVoiceTape';
+import { useOptionalData } from '@/contexts/DataContext';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import type { StyleMeasureSpec } from '@/lib/constants';
 import type { Measurements } from '@/lib/types';
@@ -36,6 +38,8 @@ interface StyleMeasureFormProps {
    *  affordance — the customer profile's per-style editor doesn't offer this. */
   addableFields?: { key: string; label: string; hasBodyValue: boolean }[];
   onAddField?: (field: { key: string; label: string }) => void;
+  /** Optional override for workshop ID (falls back to active DataContext shop). */
+  shopId?: string;
 }
 
 /** Guide + import shortcuts + per-point input cards for one garment style's
@@ -52,9 +56,13 @@ export default function StyleMeasureForm({
   onToggleLock,
   addableFields = [],
   onAddField,
+  shopId: shopIdProp,
 }: StyleMeasureFormProps) {
+  const dataCtx = useOptionalData();
+  const resolvedShopId = shopIdProp || dataCtx?.currentShop?.id || null;
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [voiceMode, setVoiceMode] = useState<VoiceCaptureMode>(resolvedShopId ? 'ai' : 'standard');
 
   const allowedKeys = useMemo(() => spec.points.map((p) => p.key), [spec.points]);
   const keyLabels = useMemo(() => Object.fromEntries(spec.points.map((p) => [p.key, p.label])), [spec.points]);
@@ -62,7 +70,10 @@ export default function StyleMeasureForm({
   const {
     isListening,
     isSupported,
+    interimTranscript,
+    errorMessage: stdVoiceError,
     toggleListening,
+    stopListening,
     lastCapture,
     undoLastCapture,
   } = useVoiceTape({
@@ -74,6 +85,44 @@ export default function StyleMeasureForm({
       inputRefs.current[key]?.focus();
     },
   });
+
+  const aiVoice = useAiVoiceTape({
+    shopId: resolvedShopId,
+    allowedKeys,
+    keyLabels,
+    onBatchCaptured: (result) => {
+      const entries = Object.entries(result.measurements);
+      for (const [key, num] of entries) {
+        if (!lockedKeys?.has(key)) {
+          onChange(key, String(num));
+        }
+      }
+      const firstKey = entries[0]?.[0];
+      if (firstKey) {
+        onActiveKeyChange?.(firstKey);
+      }
+    },
+    onQuotaDepleted: () => {
+      setVoiceMode('standard');
+    },
+  });
+
+  // Auto-fallback to Standard Mic when AI quota hits 0 or MediaRecorder is unavailable
+  useEffect(() => {
+    if (!resolvedShopId || !aiVoice.isSupported || (aiVoice.quota && !aiVoice.quota.canCapture)) {
+      setVoiceMode('standard');
+    }
+  }, [resolvedShopId, aiVoice.isSupported, aiVoice.quota]);
+
+  const aiEnabled = Boolean(resolvedShopId && aiVoice.isSupported);
+  const isAiActive = aiEnabled && voiceMode === 'ai';
+
+  const handleModeChange = (nextMode: VoiceCaptureMode) => {
+    if (nextMode === voiceMode) return;
+    if (isListening) stopListening();
+    if (aiVoice.isRecording) aiVoice.stopRecording();
+    setVoiceMode(nextMode);
+  };
 
   const activePointObj = useMemo(() => {
     if (!activeKey) return null;
@@ -113,14 +162,24 @@ export default function StyleMeasureForm({
   return (
     <div className={styles.wrap}>
       <VoiceTapeHUD
-        isListening={isListening}
-        onToggleListening={toggleListening}
+        isListening={isAiActive ? aiVoice.isRecording : isListening}
+        onToggleListening={isAiActive ? aiVoice.toggleRecording : toggleListening}
         lastCapture={lastCapture}
         onUndoLastCapture={undoLastCapture}
         activePoint={activePointObj}
         onNudgeActive={handleNudge}
         onNextActive={handleNext}
-        isSupported={isSupported}
+        isSupported={isAiActive ? aiVoice.isSupported : isSupported}
+        interimTranscript={isAiActive ? undefined : interimTranscript}
+        errorMessage={isAiActive ? aiVoice.errorMessage : stdVoiceError}
+        voiceMode={isAiActive ? 'ai' : 'standard'}
+        onVoiceModeChange={aiEnabled ? handleModeChange : undefined}
+        aiSupported={aiEnabled}
+        aiProcessing={aiVoice.isProcessing}
+        aiElapsedSeconds={aiVoice.elapsedSeconds}
+        aiMaxSeconds={aiVoice.maxSeconds}
+        aiQuota={aiVoice.quota}
+        aiLowConfidenceCount={aiVoice.lowConfidenceKeys.length}
       />
 
       {FEATURE_FLAGS.measureGuideDiagram && spec.hasDiagram !== false && (
@@ -154,11 +213,13 @@ export default function StyleMeasureForm({
       <div className={styles.measureList}>
         {spec.points.map((p, i) => {
           const isLocked = lockedKeys?.has(p.key) ?? false;
+          const isLowConfidence = aiVoice.lowConfidenceKeys.includes(p.key);
           return (
-            <div key={p.key} className={`${styles.measureCard} ${activeKey === p.key ? styles.measureCardActive : ''} ${isLocked ? styles.measureCardLocked : ''}`}>
+            <div key={p.key} className={`${styles.measureCard} ${activeKey === p.key ? styles.measureCardActive : ''} ${isLocked ? styles.measureCardLocked : ''} ${isLowConfidence ? styles.measureCardAmber : ''}`}>
               <div className={styles.measureInfo}>
                 <label className={styles.measureLabel} htmlFor={`m-${p.key}`}>
                   <span className={styles.measureIndex}>{i + 1}</span> {p.label}
+                  {isLowConfidence && <span className={styles.verifyTag}>Verify</span>}
                 </label>
                 {p.hint && <span className={styles.measureHint}>{p.hint}</span>}
               </div>
@@ -174,7 +235,10 @@ export default function StyleMeasureForm({
                   value={values[p.key] || ''}
                   readOnly={isLocked}
                   onFocus={() => onActiveKeyChange?.(p.key)}
-                  onChange={(e) => onChange(p.key, e.target.value)}
+                  onChange={(e) => {
+                    onChange(p.key, e.target.value);
+                    if (isLowConfidence) aiVoice.clearLowConfidenceKey(p.key);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();

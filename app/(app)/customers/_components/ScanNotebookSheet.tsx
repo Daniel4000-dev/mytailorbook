@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { useData } from '@/contexts/DataContext';
@@ -12,7 +13,9 @@ import {
   scanNotebookPageAction,
   recordNotebookImportAction,
   searchNotebookScansAction,
+  getSmartCaptureQuotaAction,
   type NotebookScanRecord,
+  type SmartCaptureQuotaStatus,
 } from '@/app/actions/notebookImport';
 import type { ExtractedNotebookClient } from '@/lib/ai/notebookExtractor';
 import type { Customer, Measurements } from '@/lib/types';
@@ -139,6 +142,27 @@ export default function ScanNotebookSheet({
   const [archiveScans, setArchiveScans] = useState<NotebookScanRecord[]>([]);
   const [archiveLoading, setArchiveLoading] = useState(false);
 
+  // Shared Smart Captures quota state (Notebook Scan + AI Voice)
+  const [quota, setQuota] = useState<SmartCaptureQuotaStatus | null>(null);
+
+  const loadQuota = useCallback(async () => {
+    if (!currentShop?.id) return;
+    try {
+      const res = await getSmartCaptureQuotaAction(currentShop.id);
+      if (res.success && res.quota) {
+        setQuota(res.quota);
+      }
+    } catch {
+      // Non-fatal: server still enforces quota during scan
+    }
+  }, [currentShop?.id]);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadQuota();
+    }
+  }, [isOpen, loadQuota]);
+
   const loadArchive = useCallback(
     async (query: string) => {
       if (!currentShop?.id) return;
@@ -194,7 +218,11 @@ export default function ScanNotebookSheet({
     setScanning(true);
 
     try {
-      const compressed = await compressImage(rawFile, { maxDimension: 1600, quality: 0.85 });
+      const compressed = await compressImage(rawFile, {
+        maxDimension: 1400,
+        quality: 0.78,
+        forceJpeg: true,
+      });
       const formData = new FormData();
       formData.append('shopId', currentShop.id);
       formData.append('file', compressed);
@@ -202,6 +230,9 @@ export default function ScanNotebookSheet({
       if (pageNumber.trim()) formData.append('pageNumber', pageNumber.trim());
 
       const res = await scanNotebookPageAction(formData);
+      if (res.quota) {
+        setQuota(res.quota);
+      }
       if (!res.success) {
         setScanError(res.error || 'Could not read this notebook page. Try a clearer photo.');
         if (res.imageUrl) setPreviewImageUrl(res.imageUrl);
@@ -251,9 +282,15 @@ export default function ScanNotebookSheet({
 
       setDrafts(nextDrafts);
     } catch (err) {
-      setScanError(
-        err instanceof Error ? err.message : 'Failed to scan notebook page. Please try again.'
-      );
+      const rawMsg = err instanceof Error ? err.message : '';
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes('load failed') || lower.includes('failed to fetch') || lower.includes('network')) {
+        setScanError(
+          'Upload timed out or connection dropped while scanning. Check your internet and try again with a well-lit photo.'
+        );
+      } else {
+        setScanError(rawMsg || 'Failed to scan notebook page. Please try again.');
+      }
     } finally {
       setScanning(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -478,6 +515,31 @@ export default function ScanNotebookSheet({
 
           {tab === 'scan' && (
             <div className={styles.scanSection}>
+              {quota && (
+                <div
+                  className={`${styles.quotaStrip} ${!quota.canCapture ? styles.quotaStripDepleted : ''}`}
+                  role="status"
+                >
+                  <div className={styles.quotaStripLeft}>
+                    <Symbol name={quota.canCapture ? 'auto_awesome' : 'lock'} size={15} />
+                    <span>
+                      {!quota.canCapture
+                        ? quota.blockedReason === 'monthly_limit' && quota.monthlyLimit !== null
+                          ? `0 of ${quota.monthlyLimit} Smart Captures left this month`
+                          : `Daily Smart Capture limit (${quota.dailyLimit}/day) reached — resets in 24h`
+                        : quota.monthlyLimit !== null
+                          ? `${quota.remaining} of ${quota.monthlyLimit} Smart Captures left this month (max ${quota.dailyLimit}/day)`
+                          : `${quota.remaining} of ${quota.dailyLimit} Smart Captures left today`}
+                    </span>
+                  </div>
+                  {!quota.canCapture && quota.tier === 'free' && (
+                    <Link href="/settings/billing" className={styles.quotaUpgradeBtn}>
+                      Upgrade to Pro
+                    </Link>
+                  )}
+                </div>
+              )}
+
               {scanError && (
                 <div className={styles.errorBanner} role="alert">
                   <div className={styles.errorBannerRow}>
@@ -572,11 +634,35 @@ export default function ScanNotebookSheet({
                     type="button"
                     className={styles.primaryBtn}
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={scanning}
+                    disabled={scanning || Boolean(quota && !quota.canCapture)}
                   >
                     <Symbol name="photo_camera" size={16} />
-                    <span>{scanning ? 'Scanning Page...' : 'Choose or Snap Photo'}</span>
+                    <span>
+                      {scanning
+                        ? 'Scanning Page...'
+                        : quota && !quota.canCapture
+                          ? 'Smart Capture Limit Reached'
+                          : 'Choose or Snap Photo'}
+                    </span>
                   </button>
+                  {quota && !quota.canCapture && (
+                    <div className={styles.quotaFallbackRow}>
+                      {quota.tier === 'free' && (
+                        <Link href="/settings/billing" className={styles.primaryBtn}>
+                          Upgrade to Pro (20/day)
+                        </Link>
+                      )}
+                      {onAddManually && (
+                        <button
+                          type="button"
+                          className={styles.secondaryBtn}
+                          onClick={onAddManually}
+                        >
+                          Add Client Manually
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 /* Side-by-Side Verification Workspace */
@@ -644,24 +730,24 @@ export default function ScanNotebookSheet({
                       Object.keys(d.measurements).length === 0 ||
                       (d.phone.trim().length > 0 && !validatePhoneNumber(d.phone.trim()).isValid)
                   ) && (
-                    <div className={styles.partialWarningBanner} role="status">
-                      <div className={styles.partialWarningText}>
-                        <Symbol name="warning" size={16} />
-                        <span>
-                          <strong>Partial reading — quick check needed:</strong> Fields in amber had unclear handwriting or incomplete digits. Tap Zoom to compare with your notebook before importing.
-                        </span>
+                      <div className={styles.partialWarningBanner} role="status">
+                        <div className={styles.partialWarningText}>
+                          <Symbol name="warning" size={16} />
+                          <span>
+                            <strong>Partial reading — quick check needed:</strong> Fields in amber had unclear handwriting or incomplete digits. Tap Zoom to compare with your notebook before importing.
+                          </span>
+                        </div>
+                        {previewImageUrl && (
+                          <button
+                            type="button"
+                            className={styles.partialZoomBtn}
+                            onClick={() => setZoomedImageUrl(previewImageUrl)}
+                          >
+                            Zoom Photo
+                          </button>
+                        )}
                       </div>
-                      {previewImageUrl && (
-                        <button
-                          type="button"
-                          className={styles.partialZoomBtn}
-                          onClick={() => setZoomedImageUrl(previewImageUrl)}
-                        >
-                          Zoom Photo
-                        </button>
-                      )}
-                    </div>
-                  )}
+                    )}
 
                   <div className={styles.draftsHeader}>
                     <span className={styles.draftsCount}>
@@ -750,11 +836,10 @@ export default function ScanNotebookSheet({
                                 onChange={(e) =>
                                   updateDraft(draft.draftId, { fullName: e.target.value })
                                 }
-                                className={`${styles.textInput} ${
-                                  draft.lowConfidenceFields.includes('fullName')
+                                className={`${styles.textInput} ${draft.lowConfidenceFields.includes('fullName')
                                     ? styles.amberInput
                                     : ''
-                                }`}
+                                  }`}
                               />
                             </label>
                             <label className={styles.fieldGroup}>
@@ -771,11 +856,10 @@ export default function ScanNotebookSheet({
                                   updateDraft(draft.draftId, { phone: e.target.value })
                                 }
                                 placeholder="Optional — add later if missing"
-                                className={`${styles.textInput} ${
-                                  draft.lowConfidenceFields.includes('phone')
+                                className={`${styles.textInput} ${draft.lowConfidenceFields.includes('phone')
                                     ? styles.amberInput
                                     : ''
-                                }`}
+                                  }`}
                               />
                             </label>
                           </div>

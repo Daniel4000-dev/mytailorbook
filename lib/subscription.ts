@@ -16,6 +16,33 @@ type AnySupabaseClient = SupabaseServerClient | SupabaseAdminClient;
 export const FREE_MONTHLY_ORDER_LIMIT = 15;
 export const FREE_RTW_MONTHLY_LIMIT = 30;
 
+/** Shared Smart Captures (AI Notebook Scan + AI Voice Capture) quotas per tier.
+ *  Free gets 8/month (max 4/day); Pro gets 20/day; Business gets 40/day org-wide. */
+export const FREE_SMART_CAPTURE_MONTHLY_LIMIT = 8;
+export const FREE_SMART_CAPTURE_DAILY_LIMIT = 4;
+export const PRO_SMART_CAPTURE_DAILY_LIMIT = 20;
+export const BUSINESS_SMART_CAPTURE_DAILY_LIMIT = 40;
+
+export interface SmartCaptureTierLimits {
+  tier: 'free' | 'pro' | 'business';
+  dailyLimit: number;
+  monthlyLimit: number | null; // null = no monthly cap (daily fair-use only)
+}
+
+export function getSmartCaptureTierLimits(tier: 'free' | 'pro' | 'business'): SmartCaptureTierLimits {
+  if (tier === 'business') {
+    return { tier: 'business', dailyLimit: BUSINESS_SMART_CAPTURE_DAILY_LIMIT, monthlyLimit: null };
+  }
+  if (tier === 'pro') {
+    return { tier: 'pro', dailyLimit: PRO_SMART_CAPTURE_DAILY_LIMIT, monthlyLimit: null };
+  }
+  return {
+    tier: 'free',
+    dailyLimit: FREE_SMART_CAPTURE_DAILY_LIMIT,
+    monthlyLimit: FREE_SMART_CAPTURE_MONTHLY_LIMIT,
+  };
+}
+
 /** Statuses that count as premium access — kept as one source of truth so
  *  server-side gates, the DB-level triggers (migration 0033/0042), and every
  *  client-side "is this shop premium" UI check all agree. Safe to import
@@ -294,6 +321,7 @@ export const BESPOKE_PLANS: BespokePlanConfig[] = [
     staffLimitLabel: 'Owner only (0 staff)',
     features: [
       'Up to 15 bespoke orders per month',
+      '8 AI Smart Captures / month (notebook scan & AI voice) + unlimited standard mic',
       'Customer directory, measurements & cutting table',
       '30-day earnings reports, debt list & daily reconciliation',
       'Basic quotes, digital receipts & live tracking links',
@@ -308,6 +336,7 @@ export const BESPOKE_PLANS: BespokePlanConfig[] = [
     staffLimitLabel: 'Up to 3 staff (+ Owner)',
     features: [
       'Unlimited bespoke orders & progress photos',
+      '20 AI Smart Captures / day (notebook migration & AI voice capture)',
       'Up to 3 staff (+ Owner) with flexible small-shop roles',
       'Style Catalogues, custom studio branding & WhatsApp templates',
       'Full-history reports, CSV export, branded quotes & materials stockroom',
@@ -322,6 +351,7 @@ export const BESPOKE_PLANS: BespokePlanConfig[] = [
     staffLimitLabel: 'Unlimited staff',
     features: [
       'Everything in Pro, plus unlimited staff seats',
+      '40 AI Smart Captures / day shared across all staff & branches',
       'Branch Manager & Accountant roles + specialized craft departments',
       'Automated piece-rate & salary payroll runs',
       'Anti-theft activity audit log, multi-branch & scheduled weekly reports',

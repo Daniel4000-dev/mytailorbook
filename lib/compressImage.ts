@@ -12,12 +12,14 @@
 interface CompressImageOptions {
   /** Cap on the longer side, in pixels. Aspect ratio is preserved. */
   maxDimension?: number;
-  /** JPEG quality, 0–1. Ignored for PNG output. */
+  /** JPEG quality, 0–1. Ignored for PNG output unless forceJpeg is true. */
   quality?: number;
+  /** Re-encode PNG/WebP inputs as JPEG (ideal for notebook photos/screenshots where transparency isn't needed). */
+  forceJpeg?: boolean;
 }
 
 export async function compressImage(file: File, options: CompressImageOptions = {}): Promise<File> {
-  const { maxDimension = 1600, quality = 0.82 } = options;
+  const { maxDimension = 1600, quality = 0.82, forceJpeg = false } = options;
 
   // HEIC/HEIF (the default format on iPhone cameras, when "High Efficiency"
   // is selected in Settings > Camera > Formats — very common) can't be
@@ -58,12 +60,12 @@ export async function compressImage(file: File, options: CompressImageOptions = 
     ctx.drawImage(bitmap, 0, 0, width, height);
     bitmap.close();
 
-    const isPng = file.type === 'image/png';
+    const isPng = file.type === 'image/png' && !forceJpeg;
     const outputType = isPng ? 'image/png' : 'image/jpeg';
     const blob: Blob | null = await new Promise((resolve) =>
       canvas.toBlob(resolve, outputType, isPng ? undefined : quality)
     );
-    if (!blob || blob.size >= file.size) return file;
+    if (!blob || (!forceJpeg && blob.size >= file.size)) return file;
 
     const ext = isPng ? 'png' : 'jpg';
     const name = file.name.replace(/\.[^.]+$/, '') + `.${ext}`;

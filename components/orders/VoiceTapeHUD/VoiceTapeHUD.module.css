@@ -328,3 +328,128 @@
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 
+.modeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.modeToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--sf-bg-surface-secondary, rgba(15, 23, 42, 0.06));
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+}
+
+.modeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--sf-text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modeBtn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.modeBtnActive {
+  background: var(--sf-brand-primary, #1b365d);
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+
+.modeCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+
+.modeBtn:not(.modeBtnActive) .modeCount {
+  background: rgba(27, 54, 93, 0.12);
+  color: var(--sf-brand-primary, #1b365d);
+}
+
+.verifyHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+:global([data-theme='dark']) .verifyHint {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fbbf24;
+}
+
+.voiceBarProcessing {
+  border-color: var(--sf-brand-primary, #1b365d);
+  opacity: 0.88;
+  cursor: wait;
+}
+
+.quotaBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  font-size: 11.5px;
+  color: var(--sf-text-secondary);
+}
+
+.quotaBannerText {
+  line-height: 1.35;
+}
+
+.quotaUpgradeLink {
+  font-weight: 700;
+  color: var(--sf-brand-primary, #1b365d);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+:global([data-theme='dark']) .modeToggle {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+:global([data-theme='dark']) .modeBtn:not(.modeBtnActive) .modeCount {
+  background: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+
+:global([data-theme='dark']) .quotaUpgradeLink {
+  color: #93c5fd;
+}
+

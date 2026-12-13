@@ -55,6 +55,11 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Allow notebook photo uploads and 3-minute AI voice clips through Server Actions
+    // (Next.js defaults to 1mb, which aborts mobile camera/PNG uploads with Safari "Load failed").
+    serverActions: {
+      bodySizeLimit: '10mb',
+    },
     // Next's client router cache treats dynamic routes (order detail,
     // customer profile — both `ƒ` in the build output, since their params
     // aren't statically known) as never-cached by default (0s). That's a

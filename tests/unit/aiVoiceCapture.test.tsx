@@ -1,0 +1,250 @@
+// @vitest-environment happy-dom
+import React from 'react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+
+vi.mock('server-only', () => ({}));
+
+const mockGetSmartCaptureQuotaAction = vi.fn();
+const mockExtractVoiceMeasurementsAction = vi.fn();
+
+vi.mock('@/app/actions/notebookImport', () => ({
+  getSmartCaptureQuotaAction: (...args: unknown[]) => mockGetSmartCaptureQuotaAction(...args),
+  extractVoiceMeasurementsAction: (...args: unknown[]) => mockExtractVoiceMeasurementsAction(...args),
+}));
+
+vi.mock('@/contexts/DataContext', () => ({
+  useOptionalData: () => ({
+    currentShop: { id: 'shop-voice-1', name: 'Victoria Island Bespoke' },
+  }),
+}));
+
+import { getSmartCaptureTierLimits } from '@/lib/subscription';
+import { normalizeVoiceExtractionPayload } from '@/lib/ai/notebookExtractor';
+import StyleMeasureForm from '@/components/orders/StyleMeasureForm/StyleMeasureForm';
+import type { StyleMeasureSpec } from '@/lib/constants';
+
+const KAFTAN_SPEC: StyleMeasureSpec = {
+  id: 'kaftan',
+  label: 'Kaftan / Senator',
+  hasDiagram: false,
+  points: [
+    { key: 'chest', label: 'Chest', hint: 'Around fullest chest', gx: 50, gy: 30 },
+    { key: 'waist', label: 'Waist', hint: 'Around natural waist', gx: 50, gy: 48 },
+    { key: 'thigh', label: 'Thigh / Lap', hint: 'Around fullest thigh', gx: 44, gy: 66 },
+    { key: 'sleeveLength', label: 'Sleeve Length', hint: 'Shoulder to wrist', gx: 22, gy: 42 },
+  ],
+};
+
+describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Simulate MediaRecorder + getUserMedia support in happy-dom
+    (globalThis as unknown as Record<string, unknown>).MediaRecorder = class MockMediaRecorder {
+      static isTypeSupported = () => true;
+      mimeType = 'audio/webm';
+      state = 'inactive';
+      ondataavailable: ((ev: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(512)], { type: 'audio/webm' }) });
+        this.onstop?.();
+      }
+    };
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }],
+        }),
+      },
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('Tier Quota Matrix & Voice Normalizer: enforces Free 8/mo (max 4/day), Pro 20/day, Business 40/day and parses spoken Nigerian tailoring terms', () => {
+    expect(getSmartCaptureTierLimits('free')).toEqual({
+      tier: 'free',
+      dailyLimit: 4,
+      monthlyLimit: 8,
+    });
+    expect(getSmartCaptureTierLimits('pro')).toEqual({
+      tier: 'pro',
+      dailyLimit: 20,
+      monthlyLimit: null,
+    });
+    expect(getSmartCaptureTierLimits('business')).toEqual({
+      tier: 'business',
+      dailyLimit: 40,
+      monthlyLimit: null,
+    });
+
+    const parsed = normalizeVoiceExtractionPayload(
+      JSON.stringify({
+        transcript: 'Chest 42, waist 37, lap 24 and half, hand 25',
+        measurements: {
+          chest: 42,
+          waist: '37',
+          lap: '24½',
+          hand: '25',
+          unknownMetric: '12',
+        },
+        notes: 'Keep cuff slightly loose',
+        lowConfidenceFields: ['waist'],
+      }),
+      ['chest', 'waist', 'thigh', 'sleeveLength']
+    );
+
+    expect(parsed.measurements).toEqual({
+      chest: 42,
+      waist: 37,
+      thigh: 24.5,
+      sleeveLength: 25,
+    });
+    expect(parsed.lowConfidenceFields).toEqual(['waist']);
+    expect(parsed.notes).toContain('Keep cuff slightly loose');
+    expect(parsed.notes).toContain('unknownMetric: 12');
+  });
+
+  it('State 1 (Rich Data): defaults to AI Voice when Smart Captures remain, populates all fields on Stop, and highlights amber low-confidence values', async () => {
+    mockGetSmartCaptureQuotaAction.mockResolvedValue({
+      success: true,
+      quota: {
+        tier: 'free',
+        dailyUsed: 0,
+        dailyLimit: 4,
+        dailyRemaining: 4,
+        monthlyUsed: 1,
+        monthlyLimit: 8,
+        monthlyRemaining: 7,
+        remaining: 4,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
+    mockExtractVoiceMeasurementsAction.mockResolvedValue({
+      success: true,
+      measurements: { chest: 42, waist: 37 },
+      notes: '',
+      lowConfidenceFields: ['waist'],
+      transcript: 'Chest 42, waist 37',
+      quota: {
+        tier: 'free',
+        dailyUsed: 1,
+        dailyLimit: 4,
+        dailyRemaining: 3,
+        monthlyUsed: 2,
+        monthlyLimit: 8,
+        monthlyRemaining: 6,
+        remaining: 3,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
+
+    const onChange = vi.fn();
+    render(
+      <StyleMeasureForm
+        spec={KAFTAN_SPEC}
+        values={{ chest: '', waist: '', thigh: '', sleeveLength: '' }}
+        onChange={onChange}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Capture')).toBeDefined();
+      expect(screen.getByText(/4 of 8 left/i)).toBeDefined();
+    });
+
+    // Tap to start recording, then tap to stop & fill
+    const micBtn = screen.getByRole('button', { name: /Start AI Voice Capture/i });
+    fireEvent.click(micBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Recording')).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Stop and fill measurements/i }));
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith('chest', '42');
+      expect(onChange).toHaveBeenCalledWith('waist', '37');
+      expect(screen.getByText(/Verify 1 amber field/i)).toBeDefined();
+    });
+
+    // User can 1-tap toggle to Standard Mic anytime
+    fireEvent.click(screen.getByRole('tab', { name: /Standard Mic/i }));
+    expect(screen.getByText('Hands-Free Voice Tape')).toBeDefined();
+  });
+
+  it('State 2 (Sparse Data / Pro Tier): displays daily remaining quota for Pro workshop with empty fields', async () => {
+    mockGetSmartCaptureQuotaAction.mockResolvedValue({
+      success: true,
+      quota: {
+        tier: 'pro',
+        dailyUsed: 3,
+        dailyLimit: 20,
+        dailyRemaining: 17,
+        monthlyUsed: 3,
+        monthlyLimit: null,
+        monthlyRemaining: null,
+        remaining: 17,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
+
+    render(
+      <StyleMeasureForm
+        spec={KAFTAN_SPEC}
+        values={{}}
+        onChange={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/17 left today/i)).toBeDefined();
+    });
+  });
+
+  it('State 3 (Edge-Case / Quota Depleted): auto-falls back to Standard Mic and displays Upgrade to Pro prompt', async () => {
+    mockGetSmartCaptureQuotaAction.mockResolvedValue({
+      success: true,
+      quota: {
+        tier: 'free',
+        dailyUsed: 4,
+        dailyLimit: 4,
+        dailyRemaining: 0,
+        monthlyUsed: 8,
+        monthlyLimit: 8,
+        monthlyRemaining: 0,
+        remaining: 0,
+        canCapture: false,
+        blockedReason: 'monthly_limit',
+      },
+    });
+
+    render(
+      <StyleMeasureForm
+        spec={KAFTAN_SPEC}
+        values={{}}
+        onChange={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Hands-Free Voice Tape')).toBeDefined();
+      expect(screen.getByText(/0 of 8 Smart Captures left this month — using Standard Mic/i)).toBeDefined();
+      expect(screen.getByRole('link', { name: /Upgrade to Pro/i })).toBeDefined();
+    });
+  });
+});
+

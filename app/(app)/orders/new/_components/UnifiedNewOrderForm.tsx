@@ -38,6 +38,7 @@ import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import { PhoneInput } from '@/components/ui/PhoneInput/PhoneInput';
 import VoiceTapeHUD from '@/components/orders/VoiceTapeHUD/VoiceTapeHUD';
 import { useVoiceTape } from '@/hooks/useVoiceTape';
+import { useAiVoiceTape, type VoiceCaptureMode } from '@/hooks/useAiVoiceTape';
 import type { Customer, Order, Priority } from '@/lib/types';
 import styles from './UnifiedNewOrderForm.module.css';
 
@@ -797,6 +798,61 @@ export default function UnifiedNewOrderForm() {
       showToast(`Added to fit notes: "${note}"`, 'info');
     },
   });
+
+  const [voiceMode, setVoiceMode] = useState<VoiceCaptureMode>('ai');
+
+  const aiVoice = useAiVoiceTape({
+    shopId: currentShop?.id,
+    allowedKeys: voiceAllowedKeys,
+    keyLabels: voiceKeyLabels,
+    onBatchCaptured: (result) => {
+      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
+      if (!gId) return;
+      const entries = Object.entries(result.measurements);
+      for (const [key, num] of entries) {
+        handleMeasureChange(gId, key, String(num));
+      }
+      if (result.notes) {
+        setGarments((prev) =>
+          prev.map((g) => {
+            if (g.id !== gId) return g;
+            const currentNotes = g.measurementNotes ? `${g.measurementNotes}. ` : '';
+            return { ...g, measurementNotes: `${currentNotes}${result.notes}` };
+          })
+        );
+      }
+      const count = entries.length;
+      if (count > 0) {
+        showToast(
+          result.lowConfidenceFields.length > 0
+            ? `Filled ${count} measurements — verify ${result.lowConfidenceFields.length} uncertain ${result.lowConfidenceFields.length === 1 ? 'value' : 'values'}`
+            : `Filled ${count} measurements via AI Voice`,
+          'success'
+        );
+      } else if (result.notes) {
+        showToast(`Added fit notes: "${result.notes}"`, 'info');
+      }
+    },
+    onQuotaDepleted: () => {
+      setVoiceMode('standard');
+    },
+  });
+
+  useEffect(() => {
+    if (!currentShop?.id || !aiVoice.isSupported || (aiVoice.quota && !aiVoice.quota.canCapture)) {
+      setVoiceMode('standard');
+    }
+  }, [currentShop?.id, aiVoice.isSupported, aiVoice.quota]);
+
+  const aiVoiceEnabled = Boolean(currentShop?.id && aiVoice.isSupported);
+  const isAiVoiceActive = aiVoiceEnabled && voiceMode === 'ai';
+
+  const handleVoiceModeChange = (nextMode: VoiceCaptureMode) => {
+    if (nextMode === voiceMode) return;
+    if (isListening) stopListening();
+    if (aiVoice.isRecording) aiVoice.stopRecording();
+    setVoiceMode(nextMode);
+  };
 
   const activePointObj = useMemo(() => {
     if (!activeMeasureFocus) return null;
@@ -2320,9 +2376,24 @@ export default function UnifiedNewOrderForm() {
                       )}
 
                       <VoiceTapeHUD
-                        isListening={isListening && (activeVoiceGarmentId || garments[0]?.id) === garment.id}
+                        isListening={
+                          (isAiVoiceActive ? aiVoice.isRecording : isListening) &&
+                          (activeVoiceGarmentId || garments[0]?.id) === garment.id
+                        }
                         onToggleListening={() => {
                           const currentActiveId = activeVoiceGarmentId || garments[0]?.id;
+                          if (isAiVoiceActive) {
+                            if (aiVoice.isRecording && currentActiveId === garment.id) {
+                              aiVoice.stopRecording();
+                            } else {
+                              setActiveVoiceGarmentId(garment.id);
+                              activeVoiceGarmentIdRef.current = garment.id;
+                              if (!aiVoice.isRecording) {
+                                void aiVoice.startRecording();
+                              }
+                            }
+                            return;
+                          }
                           if (isListening && currentActiveId === garment.id) {
                             stopListening();
                           } else {
@@ -2344,9 +2415,34 @@ export default function UnifiedNewOrderForm() {
                         activePoint={activeMeasureFocus?.garmentId === garment.id ? activePointObj : null}
                         onNudgeActive={handleNudgeActive}
                         onNextActive={handleNextActive}
-                        isSupported={isVoiceSupported}
-                        interimTranscript={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? interimTranscript : undefined}
-                        errorMessage={(activeVoiceGarmentId || garments[0]?.id) === garment.id ? voiceErrorMessage : null}
+                        isSupported={isAiVoiceActive ? aiVoice.isSupported : isVoiceSupported}
+                        interimTranscript={
+                          !isAiVoiceActive && (activeVoiceGarmentId || garments[0]?.id) === garment.id
+                            ? interimTranscript
+                            : undefined
+                        }
+                        errorMessage={
+                          (activeVoiceGarmentId || garments[0]?.id) === garment.id
+                            ? isAiVoiceActive
+                              ? aiVoice.errorMessage
+                              : voiceErrorMessage
+                            : null
+                        }
+                        voiceMode={isAiVoiceActive ? 'ai' : 'standard'}
+                        onVoiceModeChange={aiVoiceEnabled ? handleVoiceModeChange : undefined}
+                        aiSupported={aiVoiceEnabled}
+                        aiProcessing={
+                          aiVoice.isProcessing &&
+                          (activeVoiceGarmentId || garments[0]?.id) === garment.id
+                        }
+                        aiElapsedSeconds={aiVoice.elapsedSeconds}
+                        aiMaxSeconds={aiVoice.maxSeconds}
+                        aiQuota={aiVoice.quota}
+                        aiLowConfidenceCount={
+                          (activeVoiceGarmentId || garments[0]?.id) === garment.id
+                            ? aiVoice.lowConfidenceKeys.length
+                            : 0
+                        }
                       />
 
                       {/* Smart Style Variation Pill Bars */}

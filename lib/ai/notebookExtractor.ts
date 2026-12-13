@@ -386,16 +386,26 @@ async function discoverAvailableGeminiModel(
   }
 }
 
-async function callGeminiVisionOnce(
+async function callGeminiMultimodalOnce(
   model: string,
   apiKey: string,
+  prompt: string,
   base64Data: string,
-  mimeType: string
+  mimeType: string,
+  disableThinking = true
 ): Promise<Response> {
   const cleanModel = cleanGeminiModelName(model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     cleanModel
   )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.1,
+    responseMimeType: 'application/json',
+  };
+  if (disableThinking) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
 
   return fetch(endpoint, {
     method: 'POST',
@@ -404,27 +414,34 @@ async function callGeminiVisionOnce(
       contents: [
         {
           parts: [
-            { text: EXTRACTION_PROMPT },
+            { text: prompt },
             { inlineData: { mimeType, data: base64Data } },
           ],
         },
       ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: 'application/json',
-      },
+      generationConfig,
     }),
   });
 }
 
-async function callGeminiVision(
+async function callGeminiMultimodal(
   config: NotebookProviderConfig,
+  prompt: string,
   base64Data: string,
-  mimeType: string
+  mimeType: string,
+  mediaKind: 'image' | 'audio'
 ): Promise<{ text: string; tokenUsage?: NotebookExtractionResult['tokenUsage']; usedModel?: string }> {
   let activeModel = cleanGeminiModelName(config.model);
   const triedModels = new Set<string>([activeModel]);
-  let res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
+  let res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true);
+
+  // Some older Flash models reject thinkingConfig with HTTP 400; retry once without it.
+  if (!res.ok && res.status === 400) {
+    const errPreview = await res.clone().text().catch(() => '');
+    if (errPreview.toLowerCase().includes('thinking')) {
+      res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false);
+    }
+  }
 
   // If the configured model is unavailable (404) or overloaded (503), dynamically
   // discover a live generateContent Flash model for this API key and retry once.
@@ -434,7 +451,13 @@ async function callGeminiVision(
       console.warn(`Gemini model ${activeModel} returned HTTP ${res.status}; retrying with discovered model ${discovered}`);
       activeModel = discovered;
       triedModels.add(activeModel);
-      res = await callGeminiVisionOnce(activeModel, config.apiKey, base64Data, mimeType);
+      res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true);
+      if (!res.ok && res.status === 400) {
+        const errPreview = await res.clone().text().catch(() => '');
+        if (errPreview.toLowerCase().includes('thinking')) {
+          res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false);
+        }
+      }
     }
   }
 
@@ -447,11 +470,12 @@ async function callGeminiVision(
     } catch {
       apiErrorMsg = rawErr.slice(0, 200);
     }
-    console.error(`Gemini vision failed (HTTP ${res.status}, model=${activeModel}):`, apiErrorMsg || rawErr.slice(0, 300));
+    console.error(`Gemini ${mediaKind} failed (HTTP ${res.status}, model=${activeModel}):`, apiErrorMsg || rawErr.slice(0, 300));
 
     const lowerMsg = apiErrorMsg.toLowerCase();
+    const featureLabel = mediaKind === 'audio' ? 'AI voice capture' : 'AI scanner';
     if (res.status === 429 || lowerMsg.includes('quota') || lowerMsg.includes('resource_exhausted')) {
-      throw new Error('The AI scanner is briefly busy or over quota. Wait 15 seconds and tap Scan again.');
+      throw new Error(`The ${featureLabel} is briefly busy or over quota. Wait 15 seconds and try again.`);
     }
     if (
       res.status === 401 ||
@@ -459,18 +483,18 @@ async function callGeminiVision(
       lowerMsg.includes('api key') ||
       lowerMsg.includes('api_key_invalid')
     ) {
-      throw new Error('AI scanner API key was rejected by Gemini. Please verify GEMINI_API_KEY in your server environment.');
+      throw new Error(`${featureLabel} API key was rejected by Gemini. Please verify GEMINI_API_KEY in your server environment.`);
     }
     if (res.status === 404) {
-      throw new Error(`AI scanner model (${activeModel}) was not found. Please check AI_NOTEBOOK_MODEL.`);
+      throw new Error(`${featureLabel} model (${activeModel}) was not found. Please check AI_NOTEBOOK_MODEL.`);
     }
     if (res.status >= 500) {
-      throw new Error('The AI scanner service is temporarily overloaded. Please wait a moment and try again.');
+      throw new Error(`The ${featureLabel} service is temporarily overloaded. Please wait a moment and try again.`);
     }
     throw new Error(
       apiErrorMsg
-        ? `AI scanner could not process this image (${res.status}): ${apiErrorMsg.slice(0, 160)}`
-        : `Could not process this notebook photo right now (HTTP ${res.status}).`
+        ? `${featureLabel} could not process this ${mediaKind} (${res.status}): ${apiErrorMsg.slice(0, 160)}`
+        : `Could not process this ${mediaKind} right now (HTTP ${res.status}).`
     );
   }
 
@@ -484,7 +508,7 @@ async function callGeminiVision(
   };
 
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  if (!text) throw new Error('Gemini returned an empty response for this notebook image.');
+  if (!text) throw new Error(`Gemini returned an empty response for this ${mediaKind}.`);
 
   return {
     text,
@@ -497,6 +521,14 @@ async function callGeminiVision(
         }
       : undefined,
   };
+}
+
+async function callGeminiVision(
+  config: NotebookProviderConfig,
+  base64Data: string,
+  mimeType: string
+): Promise<{ text: string; tokenUsage?: NotebookExtractionResult['tokenUsage']; usedModel?: string }> {
+  return callGeminiMultimodal(config, EXTRACTION_PROMPT, base64Data, mimeType, 'image');
 }
 
 async function callOpenAiVision(
@@ -657,6 +689,185 @@ export async function extractNotebookClientsFromImage(
     clients: normalized.clients,
     provider: config.provider,
     model: effectiveModel,
+    tokenUsage: response.tokenUsage,
+    latencyMs: Date.now() - startedAt,
+  };
+}
+
+export interface VoiceMeasurementExtractionResult {
+  measurements: Record<string, number>;
+  notes: string;
+  lowConfidenceFields: string[];
+  transcript: string;
+  provider: AiNotebookProviderId;
+  model: string;
+  tokenUsage?: NotebookExtractionResult['tokenUsage'];
+  latencyMs: number;
+}
+
+function buildVoiceExtractionPrompt(
+  allowedKeys?: string[],
+  keyLabels?: Record<string, string>
+): string {
+  const fieldList =
+    allowedKeys && allowedKeys.length > 0
+      ? allowedKeys
+          .map((k) => `- "${k}" (${keyLabels?.[k] || k})`)
+          .join('\n')
+      : Object.entries(MEASUREMENT_ALIASES)
+          .slice(0, 24)
+          .map(([alias, key]) => `- "${key}" (alias: ${alias})`)
+          .join('\n');
+
+  return `You are an expert Nigerian bespoke tailoring assistant listening to a tailor speaking body measurements out loud while measuring a client (Nigerian English, Pidgin, Yoruba/Hausa/Igbo-accented English, e.g. "chest 42", "buba length 34 and half", "lap 24", "sorry make waist 37").
+
+Return ONLY a strict JSON object with this exact shape:
+{
+  "transcript": "Short clean summary of what measurements were spoken",
+  "measurements": {
+    "chest": 42,
+    "waist": 37
+  },
+  "notes": "Any spoken fit notes, posture adjustments, fabric/style preferences, or unmapped measurements (empty string if none)",
+  "lowConfidenceFields": ["array of field keys where the number was mumbled, ambiguous like fifteen vs fifty, or cut off"]
+}
+
+Target measurement fields for this garment (prefer these exact keys):
+${fieldList}
+
+Rules:
+- Ignore shop chatter, greetings, phone calls, and non-measurement speech.
+- If the tailor corrects themselves (e.g. "waist 36... no, make it 37"), keep ONLY the final corrected number (37).
+- Convert spoken fractions ("half", "quarter", "three quarters", "point five") to decimals (e.g. "17 and half" -> 17.5).
+- Map common Nigerian tailoring terms: "lap"/"laps" -> thigh, "hand"/"sleeve" -> sleeveLength, "round sleeve" -> roundSleeve, "back"/"shoulder" -> shoulder, "top length" -> shirtLength, "half length" -> halfLength, "bottom"/"ankle" -> ankle.
+- Only include measurements that were actually spoken. Do NOT guess or invent values.
+- Flag any ambiguous or out-of-range number in lowConfidenceFields so the tailor can verify it.
+- Return ONLY valid JSON with no markdown code fences.`;
+}
+
+export function normalizeVoiceExtractionPayload(
+  rawText: string,
+  allowedKeys?: string[]
+): {
+  transcript: string;
+  measurements: Record<string, number>;
+  notes: string;
+  lowConfidenceFields: string[];
+} {
+  let parsed: {
+    transcript?: unknown;
+    measurements?: unknown;
+    notes?: unknown;
+    lowConfidenceFields?: unknown;
+  };
+  try {
+    parsed = JSON.parse(stripJsonFences(rawText)) as typeof parsed;
+  } catch {
+    throw new Error('Could not understand the voice recording clearly. Please speak slightly closer to the mic and try again.');
+  }
+
+  const allowedSet = allowedKeys && allowedKeys.length > 0 ? new Set(allowedKeys) : null;
+  const measurements: Record<string, number> = {};
+  const unmappedNotes: string[] = [];
+
+  if (parsed.measurements && typeof parsed.measurements === 'object') {
+    for (const [rawKey, rawVal] of Object.entries(parsed.measurements as Record<string, unknown>)) {
+      const numericVal = parseTailorNumber(rawVal);
+      if (numericVal === null) continue;
+
+      // Exact allowed key match first (supports custom garment-specific keys),
+      // then canonical alias lookup.
+      const trimmedKey = rawKey.trim();
+      const canonical = normalizeMeasurementKey(trimmedKey);
+      const resolvedKey =
+        allowedSet && allowedSet.has(trimmedKey)
+          ? trimmedKey
+          : canonical && (!allowedSet || allowedSet.has(String(canonical)))
+          ? String(canonical)
+          : !allowedSet && canonical
+          ? String(canonical)
+          : null;
+
+      if (resolvedKey) {
+        measurements[resolvedKey] = numericVal;
+      } else {
+        unmappedNotes.push(`${trimmedKey}: ${numericVal}`);
+      }
+    }
+  }
+
+  const rawNotes = typeof parsed.notes === 'string' ? parsed.notes.trim() : '';
+  const notes = [rawNotes, unmappedNotes.length > 0 ? unmappedNotes.join(', ') : '']
+    .filter(Boolean)
+    .join(' | ')
+    .slice(0, 400);
+
+  const lowConfidenceFields = Array.isArray(parsed.lowConfidenceFields)
+    ? Array.from(
+        new Set(
+          parsed.lowConfidenceFields
+            .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
+            .map((f) => {
+              const trimmed = f.trim();
+              if (allowedSet && allowedSet.has(trimmed)) return trimmed;
+              return String(normalizeMeasurementKey(trimmed) || trimmed);
+            })
+        )
+      )
+    : [];
+
+  const transcript = typeof parsed.transcript === 'string' ? parsed.transcript.trim().slice(0, 300) : '';
+
+  return { transcript, measurements, notes, lowConfidenceFields };
+}
+
+/**
+ * 1-call Gemini AI Voice Capture entry point: transcribes + maps spoken
+ * measurements (including Nigerian English/Pidgin and self-corrections) into
+ * structured garment fields in a single Flash-tier API call.
+ */
+export async function extractVoiceMeasurementsFromAudio(
+  base64Audio: string,
+  mimeType: string,
+  options?: {
+    allowedKeys?: string[];
+    keyLabels?: Record<string, string>;
+    overrideConfig?: Partial<NotebookProviderConfig>;
+  }
+): Promise<VoiceMeasurementExtractionResult> {
+  const resolved = resolveNotebookProviderConfig();
+  const geminiKey =
+    options?.overrideConfig?.apiKey ||
+    cleanEnvValue(process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY) ||
+    resolved.apiKey;
+
+  const model =
+    options?.overrideConfig?.model ||
+    (resolved.provider === 'gemini' ? resolved.model : DEFAULT_MODELS.gemini);
+
+  if (!geminiKey) {
+    throw new Error('AI voice capture is not configured yet (GEMINI_API_KEY is missing on the server).');
+  }
+
+  const startedAt = Date.now();
+  const prompt = buildVoiceExtractionPrompt(options?.allowedKeys, options?.keyLabels);
+  const response = await callGeminiMultimodal(
+    { provider: 'gemini', model, apiKey: geminiKey },
+    prompt,
+    base64Audio,
+    mimeType,
+    'audio'
+  );
+
+  const normalized = normalizeVoiceExtractionPayload(response.text, options?.allowedKeys);
+
+  return {
+    measurements: normalized.measurements,
+    notes: normalized.notes,
+    lowConfidenceFields: normalized.lowConfidenceFields,
+    transcript: normalized.transcript,
+    provider: 'gemini',
+    model: response.usedModel || model,
     tokenUsage: response.tokenUsage,
     latencyMs: Date.now() - startedAt,
   };

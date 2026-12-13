@@ -1,8 +1,11 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { triggerHaptic } from '@/lib/haptics';
+import type { SmartCaptureQuotaStatus } from '@/app/actions/notebookImport';
+import type { VoiceCaptureMode } from '@/hooks/useAiVoiceTape';
 import styles from './VoiceTapeHUD.module.css';
 
 interface VoiceTapeHUDProps {
@@ -16,6 +19,21 @@ interface VoiceTapeHUDProps {
   isSupported?: boolean;
   interimTranscript?: string;
   errorMessage?: string | null;
+  // Optional 1-call Gemini AI Voice Capture props (backward compatible)
+  voiceMode?: VoiceCaptureMode;
+  onVoiceModeChange?: (mode: VoiceCaptureMode) => void;
+  aiSupported?: boolean;
+  aiProcessing?: boolean;
+  aiElapsedSeconds?: number;
+  aiMaxSeconds?: number;
+  aiQuota?: SmartCaptureQuotaStatus | null;
+  aiLowConfidenceCount?: number;
+}
+
+function formatTimer(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
 export default function VoiceTapeHUD({
@@ -26,49 +44,157 @@ export default function VoiceTapeHUD({
   isSupported = true,
   interimTranscript,
   errorMessage,
+  voiceMode = 'standard',
+  onVoiceModeChange,
+  aiSupported = false,
+  aiProcessing = false,
+  aiElapsedSeconds = 0,
+  aiMaxSeconds = 180,
+  aiQuota = null,
+  aiLowConfidenceCount = 0,
 }: VoiceTapeHUDProps) {
+  const showModeToggle = Boolean(onVoiceModeChange && aiSupported);
+  const isAiMode = showModeToggle && voiceMode === 'ai';
+  const quotaDepleted = Boolean(aiQuota && !aiQuota.canCapture);
+
   const handleBarToggle = () => {
+    if (aiProcessing) return;
     triggerHaptic('medium');
     onToggleListening();
   };
 
+  const quotaPillText = aiQuota
+    ? aiQuota.monthlyLimit !== null
+      ? `${aiQuota.remaining} of ${aiQuota.monthlyLimit} left`
+      : `${aiQuota.remaining} left today`
+    : null;
+
   const subText = errorMessage
     ? errorMessage
-    : isListening
-      ? interimTranscript
-        ? `Listening: "${interimTranscript}"`
-        : 'Say e.g. "Chest 42, Waist 36, Sleeve 25"'
-      : isSupported
-        ? 'Tap to speak measurements while holding tape'
-        : 'Voice not supported on this browser (use the fields below)';
+    : aiProcessing
+      ? 'Extracting measurements from your recording...'
+      : isAiMode
+        ? isListening
+          ? `Speak naturally (${formatTimer(aiElapsedSeconds)} / ${formatTimer(aiMaxSeconds)}) — tap Stop & Fill when done`
+          : 'Tap to record all measurements in one go, then tap Stop to auto-fill'
+        : isListening
+          ? interimTranscript
+            ? `Listening: "${interimTranscript}"`
+            : 'Say e.g. "Chest 42, Waist 36, Sleeve 25"'
+          : isSupported
+            ? 'Tap to speak measurements while holding tape'
+            : 'Voice not supported on this browser (use the fields below)';
+
+  const titleText = aiProcessing
+    ? 'AI Voice Processing'
+    : isAiMode
+      ? isListening
+        ? 'AI Voice Recording'
+        : 'AI Voice Capture'
+      : isListening
+        ? 'Voice Tape Active'
+        : 'Hands-Free Voice Tape';
+
+  const badgeText = aiProcessing
+    ? 'Extracting...'
+    : isAiMode
+      ? isListening
+        ? `Stop & Fill · ${formatTimer(aiElapsedSeconds)}`
+        : quotaPillText || 'AI Ready'
+      : isListening
+        ? 'Listening'
+        : 'Free · Live';
 
   return (
     <div className={styles.hudWrap}>
+      {showModeToggle && (
+        <div className={styles.modeRow}>
+          <div className={styles.modeToggle} role="tablist" aria-label="Voice capture mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={voiceMode === 'ai'}
+              disabled={isListening || aiProcessing || quotaDepleted}
+              className={`${styles.modeBtn} ${voiceMode === 'ai' ? styles.modeBtnActive : ''}`}
+              onClick={() => onVoiceModeChange?.('ai')}
+            >
+              <Symbol name="auto_awesome" size={13} />
+              <span>AI Voice</span>
+              {aiQuota && (
+                <span className={styles.modeCount}>
+                  {aiQuota.remaining}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={voiceMode === 'standard'}
+              disabled={isListening || aiProcessing}
+              className={`${styles.modeBtn} ${voiceMode === 'standard' ? styles.modeBtnActive : ''}`}
+              onClick={() => onVoiceModeChange?.('standard')}
+            >
+              <Symbol name="mic" size={13} />
+              <span>Standard Mic</span>
+            </button>
+          </div>
+
+          {aiLowConfidenceCount > 0 && (
+            <span className={styles.verifyHint} role="status">
+              <Symbol name="warning" size={13} />
+              <span>Verify {aiLowConfidenceCount} amber {aiLowConfidenceCount === 1 ? 'field' : 'fields'}</span>
+            </span>
+          )}
+        </div>
+      )}
+
       <div
-        className={`${styles.voiceBar} ${isListening ? styles.voiceBarListening : ''}`}
+        className={`${styles.voiceBar} ${isListening ? styles.voiceBarListening : ''} ${aiProcessing ? styles.voiceBarProcessing : ''}`}
         onClick={handleBarToggle}
       >
         <div className={styles.voiceLeft}>
           <button
             type="button"
             className={`${styles.micBtn} ${isListening ? styles.micBtnActive : ''}`}
+            disabled={aiProcessing}
             onClick={(e) => {
               e.stopPropagation();
               handleBarToggle();
             }}
-            title={isListening ? 'Stop Voice Tape' : 'Start Voice Tape Dictation'}
-            aria-label={isListening ? 'Stop Voice Tape' : 'Start Voice Tape Dictation'}
+            title={
+              aiProcessing
+                ? 'Processing AI Voice'
+                : isListening
+                  ? isAiMode
+                    ? 'Stop and fill measurements'
+                    : 'Stop Voice Tape'
+                  : isAiMode
+                    ? 'Start AI Voice Capture'
+                    : 'Start Voice Tape Dictation'
+            }
+            aria-label={
+              aiProcessing
+                ? 'Processing AI Voice'
+                : isListening
+                  ? isAiMode
+                    ? 'Stop and fill measurements'
+                    : 'Stop Voice Tape'
+                  : isAiMode
+                    ? 'Start AI Voice Capture'
+                    : 'Start Voice Tape Dictation'
+            }
           >
-            <Symbol name={isListening ? 'mic' : 'mic_none'} size={18} />
+            <Symbol
+              name={aiProcessing ? 'sync' : isListening ? (isAiMode ? 'stop' : 'mic') : isAiMode ? 'auto_awesome' : 'mic_none'}
+              size={18}
+            />
           </button>
 
           <div className={styles.voiceInfo}>
             <div className={styles.voiceTitleRow}>
-              <span className={styles.voiceTitle}>
-                {isListening ? 'Voice Tape Active' : 'Hands-Free Voice Tape'}
-              </span>
+              <span className={styles.voiceTitle}>{titleText}</span>
               <span className={`${styles.statusBadge} ${isListening ? styles.statusBadgeLive : ''}`}>
-                {isListening ? 'Listening' : 'Tap to Speak'}
+                {badgeText}
               </span>
             </div>
             <span
@@ -82,7 +208,7 @@ export default function VoiceTapeHUD({
         </div>
 
         <div className={styles.voiceRightActions} onClick={(e) => e.stopPropagation()}>
-          {lastCapture && (
+          {lastCapture && !isAiMode && (
             <div className={styles.voiceCapturePill}>
               <span>
                 {lastCapture.label}: {lastCapture.value}″
@@ -102,6 +228,21 @@ export default function VoiceTapeHUD({
           )}
         </div>
       </div>
+
+      {showModeToggle && quotaDepleted && aiQuota && (
+        <div className={styles.quotaBanner} role="status">
+          <span className={styles.quotaBannerText}>
+            {aiQuota.blockedReason === 'monthly_limit' && aiQuota.monthlyLimit !== null
+              ? `0 of ${aiQuota.monthlyLimit} Smart Captures left this month — using Standard Mic.`
+              : `Daily Smart Capture limit (${aiQuota.dailyLimit}/day) reached — using Standard Mic (resets in 24h).`}
+          </span>
+          {aiQuota.tier === 'free' && (
+            <Link href="/settings/billing" className={styles.quotaUpgradeLink}>
+              Upgrade to Pro
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

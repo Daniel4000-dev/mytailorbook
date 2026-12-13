@@ -291,3 +291,25 @@
     box-shadow: none;
   }
 }
+
+.measureCardAmber {
+  border-color: rgba(245, 158, 11, 0.65) !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+}
+
+.verifyTag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+
+:global([data-theme='dark']) .verifyTag {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fbbf24;
+}
