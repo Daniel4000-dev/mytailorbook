@@ -63,7 +63,8 @@ export async function completeOnboarding(
   businessMode?: string,
   weeklyCapacity?: string,
   rtwSourcingMethod?: string,
-  monthlyRevenueTarget?: number
+  monthlyRevenueTarget?: number,
+  marketingOptIn?: boolean
 ): Promise<{ error?: string }> {
   const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -158,8 +159,68 @@ export async function completeOnboarding(
     return { error: formatUserFriendlyError(profileError, 'Could not finish setting up your profile — please try again.') };
   }
 
+  // Persist marketing email consent to both auth user_metadata (for immediate reads)
+  // and profiles (best-effort for migration 0075 broadcast filtering).
+  const finalOptIn =
+    marketingOptIn !== undefined
+      ? Boolean(marketingOptIn)
+      : Boolean(user.user_metadata?.marketing_opt_in);
+  const optInAt = finalOptIn
+    ? (typeof user.user_metadata?.marketing_opt_in_at === 'string'
+        ? user.user_metadata.marketing_opt_in_at
+        : new Date().toISOString())
+    : null;
+
+  if (marketingOptIn !== undefined) {
+    await supabase.auth.updateUser({
+      data: {
+        marketing_opt_in: finalOptIn,
+        marketing_opt_in_at: optInAt,
+      },
+    });
+  }
+
+  await admin
+    .from('profiles')
+    .update({ marketing_opt_in: finalOptIn, marketing_opt_in_at: optInAt })
+    .eq('id', user.id);
+
   await attributeReferral(admin, orgId);
   return {};
+}
+
+/** Updates the signed-in user's marketing email consent preference (opt-in / opt-out).
+ *  Writes to auth user_metadata (primary source of truth) and mirrors best-effort to
+ *  `profiles.marketing_opt_in` + `marketing_opt_in_at` (migration 0075). */
+export async function updateMarketingConsentAction(
+  optIn: boolean
+): Promise<{ success: true; marketingOptIn: boolean; marketingOptInAt: string | null } | { error: string }> {
+  const supabase = await createClient();
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    return { error: 'Not signed in' };
+  }
+
+  const normalized = Boolean(optIn);
+  const optInAt = normalized ? new Date().toISOString() : null;
+
+  const { error: authErr } = await supabase.auth.updateUser({
+    data: {
+      marketing_opt_in: normalized,
+      marketing_opt_in_at: optInAt,
+    },
+  });
+  if (authErr) {
+    return { error: formatUserFriendlyError(authErr, 'Could not save your email preference right now.') };
+  }
+
+  const admin = createAdminClient();
+  await admin
+    .from('profiles')
+    .update({ marketing_opt_in: normalized, marketing_opt_in_at: optInAt })
+    .eq('id', user.id);
+
+  return { success: true, marketingOptIn: normalized, marketingOptInAt: optInAt };
 }
 
 /**

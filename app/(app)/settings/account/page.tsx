@@ -14,7 +14,7 @@ import Button from '@/components/ui/Button/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog/ConfirmDialog';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { ExportDataButton, AccountDangerZone } from '@/components/settings/AccountDangerZone';
-import { leaveWorkshopForOwnShopAction } from '@/app/auth-actions';
+import { leaveWorkshopForOwnShopAction, updateMarketingConsentAction } from '@/app/auth-actions';
 import PushNotificationToggle from '../_components/PushNotificationToggle';
 import NotificationPreferencesCard from '../_components/NotificationPreferencesCard';
 import { compressImage } from '@/lib/compressImage';
@@ -36,6 +36,34 @@ export default function AccountSettingsPage() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showStartOwnShopConfirm, setShowStartOwnShopConfirm] = useState(false);
   const [leavingWorkshop, setLeavingWorkshop] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState<boolean>(Boolean(user?.marketingOptIn));
+  const [savingMarketing, setSavingMarketing] = useState(false);
+
+  const handleToggleMarketingConsent = async () => {
+    const nextValue = !marketingOptIn;
+    setMarketingOptIn(nextValue);
+    setSavingMarketing(true);
+    try {
+      const res = await updateMarketingConsentAction(nextValue);
+      if ('error' in res) {
+        setMarketingOptIn(!nextValue);
+        showToast(res.error, 'error');
+        return;
+      }
+      await refreshProfile();
+      showToast(
+        nextValue
+          ? 'Subscribed to MyStitchBook product updates and tips'
+          : 'Unsubscribed from product update emails',
+        'success'
+      );
+    } catch (err) {
+      setMarketingOptIn(!nextValue);
+      showToast(err instanceof Error ? err.message : 'Could not update email preference', 'error');
+    } finally {
+      setSavingMarketing(false);
+    }
+  };
 
   const handleLeaveForOwnShop = async () => {
     setLeavingWorkshop(true);
@@ -136,6 +164,47 @@ export default function AccountSettingsPage() {
         {/* Noise & Automated Reminder Control */}
         <div className={styles.groupCard}>
           <NotificationPreferencesCard />
+        </div>
+
+        {/* Email Updates & Marketing Consent Control */}
+        <div className={styles.groupCard} data-testid="marketing-email-preferences-card">
+          <label
+            htmlFor="account-marketing-opt-in"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '14px',
+              padding: '16px',
+              cursor: savingMarketing ? 'not-allowed' : 'pointer',
+              opacity: savingMarketing ? 0.7 : 1,
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '14px', color: 'var(--sf-text-primary)' }}>
+                <Symbol name="mail" size={18} />
+                <span>Product Updates &amp; Tailoring Tips</span>
+              </div>
+              <span style={{ fontSize: '12px', color: 'var(--sf-text-secondary)', lineHeight: 1.45 }}>
+                Receive occasional product updates, tailoring tips, and offers from MyStitchBook by email. Unsubscribe anytime.
+              </span>
+            </div>
+            <input
+              id="account-marketing-opt-in"
+              type="checkbox"
+              checked={marketingOptIn}
+              disabled={savingMarketing}
+              onChange={handleToggleMarketingConsent}
+              aria-label="Receive product updates and tailoring tips by email"
+              style={{
+                width: '20px',
+                height: '20px',
+                flexShrink: 0,
+                accentColor: 'var(--sf-brand-primary)',
+                cursor: savingMarketing ? 'not-allowed' : 'pointer',
+              }}
+            />
+          </label>
         </div>
 
         {/* Non-Owner Team Member Graduation Card */}

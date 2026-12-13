@@ -258,3 +258,32 @@
 .googleIcon {
   flex-shrink: 0;
 }
+
+.consentRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 1rem;
+  margin-bottom: 0.25rem;
+  padding: 10px 12px;
+  border-radius: var(--sf-radius-sm);
+  background: var(--sf-bg-subtle);
+  border: 1px solid var(--sf-border-light);
+  cursor: pointer;
+  user-select: none;
+}
+
+.consentCheckbox {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--sf-brand-primary);
+  cursor: pointer;
+}
+
+.consentText {
+  font-size: var(--sf-text-xs);
+  line-height: 1.5;
+  color: var(--sf-text-secondary);
+}

@@ -257,6 +257,8 @@ export interface User {
   avatarUrl?: string;
   payrollType?: 'piece_rate' | 'percentage' | 'salary' | 'none';
   payrollAmount?: number;
+  marketingOptIn?: boolean;
+  marketingOptInAt?: string;
   createdAt: string;
 }
 

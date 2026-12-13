@@ -192,7 +192,9 @@ export default function OnboardingPage() {
         isGoogleAccount ? data.name : undefined,
         data.businessMode,
         data.weeklyCapacity,
-        data.rtwSourcingMethod
+        data.rtwSourcingMethod,
+        undefined,
+        isGoogleAccount ? Boolean(data.marketingOptIn) : undefined
       );
 
       if (result?.error) {
@@ -698,6 +700,46 @@ export default function OnboardingPage() {
                     ))}
                   </div>
                 </div>
+
+                {isGoogleAccount && (
+                  <label
+                    htmlFor="onboarding-marketing-opt-in"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '10px',
+                      marginTop: '14px',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--sf-radius-sm)',
+                      background: 'var(--sf-bg-subtle)',
+                      border: '1px solid var(--sf-border-light)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      id="onboarding-marketing-opt-in"
+                      type="checkbox"
+                      style={{
+                        width: '18px',
+                        height: '18px',
+                        marginTop: '2px',
+                        flexShrink: 0,
+                        accentColor: 'var(--sf-brand-primary)',
+                        cursor: 'pointer',
+                      }}
+                      {...register('marketingOptIn')}
+                    />
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        lineHeight: 1.5,
+                        color: 'var(--sf-text-secondary)',
+                      }}
+                    >
+                      Send me product updates, tailoring tips, and occasional offers from MyStitchBook. You can unsubscribe anytime.
+                    </span>
+                  </label>
+                )}
 
                 <div className={styles.actionsRow}>
                   <button

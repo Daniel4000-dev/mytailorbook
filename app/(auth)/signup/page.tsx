@@ -37,6 +37,9 @@ export default function SignupPage() {
     formState: { errors },
   } = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
+    defaultValues: {
+      marketingOptIn: false,
+    },
   });
 
   const emailWatcher = watch('email');
@@ -88,7 +91,12 @@ export default function SignupPage() {
     setSubmitting(true);
     try {
       const normalizedEmail = data.email.trim();
-      const { needsEmailConfirmation } = await signup(data.name, normalizedEmail, data.password);
+      const { needsEmailConfirmation } = await signup(
+        data.name,
+        normalizedEmail,
+        data.password,
+        Boolean(data.marketingOptIn)
+      );
       if (needsEmailConfirmation) {
         setSubmittedEmail(normalizedEmail);
         setResendNotice('');
@@ -280,6 +288,19 @@ export default function SignupPage() {
           />
           {errors.confirmPw && <div className={styles.errorText}>{errors.confirmPw.message}</div>}
         </div>
+
+        {/* Optional Marketing Email Consent */}
+        <label className={styles.consentRow} htmlFor="marketingOptIn">
+          <input
+            id="marketingOptIn"
+            type="checkbox"
+            className={styles.consentCheckbox}
+            {...register('marketingOptIn')}
+          />
+          <span className={styles.consentText}>
+            Send me product updates, tailoring tips, and occasional offers from MyStitchBook. You can unsubscribe anytime.
+          </span>
+        </label>
 
         {/* Primary Submit Button */}
         <button

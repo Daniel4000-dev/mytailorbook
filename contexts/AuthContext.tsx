@@ -34,7 +34,12 @@ interface AuthContextValue {
   /** Returns whether Supabase actually requires clicking an email link before
    *  login works — this depends on the project's "Confirm email" setting,
    *  so the signup page can adapt without any code changes later. */
-  signup: (name: string, email: string, password: string) => Promise<{ needsEmailConfirmation: boolean }>;
+  signup: (
+    name: string,
+    email: string,
+    password: string,
+    marketingOptIn?: boolean
+  ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithGoogle: () => Promise<void>;
   logout: () => void;
   resetPassword: (email: string) => Promise<void>;
@@ -103,6 +108,7 @@ function isSameUser(a: User | null, b: User): boolean {
     a.orgId === b.orgId &&
     a.active === b.active &&
     a.avatarUrl === b.avatarUrl &&
+    Boolean(a.marketingOptIn) === Boolean(b.marketingOptIn) &&
     a.createdAt === b.createdAt
   );
 }
@@ -142,8 +148,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const result = await loadUserProfile(supabase, session.user.id, session.user.email!);
       if (result.status === 'found') {
-        userRef.current = result.user;
-        setUser((prev) => (isSameUser(prev, result.user) ? prev : result.user));
+        const enrichedUser: User = {
+          ...result.user,
+          marketingOptIn: Boolean(session.user.user_metadata?.marketing_opt_in),
+          marketingOptInAt:
+            typeof session.user.user_metadata?.marketing_opt_in_at === 'string'
+              ? session.user.user_metadata.marketing_opt_in_at
+              : undefined,
+        };
+        userRef.current = enrichedUser;
+        setUser((prev) => (isSameUser(prev, enrichedUser) ? prev : enrichedUser));
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         // A real session with a profile means we're logged in, not logging
@@ -194,19 +208,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [supabase]);
 
   const signup = useCallback(
-    async (name: string, email: string, password: string) => {
+    async (name: string, email: string, password: string, marketingOptIn: boolean = false) => {
       setLoading(true);
       try {
         // Shop creation now happens entirely in onboarding (see
         // app/onboarding/page.tsx + completeOnboarding) — signup only
-        // creates the bare auth account, carrying `name` through in user
-        // metadata so onboarding can pre-fill it without asking again.
+        // creates the bare auth account, carrying `name` and optional
+        // marketing consent through in user metadata.
+        const optedIn = Boolean(marketingOptIn);
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             emailRedirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.onboarding)}`,
-            data: { name },
+            data: {
+              name,
+              marketing_opt_in: optedIn,
+              marketing_opt_in_at: optedIn ? new Date().toISOString() : null,
+            },
           },
         });
         if (error) throw new Error(formatUserFriendlyError(error, 'Could not create your account. Please try again.'));

@@ -12,6 +12,7 @@ export const signupSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   confirmPw: z.string().min(1, 'Please confirm your password'),
+  marketingOptIn: z.boolean().optional(),
 }).refine((data) => data.password === data.confirmPw, {
   message: "Passwords don't match",
   path: ['confirmPw'],
@@ -67,6 +68,7 @@ export const onboardingSchema = z.object({
   monthlyRevenueTarget: z.number().optional(),
   teamSize: z.string().optional(),
   apprenticeNames: z.string().optional(),
+  marketingOptIn: z.boolean().optional(),
 });
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
