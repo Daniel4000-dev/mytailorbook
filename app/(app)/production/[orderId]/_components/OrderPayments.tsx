@@ -55,7 +55,11 @@ export default function OrderPayments({
   const [method, setMethod] = useState<PaymentMethod>('transfer');
   const [note, setNote] = useState('');
 
-  const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0) || initialAmountPaid;
+  const [paymentsLoaded, setPaymentsLoaded] = useState(false);
+  const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
+  const totalPaid = paymentsLoaded && payments.length > 0
+    ? Math.max(paymentsSum, initialAmountPaid)
+    : initialAmountPaid;
   const balance = Math.max(0, totalBill - totalPaid);
 
   async function handleToggleMute(e: React.MouseEvent) {
@@ -79,10 +83,10 @@ export default function OrderPayments({
   }
 
   useEffect(() => {
-    if (isOpen && payments.length === 0) {
+    if (isOpen) {
       loadPayments();
     }
-  }, [isOpen]);
+  }, [isOpen, initialAmountPaid]);
 
   async function loadPayments() {
     setLoading(true);
@@ -91,6 +95,7 @@ export default function OrderPayments({
       showToast(error, 'error');
     } else if (data) {
       setPayments(data);
+      setPaymentsLoaded(true);
     }
     setLoading(false);
   }
@@ -108,7 +113,9 @@ export default function OrderPayments({
 
     // Calculate overpayment (only for non-store-credit methods) using the same
     // single source of truth as the displayed balance (never double-counting initialAmountPaid).
-    const currentTotalPaid = payments.reduce((sum, p) => sum + p.amount, 0) || initialAmountPaid;
+    const currentTotalPaid = paymentsLoaded && payments.length > 0
+      ? Math.max(payments.reduce((sum, p) => sum + p.amount, 0), initialAmountPaid)
+      : initialAmountPaid;
     const currentBalance = Math.max(0, totalBill - currentTotalPaid);
     const overpayment = (method !== 'store_credit' && numAmount > currentBalance) ? numAmount - currentBalance : 0;
 
@@ -139,11 +146,17 @@ export default function OrderPayments({
       }
 
       if (data) {
+        const hadNoPriorRows = payments.length === 0;
         const newPayments = [data, ...payments];
         setPayments(newPayments);
+        setPaymentsLoaded(true);
         setAmount('');
         setNote('');
-        const newTotal = newPayments.reduce((sum, p) => sum + p.amount, 0);
+        const ledgerTotal = newPayments.reduce((sum, p) => sum + p.amount, 0);
+        // Preserve legacy/offline deposit if no prior payment rows existed yet
+        const newTotal = hadNoPriorRows && initialAmountPaid > 0
+          ? initialAmountPaid + numAmount
+          : Math.max(ledgerTotal, initialAmountPaid + numAmount);
         onPaymentAdded(newTotal);
         if (overpayment <= 0) {
           showToast('Payment logged successfully', 'success');

@@ -21,12 +21,25 @@ export async function addPayment(
   const { data: profile } = await supabase.from('profiles').select('org_id, shop_id').eq('id', userData.user.id).single();
   if (!profile?.shop_id) return { error: 'No active shop context' };
 
+  // Resolve the order's actual shop_id so multi-branch payments always land in the
+  // right branch's cash register (/reconciliation), not just the user's home branch.
+  const { data: orderRow, error: orderFetchErr } = await supabase
+    .from('orders')
+    .select('id, shop_id, deposit_paid')
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (orderFetchErr || !orderRow) {
+    return { error: 'Order not found or not accessible.' };
+  }
+
+  const targetShopId = orderRow.shop_id || profile.shop_id;
   const safePaymentId =
     typeof clientPaymentId === 'string' && UUID_RE.test(clientPaymentId) ? clientPaymentId : undefined;
 
   const row = {
     ...(safePaymentId ? { id: safePaymentId } : {}),
-    shop_id: profile.shop_id,
+    shop_id: targetShopId,
     order_id: orderId,
     amount,
     method,
@@ -79,17 +92,19 @@ export async function addPayment(
 
   // Only increment orders.deposit_paid when a brand-new payment row was actually inserted
   // so retried / replayed submissions can never double-count paid balances.
+  let updatedDepositPaid = orderRow.deposit_paid || 0;
   if (wasNewlyInserted) {
-    const { data: orderData } = await supabase.from('orders').select('deposit_paid').eq('id', orderId).single();
-    const currentPaid = orderData?.deposit_paid || 0;
+    const { data: freshOrder } = await supabase.from('orders').select('deposit_paid').eq('id', orderId).single();
+    const currentPaid = freshOrder?.deposit_paid ?? updatedDepositPaid;
+    updatedDepositPaid = currentPaid + amount;
 
     await supabase
       .from('orders')
-      .update({ deposit_paid: currentPaid + amount })
+      .update({ deposit_paid: updatedDepositPaid })
       .eq('id', orderId);
   }
 
-  return { data };
+  return { data, updatedDepositPaid };
 }
 
 export async function getOrderPayments(orderId: string): Promise<{ data: Payment[] | null; error?: string }> {

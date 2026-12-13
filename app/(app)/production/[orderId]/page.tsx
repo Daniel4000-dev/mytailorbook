@@ -35,7 +35,7 @@ import { recordHandoverSinglePayment, recordHandoverSplitPayment } from '@/lib/h
 import type { Order, OrderStatus, OrderPhoto, OrderComment, Priority, PaymentMethod } from '@/lib/types';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import { compressImage } from '@/lib/compressImage';
-import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, FREE_ORDER_INSPIRATION_PHOTO_LIMIT, PREMIUM_STATUSES } from '@/lib/subscription';
+import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, FREE_ORDER_INSPIRATION_PHOTO_LIMIT, hasActiveProAccess } from '@/lib/subscription';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import OrderMeasurementsSheet from './_components/OrderMeasurementsSheet';
 import WhatsAppOptionsSheet from './_components/WhatsAppOptionsSheet';
@@ -60,7 +60,7 @@ export default function OrderDetailPage() {
   const { user } = useAuth();
   const userRole = user?.role || 'Staff';
   const isOwnerView = isOwnerLikeRole(userRole);
-  const { orders, customers, staffMembers, currentShop, isLoaded, updateOrderStatus, updateOrder, deleteOrder, exceptions, logException, resolveException } = useData();
+  const { orders, customers, staffMembers, currentShop, shops, isLoaded, updateOrderStatus, updateOrder, deleteOrder, exceptions, logException, resolveException } = useData();
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
   const [activeTab, setActiveTab] = useState<DetailTab>('spec');
@@ -588,7 +588,9 @@ export default function OrderDetailPage() {
     setSavingEdit(true);
     try {
       const assignee = (staffMembers || []).find((s) => s && s.uid === editAssignedTo);
-      updateOrder(order.id, {
+      const parsedMaterialCost = parseInt(editMaterialCost.replace(/,/g, ''), 10);
+      const parsedOtherCosts = parseInt(editOtherCosts.replace(/,/g, ''), 10);
+      await updateOrder(order.id, {
         // Pass '' rather than undefined for "cleared" fields — the update
         // mapper treats undefined as "leave unchanged", so undefined here
         // would silently fail to actually clear the due date/assignee.
@@ -598,9 +600,13 @@ export default function OrderDetailPage() {
         assignedToName: assignee?.name || '',
         totalBill: parseInt(editTotalBill.replace(/,/g, '')) || 0,
         materialSuppliedBy: editMaterialSuppliedBy,
+        materialCost: Number.isFinite(parsedMaterialCost) && parsedMaterialCost >= 0 ? parsedMaterialCost : 0,
+        otherCosts: Number.isFinite(parsedOtherCosts) && parsedOtherCosts >= 0 ? parsedOtherCosts : 0,
       });
       setIsEditing(false);
       showToast('Order updated', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update order', 'error');
     } finally {
       setSavingEdit(false);
     }
@@ -632,7 +638,8 @@ export default function OrderDetailPage() {
     }
   };
 
-  const isPremium = !!currentShop && PREMIUM_STATUSES.includes(currentShop.subscriptionStatus);
+  const billingShop = (shops ?? []).find((s) => s.isPrimary) ?? currentShop;
+  const isPremium = hasActiveProAccess(billingShop);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;

@@ -217,9 +217,12 @@ export default function CollectionsPage() {
     }
 
     let error: string | undefined;
+    let serverDepositPaid: number | undefined;
     if (!isDemoMode) {
-      const res = await addPayment(debtor.order.id, numAmount, method, note);
+      const paymentId = crypto.randomUUID();
+      const res = await addPayment(debtor.order.id, numAmount, method, note, paymentId);
       error = res.error;
+      serverDepositPaid = res.updatedDepositPaid;
     }
 
     if (error) {
@@ -227,7 +230,7 @@ export default function CollectionsPage() {
       return false;
     }
 
-    const newDeposit = (debtor.order.depositPaid || 0) + numAmount;
+    const newDeposit = serverDepositPaid ?? ((debtor.order.depositPaid || 0) + numAmount);
     await updateOrder(debtor.order.id, { depositPaid: newDeposit });
 
     const remaining = debtor.order.totalBill - newDeposit;
