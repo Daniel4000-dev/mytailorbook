@@ -114,6 +114,7 @@ export default function UnifiedNewOrderForm() {
   const [savingCustomer, setSavingCustomer] = useState(false);
   const [isContactPickerSupported, setIsContactPickerSupported] = useState(false);
   const hasAutoOpenedInlineRef = useRef(false);
+  const hasAppliedCustomerParamRef = useRef(false);
   const hasAppliedRepeatOrderRef = useRef(false);
 
   useEffect(() => {
@@ -163,16 +164,21 @@ export default function UnifiedNewOrderForm() {
     setShowInlineNewCustomer(true);
   };
 
-  // Pre-select if customer query param is passed
+  // Pre-select if customer query param is passed (once on initial load so clicking
+  // "Change" to repeat an order for another client never snaps back to the original client)
   useEffect(() => {
     const custId = searchParams.get('customer');
-    if (custId && customers.length > 0 && !selectedCustomer) {
+    if (custId && customers.length > 0 && !selectedCustomer && !hasAppliedCustomerParamRef.current) {
       const match = customers.find((c) => c.id === custId);
-      if (match) setSelectedCustomer(match);
+      if (match) {
+        hasAppliedCustomerParamRef.current = true;
+        setSelectedCustomer(match);
+      }
     } else if (!custId && !selectedCustomer) {
       const nameParam = searchParams.get('customerName') || searchParams.get('clientName');
       const phoneParam = searchParams.get('phone');
-      if (nameParam || phoneParam) {
+      if ((nameParam || phoneParam) && !hasAppliedCustomerParamRef.current) {
+        hasAppliedCustomerParamRef.current = true;
         setShowInlineNewCustomer(true);
         if (nameParam) setNewCustomerName(nameParam);
         if (phoneParam) setNewCustomerPhone(phoneParam);

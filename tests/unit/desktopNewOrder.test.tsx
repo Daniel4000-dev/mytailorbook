@@ -262,4 +262,82 @@ describe('NewOrderPage — Desktop 2-Column Workspace & Option C Sticky Summary 
     render(<NewOrderPage />);
     expect(screen.getByTestId('new-order-skeleton')).toBeTruthy();
   });
+
+  it('allows switching to another customer when repeating an order via ?customer=&repeatOrder= without snapping back', () => {
+    const clientA: Customer = {
+      id: 'cust-a',
+      shopId: 'shop-1',
+      fullName: 'Alhaji Musa',
+      whatsappNumber: '+2348011112222',
+      gender: 'male',
+      measurements: { chest: 44, waist: 38 },
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const clientB: Customer = {
+      id: 'cust-b',
+      shopId: 'shop-1',
+      fullName: 'Chidi Obi',
+      whatsappNumber: '+2348099998888',
+      gender: 'male',
+      measurements: { chest: 40, waist: 34 },
+      createdAt: '2026-02-01T00:00:00.000Z',
+    };
+    const previousOrder: Order = {
+      id: 'ord-repeat-1',
+      shopId: 'shop-1',
+      customerId: 'cust-a',
+      customerName: 'Alhaji Musa',
+      styleName: 'Senator',
+      orderDetails: 'White cashmere Senator with hidden placket',
+      status: 'Delivered',
+      priority: 'normal',
+      totalBill: 65000,
+      depositPaid: 65000,
+      measurements: { chest: 44, waist: 38 },
+      statusHistory: [],
+      createdAt: '2026-03-01T00:00:00.000Z',
+      updatedAt: '2026-03-10T00:00:00.000Z',
+    };
+
+    mockSearchParams = new URLSearchParams('customer=cust-a&repeatOrder=ord-repeat-1');
+    mockDataState = {
+      customers: [clientA, clientB],
+      orders: [previousOrder],
+      staffMembers: [],
+      currentShop: {
+        id: 'shop-1',
+        name: 'Wuse Bespoke',
+        slug: 'wuse-bespoke',
+        ownerUid: 'owner-1',
+        currency: 'NGN',
+        isPrimary: true,
+        subscriptionStatus: 'active',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      addOrderBatch: mockAddOrderBatch,
+      addCustomer: vi.fn(),
+      updateCustomerStyleProfile: vi.fn().mockResolvedValue(undefined),
+      updateCustomerMeasurements: vi.fn().mockResolvedValue(undefined),
+      updateCustomerProfile: vi.fn().mockResolvedValue(undefined),
+      isLoaded: true,
+      refreshShop: vi.fn(),
+    };
+
+    render(<NewOrderPage />);
+
+    // Initially pre-selected Client A
+    expect(screen.getAllByText('Alhaji Musa').length).toBeGreaterThan(0);
+
+    // Click "Change" to clear Client A — must NOT snap back to Client A
+    const changeBtn = screen.getByRole('button', { name: /Change/i });
+    fireEvent.click(changeBtn);
+
+    // Pick Client B from the client list
+    const clientBBtn = screen.getByText('Chidi Obi');
+    fireEvent.click(clientBBtn);
+
+    const summaryRail = screen.getByLabelText('Live order summary');
+    expect(within(summaryRail).getByText('Chidi Obi')).toBeTruthy();
+    expect(within(summaryRail).getAllByText(/65,000/).length).toBeGreaterThan(0);
+  });
 });
