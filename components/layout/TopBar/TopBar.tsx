@@ -84,37 +84,37 @@ export default function TopBar({
       title={xpEnabled ? `Shop Profile • Tier: ${currentTier.name} (${xp} XP)` : 'Shop Profile & Settings'}
       aria-label={xpEnabled ? `Shop Profile • Tier: ${currentTier.name} (${xp} XP)` : 'Shop Profile & Settings'}
     >
-      <div
-        className={styles.brandLogoWrapper}
-        style={
-          xpEnabled
-            ? {
-                ['--tier-color' as string]: currentTier.color,
-              }
-            : undefined
-        }
-      >
-        <SeasonalLogoWrap size="md">
+      <SeasonalLogoWrap size="md">
+        <div
+          className={styles.brandLogoWrapper}
+          style={
+            xpEnabled
+              ? {
+                  ['--tier-color' as string]: currentTier.color,
+                }
+              : undefined
+          }
+        >
           <BrandIcon className={styles.brandLogoImg} alt="MyStitchBook" />
-        </SeasonalLogoWrap>
-        {xpEnabled && (
-          <span
-            className={styles.tierNeedleBadge}
-            style={{ backgroundColor: currentTier.color }}
-            title={`Tier: ${currentTier.name} (${xp} XP) - View Tailor Challenge`}
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setIsChallengeModalOpen(true);
-            }}
-            role="button"
-            tabIndex={0}
-            aria-label={`Tier: ${currentTier.name} (${xp} XP)`}
-          >
-            <Symbol name="needle" size={10} style={{ color: '#ffffff' }} />
-          </span>
-        )}
-      </div>
+          {xpEnabled && (
+            <span
+              className={styles.tierNeedleBadge}
+              style={{ backgroundColor: currentTier.color }}
+              title={`Tier: ${currentTier.name} (${xp} XP) - View Tailor Challenge`}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsChallengeModalOpen(true);
+              }}
+              role="button"
+              tabIndex={0}
+              aria-label={`Tier: ${currentTier.name} (${xp} XP)`}
+            >
+              <Symbol name="needle" size={10} style={{ color: '#ffffff' }} />
+            </span>
+          )}
+        </div>
+      </SeasonalLogoWrap>
     </Link>
   );
 
