@@ -9,6 +9,7 @@ import { ROUTES } from '@/lib/routes';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import { getStaffDisplayRole } from '@/lib/types';
 import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
+import SeasonalLogoWrap from '@/components/ui/SeasonalLogoWrap/SeasonalLogoWrap';
 import OnlineIndicator from '@/components/ui/OnlineIndicator/OnlineIndicator';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import CustomNavIcon from '@/components/ui/CustomNavIcon/CustomNavIcon';
@@ -143,7 +144,9 @@ export default function DesktopTopNav() {
         <div className={styles.topRowInner}>
           <div className={styles.leftCluster}>
             <Link href={ROUTES.dashboard} className={styles.brandLink} title={shopName}>
-              <BrandIcon alt="MyStitchBook" className={styles.brandLogo} />
+              <SeasonalLogoWrap size="sm">
+                <BrandIcon alt="MyStitchBook" className={styles.brandLogo} />
+              </SeasonalLogoWrap>
             </Link>
             <span className={styles.slash} aria-hidden="true">/</span>
             {isShopLoading ? (
