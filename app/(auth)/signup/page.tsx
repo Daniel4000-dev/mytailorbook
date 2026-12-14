@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
@@ -29,6 +29,15 @@ export default function SignupPage() {
   const [resendError, setResendError] = useState('');
   const [googleLoading, setGoogleLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const termsRowRef = useRef<HTMLLabelElement | null>(null);
+
+  const highlightTermsCheckbox = () => {
+    const row = termsRowRef.current;
+    if (!row) return;
+    row.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    const input = row.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
+    input?.focus();
+  };
 
   const {
     register,
@@ -77,9 +86,15 @@ export default function SignupPage() {
     if (!acceptTermsWatcher) {
       setError('acceptTerms', {
         type: 'manual',
-        message: 'Please confirm you are 18+ and agree to our Terms and Privacy Policy',
+        message: 'Tick this box first to confirm you are 18+ and agree to our Terms and Privacy Policy',
       });
+      highlightTermsCheckbox();
       return;
+    }
+    try {
+      sessionStorage.setItem('mtb_terms_accepted', '1');
+    } catch {
+      // ignore storage restrictions
     }
     setGoogleLoading(true);
     try {
@@ -248,7 +263,11 @@ export default function SignupPage() {
         className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
-          handleSubmit(onSubmit)(e);
+          handleSubmit(onSubmit, (formErrors) => {
+            if (formErrors.acceptTerms) {
+              highlightTermsCheckbox();
+            }
+          })(e);
         }}
       >
         {apiError && <div className={styles.errorBanner}>{apiError}</div>}
@@ -301,11 +320,16 @@ export default function SignupPage() {
 
         {/* Unified Consent Checkboxes (Required 18+/Terms + Optional Marketing) */}
         <div className={styles.consentGroup}>
-          <label className={styles.consentRow} htmlFor="acceptTerms">
+          <label
+            ref={termsRowRef}
+            className={`${styles.consentRow} ${errors.acceptTerms ? styles.consentRowError : ''}`}
+            htmlFor="acceptTerms"
+          >
             <input
               id="acceptTerms"
               type="checkbox"
               className={styles.consentCheckbox}
+              aria-invalid={Boolean(errors.acceptTerms)}
               {...register('acceptTerms')}
             />
             <span className={styles.consentText}>
@@ -317,10 +341,10 @@ export default function SignupPage() {
               <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" className={styles.consentLink}>
                 Privacy Policy
               </Link>
-              .
+              <span className={styles.requiredMark} aria-hidden="true"> *</span>
             </span>
           </label>
-          {errors.acceptTerms && <div className={styles.errorText}>{errors.acceptTerms.message}</div>}
+          {errors.acceptTerms && <div className={styles.errorText} role="alert">{errors.acceptTerms.message}</div>}
 
           <label className={styles.consentRow} htmlFor="marketingOptIn">
             <input

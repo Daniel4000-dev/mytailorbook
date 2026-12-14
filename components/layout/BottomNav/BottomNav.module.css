@@ -1,14 +1,14 @@
-/* Floating glassmorphic pill bottom nav — Instagram/iOS Optics Reference */
+/* Floating glassmorphic pill bottom nav — rock-solid viewport-pinned (no transform/will-change
+   so iOS Safari / mobile WebKit never detaches it during momentum scroll) */
 .nav {
   position: fixed;
-  bottom: 6px;
-  left: 50%;
-  right: auto;
-  transform: translate3d(-50%, 0, 0) scale(1);
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
   width: calc(100% - 24px);
   max-width: 420px;
   height: 58px;
-  margin: 0;
+  margin: 0 auto;
   display: flex;
   justify-content: space-evenly;
   align-items: center;
@@ -21,14 +21,11 @@
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
   z-index: var(--sf-z-sticky);
   opacity: 1;
-  transform-origin: center bottom;
-  will-change: transform, opacity;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease, background-color 0.2s ease, box-shadow 0.28s ease;
+  transition: opacity 0.24s ease, background-color 0.2s ease, box-shadow 0.24s ease;
 }
 
 .nav.navCompact {
-  transform: translate3d(-50%, 4px, 0) scale(0.94);
-  opacity: 0.94;
+  opacity: 0.92;
   box-shadow:
     0 4px 16px rgba(0, 0, 0, 0.12),
     0 1px 3px rgba(0, 0, 0, 0.06);
@@ -36,14 +33,12 @@
 
 @media (hover: hover) and (pointer: fine) {
   .nav.navCompact:hover {
-    transform: translate3d(-50%, 0, 0) scale(1);
     opacity: 1;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
   }
 }
 
 .nav.navCompact:active {
-  transform: translate3d(-50%, 0, 0) scale(1);
   opacity: 1;
   box-shadow: 0 4px 24px rgba(0, 0, 0, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
 }
@@ -55,12 +50,10 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 6px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
   opacity: 1;
-  transform: translate3d(-50%, 0, 0) scale(1);
 }
 
 :global([data-theme='dark']) .nav.navCompact {
-  transform: translate3d(-50%, 4px, 0) scale(0.94);
-  opacity: 0.94;
+  opacity: 0.92;
   box-shadow:
     0 4px 18px rgba(0, 0, 0, 0.35),
     0 1px 3px rgba(0, 0, 0, 0.18);
@@ -68,7 +61,6 @@
 
 :global([data-theme='dark']) .nav.navCompact:hover,
 :global([data-theme='dark']) .nav.navCompact:active {
-  transform: translate3d(-50%, 0, 0) scale(1);
   opacity: 1;
 }
 
@@ -80,12 +72,10 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
     box-shadow: 0 6px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
     opacity: 1;
-    transform: translate3d(-50%, 0, 0) scale(1);
   }
 
   :global(:root:not([data-theme="light"])) .nav.navCompact {
-    transform: translate3d(-50%, 4px, 0) scale(0.94);
-    opacity: 0.94;
+    opacity: 0.92;
     box-shadow:
       0 4px 18px rgba(0, 0, 0, 0.35),
       0 1px 3px rgba(0, 0, 0, 0.18);
@@ -93,7 +83,6 @@
 
   :global(:root:not([data-theme="light"])) .nav.navCompact:hover,
   :global(:root:not([data-theme="light"])) .nav.navCompact:active {
-    transform: translate3d(-50%, 0, 0) scale(1);
     opacity: 1;
   }
 }

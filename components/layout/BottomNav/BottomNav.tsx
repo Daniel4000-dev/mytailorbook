@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -73,9 +74,14 @@ export default function BottomNav() {
   const { user, isOwner, loading } = useAuth();
   const { currentShop, isLoaded } = useData();
   const [isCompact, setIsCompact] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [optimisticPath, setOptimisticPath] = useState<string | null>(null);
   const isCompactRef = useRef(false);
   const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Clear optimistic active state whenever the route successfully commits
   useEffect(() => {
@@ -159,7 +165,7 @@ export default function BottomNav() {
     return true;
   });
 
-  return (
+  const navElement = (
     <nav
       className={`${styles.nav} ${isCompact ? styles.navCompact : ''}`}
       aria-label="Bottom Navigation"
@@ -218,5 +224,12 @@ export default function BottomNav() {
       })}
     </nav>
   );
+
+  // Portal directly onto document.body so no ancestor overflow-x: clip or
+  // transform can ever break position: fixed pinning on iOS Safari / mobile Chrome.
+  if (mounted && typeof document !== 'undefined') {
+    return createPortal(navElement, document.body);
+  }
+  return navElement;
 }
 

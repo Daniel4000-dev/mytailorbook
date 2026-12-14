@@ -137,6 +137,20 @@ export default function OnboardingPage() {
 
   const [showVision, setShowVision] = useState(false);
   const [confirmedShopName, setConfirmedShopName] = useState('');
+  const [googleTermsAccepted, setGoogleTermsAccepted] = useState(false);
+  const [googleTermsError, setGoogleTermsError] = useState('');
+
+  // If the user already ticked 18+/Terms on /signup before Google OAuth, pre-check it here
+  useEffect(() => {
+    if (!isGoogleAccount || typeof window === 'undefined') return;
+    try {
+      if (sessionStorage.getItem('mtb_terms_accepted') === '1') {
+        setGoogleTermsAccepted(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [isGoogleAccount]);
 
   // Redirect to dashboard if user lands here without needing onboarding
   useEffect(() => {
@@ -177,12 +191,18 @@ export default function OnboardingPage() {
   const onSubmit = async (data: OnboardingInput) => {
     setApiError('');
 
-    // For Google accounts, enforce name locally if required
+    // For Google accounts, enforce name and 18+/Terms consent (covers users who
+    // signed up directly via Google on /login and bypassed /signup)
     if (isGoogleAccount && (!data.name || data.name.trim().length < 2)) {
       setApiError('Please provide a valid full name');
       setStep(2);
       return;
     }
+    if (isGoogleAccount && !googleTermsAccepted) {
+      setGoogleTermsError('Please confirm you are 18+ and agree to our Terms and Privacy Policy');
+      return;
+    }
+    setGoogleTermsError('');
 
     setSubmitting(true);
     try {
@@ -204,6 +224,11 @@ export default function OnboardingPage() {
 
       if (typeof window !== 'undefined') {
         localStorage.removeItem('mtb-swr-cache');
+        try {
+          sessionStorage.removeItem('mtb_terms_accepted');
+        } catch {
+          // ignore
+        }
       }
       await refreshProfile();
       window.location.href = ROUTES.dashboard;
@@ -702,43 +727,95 @@ export default function OnboardingPage() {
                 </div>
 
                 {isGoogleAccount && (
-                  <label
-                    htmlFor="onboarding-marketing-opt-in"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '10px',
-                      marginTop: '14px',
-                      padding: '10px 12px',
-                      borderRadius: 'var(--sf-radius-sm)',
-                      background: 'var(--sf-bg-subtle)',
-                      border: '1px solid var(--sf-border-light)',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      id="onboarding-marketing-opt-in"
-                      type="checkbox"
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+                    <label
+                      htmlFor="onboarding-accept-terms"
                       style={{
-                        width: '18px',
-                        height: '18px',
-                        marginTop: '2px',
-                        flexShrink: 0,
-                        accentColor: 'var(--sf-brand-primary)',
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '9px',
                         cursor: 'pointer',
-                      }}
-                      {...register('marketingOptIn')}
-                    />
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        lineHeight: 1.5,
-                        color: 'var(--sf-text-secondary)',
+                        padding: googleTermsError ? '8px 10px' : '0 2px',
+                        borderRadius: 'var(--sf-radius-sm)',
+                        background: googleTermsError ? 'var(--sf-error-bg, rgba(220, 38, 38, 0.08))' : 'transparent',
+                        border: googleTermsError ? '1px solid var(--sf-error, #dc2626)' : 'none',
                       }}
                     >
-                      Send me product updates, tailoring tips, and occasional offers from MyStitchBook. You can unsubscribe anytime.
-                    </span>
-                  </label>
+                      <input
+                        id="onboarding-accept-terms"
+                        type="checkbox"
+                        checked={googleTermsAccepted}
+                        onChange={(e) => {
+                          setGoogleTermsAccepted(e.target.checked);
+                          if (e.target.checked) setGoogleTermsError('');
+                        }}
+                        style={{
+                          width: '16px',
+                          height: '16px',
+                          marginTop: '2px',
+                          flexShrink: 0,
+                          accentColor: 'var(--sf-brand-primary)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                      <span
+                        style={{
+                          fontSize: '12.5px',
+                          lineHeight: 1.45,
+                          color: 'var(--sf-text-secondary)',
+                        }}
+                      >
+                        I confirm I am at least 18 years old and agree to the{' '}
+                        <a href={ROUTES.terms} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--sf-brand-primary)', fontWeight: 700, textDecoration: 'underline' }}>
+                          Terms of Service
+                        </a>{' '}
+                        and{' '}
+                        <a href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--sf-brand-primary)', fontWeight: 700, textDecoration: 'underline' }}>
+                          Privacy Policy
+                        </a>
+                        <span style={{ color: 'var(--sf-error)', fontWeight: 700 }} aria-hidden="true"> *</span>
+                      </span>
+                    </label>
+                    {googleTermsError && (
+                      <div role="alert" style={{ color: 'var(--sf-error)', fontSize: '12px', paddingLeft: '2px' }}>
+                        {googleTermsError}
+                      </div>
+                    )}
+
+                    <label
+                      htmlFor="onboarding-marketing-opt-in"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '9px',
+                        padding: '0 2px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        id="onboarding-marketing-opt-in"
+                        type="checkbox"
+                        style={{
+                          width: '16px',
+                          height: '16px',
+                          marginTop: '2px',
+                          flexShrink: 0,
+                          accentColor: 'var(--sf-brand-primary)',
+                          cursor: 'pointer',
+                        }}
+                        {...register('marketingOptIn')}
+                      />
+                      <span
+                        style={{
+                          fontSize: '12.5px',
+                          lineHeight: 1.45,
+                          color: 'var(--sf-text-tertiary, var(--sf-text-secondary))',
+                        }}
+                      >
+                        Send me product updates and tailoring tips (optional)
+                      </span>
+                    </label>
+                  </div>
                 )}
 
                 <div className={styles.actionsRow}>

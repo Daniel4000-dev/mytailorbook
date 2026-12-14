@@ -309,3 +309,23 @@
   font-weight: 700;
   text-decoration: underline;
 }
+
+.requiredMark {
+  color: var(--sf-error);
+  font-weight: 700;
+}
+
+.consentRowError {
+  padding: 8px 10px;
+  margin: -4px -10px 0;
+  border-radius: var(--sf-radius-sm);
+  background: var(--sf-error-bg, rgba(220, 38, 38, 0.08));
+  border: 1px solid var(--sf-error, #dc2626);
+  animation: consentShake 0.28s ease;
+}
+
+@keyframes consentShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
