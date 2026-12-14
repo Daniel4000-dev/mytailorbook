@@ -275,7 +275,25 @@ export default function OrderPayments({
 
           {balance > 0 && (
             <form onSubmit={handleAddPayment} className={styles.payForm}>
-              <label className={styles.capsLabel}>Log New Payment</label>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
+                <label className={styles.capsLabel} style={{ margin: 0 }}>Log New Payment</label>
+                <button
+                  type="button"
+                  onClick={() => setAmount(String(balance))}
+                  style={{
+                    border: '1px solid var(--sf-border-light, #e5e7eb)',
+                    borderRadius: '999px',
+                    padding: '3px 10px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    background: 'var(--sf-bg-surface-elevated, #f3f4f6)',
+                    color: 'var(--sf-brand-primary, #1b365d)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Full Balance ({formatCurrency(balance, currency)})
+                </button>
+              </div>
 
               <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                 <div style={{ flex: 1 }}>

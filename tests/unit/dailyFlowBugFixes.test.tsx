@@ -144,7 +144,11 @@ describe('Daily Bespoke Flow Bug Fixes: HandoverPaymentSheet & OrderPayments', (
       expect(mockGetOrderPayments).toHaveBeenCalledTimes(1);
     });
 
-    const amountInput = screen.getByLabelText(/Amount/i);
+    const amountInput = screen.getByLabelText(/Amount/i) as HTMLInputElement;
+    // Verify 1-tap Full Balance shortcut populates remaining balance (₦60,000)
+    fireEvent.click(screen.getByRole('button', { name: /Full Balance \(₦60,000\)/i }));
+    expect(amountInput.value).toBe('60,000');
+
     fireEvent.change(amountInput, { target: { value: '10000' } });
     fireEvent.click(screen.getByRole('button', { name: /Log Payment/i }));
 

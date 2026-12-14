@@ -255,29 +255,48 @@ export async function scanNotebookPageAction(
     const scanId = crypto.randomUUID();
     const storagePath = `${shopId}/${scanId}.${ext}`;
 
-    // Store original handwritten notebook image on our server (private bucket)
-    const { error: uploadError } = await admin.storage
-      .from(BUCKET_NAME)
-      .upload(storagePath, buffer, {
-        contentType: mimeType,
-        cacheControl: '3600',
-        upsert: false,
-      });
+    const providerMeta = resolveNotebookProviderConfig();
 
-    if (uploadError) {
+    // Run private Supabase Storage upload + signed URL in parallel with Gemini extraction
+    // so tailors don't wait sequentially and Vercel serverless duration stays low.
+    const uploadAndSignPromise = (async () => {
+      const { error: uploadError } = await admin.storage
+        .from(BUCKET_NAME)
+        .upload(storagePath, buffer, {
+          contentType: mimeType,
+          cacheControl: '3600',
+          upsert: false,
+        });
+      if (uploadError) {
+        throw new Error(`Could not store notebook image on server: ${uploadError.message}`);
+      }
+      const signedRes = await admin.storage.from(BUCKET_NAME).createSignedUrl(storagePath, 3600);
+      return signedRes.data?.signedUrl ?? null;
+    })();
+
+    const extractPromise = extractNotebookClientsFromImage(buffer.toString('base64'), mimeType);
+    const [uploadResult, extractResult] = await Promise.allSettled([
+      uploadAndSignPromise,
+      extractPromise,
+    ]);
+
+    if (uploadResult.status === 'rejected') {
       return {
         success: false,
-        error: `Could not store notebook image on server: ${uploadError.message}`,
+        error:
+          uploadResult.reason instanceof Error
+            ? uploadResult.reason.message
+            : 'Could not store notebook image on server.',
       };
     }
 
-    const signedRes = await admin.storage.from(BUCKET_NAME).createSignedUrl(storagePath, 3600);
-    const signedUrl = signedRes.data?.signedUrl ?? null;
-
-    const providerMeta = resolveNotebookProviderConfig();
+    const signedUrl = uploadResult.value;
 
     try {
-      const extracted = await extractNotebookClientsFromImage(buffer.toString('base64'), mimeType);
+      if (extractResult.status === 'rejected') {
+        throw extractResult.reason;
+      }
+      const extracted = extractResult.value;
 
       // Auto-assign notebook label & sequential page number when not provided
       const { count: existingShopScans } = await admin

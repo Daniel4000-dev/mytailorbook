@@ -236,7 +236,7 @@ export function useAiVoiceTape({
 
       const mimeType = pickBestAudioMimeType();
       const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 })
+        ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 16000 })
         : new MediaRecorder(stream);
 
       const resolvedMime = recorder.mimeType || mimeType || 'audio/webm';
