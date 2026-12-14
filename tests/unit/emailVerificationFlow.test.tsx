@@ -67,6 +67,7 @@ describe('Email Verification Flow Integration Suite (Rich, Sparse, Edge-Case)', 
     fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'adaeze@workshop.ng' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass123!' } });
     fireEvent.change(screen.getByLabelText(/^Confirm Password$/i), { target: { value: 'StrongPass123!' } });
+    fireEvent.click(screen.getByLabelText(/I confirm I am at least 18 years old/i));
 
     const submitBtn = screen.getByRole('button', { name: /^Create Account$/i });
     fireEvent.submit(submitBtn.closest('form')!);
@@ -122,6 +123,7 @@ describe('Email Verification Flow Integration Suite (Rich, Sparse, Edge-Case)', 
     fireEvent.change(screen.getByLabelText(/^Email$/i), { target: { value: 'tunde@shop.ng' } });
     fireEvent.change(screen.getByLabelText(/^Password$/i), { target: { value: 'StrongPass123!' } });
     fireEvent.change(screen.getByLabelText(/^Confirm Password$/i), { target: { value: 'StrongPass123!' } });
+    fireEvent.click(screen.getByLabelText(/I confirm I am at least 18 years old/i));
 
     fireEvent.submit(screen.getByRole('button', { name: /^Create Account$/i }).closest('form')!);
     await waitFor(() => expect(screen.getByText(/Check your email/i)).toBeTruthy());

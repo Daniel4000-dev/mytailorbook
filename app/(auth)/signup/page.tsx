@@ -34,15 +34,18 @@ export default function SignupPage() {
     register,
     handleSubmit,
     watch,
+    setError,
     formState: { errors },
   } = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
+      acceptTerms: false,
       marketingOptIn: false,
     },
   });
 
   const emailWatcher = watch('email');
+  const acceptTermsWatcher = watch('acceptTerms');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -71,6 +74,13 @@ export default function SignupPage() {
   }, []);
 
   const handleGoogle = async () => {
+    if (!acceptTermsWatcher) {
+      setError('acceptTerms', {
+        type: 'manual',
+        message: 'Please confirm you are 18+ and agree to our Terms and Privacy Policy',
+      });
+      return;
+    }
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
@@ -255,7 +265,7 @@ export default function SignupPage() {
         </div>
 
         {/* Email Field */}
-        <div style={{ marginTop: '1rem' }}>
+        <div style={{ marginTop: '0.75rem' }}>
           <AuthInput
             id="email"
             type="email"
@@ -266,7 +276,7 @@ export default function SignupPage() {
         </div>
 
         {/* Password Field */}
-        <div style={{ marginTop: '1rem' }}>
+        <div style={{ marginTop: '0.75rem' }}>
           <AuthInput
             id="password"
             type="password"
@@ -278,7 +288,7 @@ export default function SignupPage() {
         </div>
 
         {/* Confirm Password Field */}
-        <div style={{ marginTop: '1rem' }}>
+        <div style={{ marginTop: '0.75rem' }}>
           <AuthInput
             id="confirmPw"
             type="password"
@@ -289,25 +299,48 @@ export default function SignupPage() {
           {errors.confirmPw && <div className={styles.errorText}>{errors.confirmPw.message}</div>}
         </div>
 
-        {/* Optional Marketing Email Consent */}
-        <label className={styles.consentRow} htmlFor="marketingOptIn">
-          <input
-            id="marketingOptIn"
-            type="checkbox"
-            className={styles.consentCheckbox}
-            {...register('marketingOptIn')}
-          />
-          <span className={styles.consentText}>
-            Send me product updates, tailoring tips, and occasional offers from MyStitchBook. You can unsubscribe anytime.
-          </span>
-        </label>
+        {/* Unified Consent Checkboxes (Required 18+/Terms + Optional Marketing) */}
+        <div className={styles.consentGroup}>
+          <label className={styles.consentRow} htmlFor="acceptTerms">
+            <input
+              id="acceptTerms"
+              type="checkbox"
+              className={styles.consentCheckbox}
+              {...register('acceptTerms')}
+            />
+            <span className={styles.consentText}>
+              I confirm I am at least 18 years old and agree to the{' '}
+              <Link href={ROUTES.terms} target="_blank" rel="noopener noreferrer" className={styles.consentLink}>
+                Terms of Service
+              </Link>{' '}
+              and{' '}
+              <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" className={styles.consentLink}>
+                Privacy Policy
+              </Link>
+              .
+            </span>
+          </label>
+          {errors.acceptTerms && <div className={styles.errorText}>{errors.acceptTerms.message}</div>}
+
+          <label className={styles.consentRow} htmlFor="marketingOptIn">
+            <input
+              id="marketingOptIn"
+              type="checkbox"
+              className={styles.consentCheckbox}
+              {...register('marketingOptIn')}
+            />
+            <span className={styles.consentTextMuted}>
+              Send me product updates and tailoring tips (optional)
+            </span>
+          </label>
+        </div>
 
         {/* Primary Submit Button */}
         <button
           type="submit"
           className={styles.loginButton}
           disabled={submitting}
-          style={{ marginTop: '8px' }}
+          style={{ marginTop: '12px' }}
         >
           {submitting && <Symbol name="progress_activity" className="global-spinner" />}
           {submitting ? 'Creating Account...' : 'Create Account'}
@@ -348,13 +381,6 @@ export default function SignupPage() {
           </svg>
           Sign up with Google
         </button>
-
-        <p className={styles.agreeRow}>
-          By signing up, you confirm you are at least 18 years old and agree to our{' '}
-          <Link href={ROUTES.terms} target="_blank" rel="noopener noreferrer">Terms of Service</Link>{' '}
-          and{' '}
-          <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer">Privacy Policy</Link>.
-        </p>
 
         {/* Footer label */}
         <div className={styles.footerLabel}>Already have an account?</div>

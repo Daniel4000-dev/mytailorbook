@@ -12,6 +12,9 @@ export const signupSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   confirmPw: z.string().min(1, 'Please confirm your password'),
+  acceptTerms: z.boolean().refine((val) => val === true, {
+    message: 'Please confirm you are 18+ and agree to our Terms and Privacy Policy',
+  }),
   marketingOptIn: z.boolean().optional(),
 }).refine((data) => data.password === data.confirmPw, {
   message: "Passwords don't match",

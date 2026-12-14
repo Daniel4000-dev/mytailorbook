@@ -259,31 +259,47 @@
   flex-shrink: 0;
 }
 
+.consentGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 2px;
+}
+
 .consentRow {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  margin-top: 1rem;
-  margin-bottom: 0.25rem;
-  padding: 10px 12px;
-  border-radius: var(--sf-radius-sm);
-  background: var(--sf-bg-subtle);
-  border: 1px solid var(--sf-border-light);
+  gap: 9px;
   cursor: pointer;
   user-select: none;
 }
 
 .consentCheckbox {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   margin-top: 2px;
   flex-shrink: 0;
-  accent-color: var(--sf-brand-primary);
+  accent-color: var(--sf-accent-emerald);
   cursor: pointer;
 }
 
 .consentText {
-  font-size: var(--sf-text-xs);
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--sf-text-secondary);
+  font-family: var(--sf-font-body);
+}
+
+.consentTextMuted {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sf-text-tertiary, var(--sf-text-secondary));
+  font-family: var(--sf-font-body);
+}
+
+.consentLink {
+  color: var(--sf-accent-emerald);
+  font-weight: 700;
+  text-decoration: underline;
 }

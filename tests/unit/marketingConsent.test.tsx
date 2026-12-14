@@ -105,16 +105,28 @@ describe('Marketing Email Consent (Signup & Account Settings)', () => {
     cleanup();
   });
 
-  it('Signup: leaves consent unchecked by default and allows signup with opt-in false or true', async () => {
+  it('Signup: requires 18+/Terms consent checkbox, leaves marketing opt-in unchecked by default, and allows opt-in false or true', async () => {
     const { unmount } = render(<SignupPage />);
 
+    const termsCheckbox = screen.getByLabelText(/I confirm I am at least 18 years old/i) as HTMLInputElement;
     const checkbox = screen.getByLabelText(/Send me product updates/i) as HTMLInputElement;
+    expect(termsCheckbox.checked).toBe(false);
     expect(checkbox.checked).toBe(false);
 
     fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Tunde Tailor' } });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'tunde@shop.ng' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
     fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'secret123' } });
+
+    // Submitting without 18+/Terms checked is blocked
+    fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+    await waitFor(() => {
+      expect(screen.getByText(/Please confirm you are 18\+/i)).toBeTruthy();
+    });
+    expect(mockSignup).not.toHaveBeenCalled();
+
+    // Checking 18+/Terms allows signup with marketing opt-in false
+    fireEvent.click(termsCheckbox);
     fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
 
     await waitFor(() => {
@@ -125,6 +137,7 @@ describe('Marketing Email Consent (Signup & Account Settings)', () => {
     // Now test opting in explicitly
     mockSignup.mockClear();
     render(<SignupPage />);
+    fireEvent.click(screen.getByLabelText(/I confirm I am at least 18 years old/i));
     const optInCheckbox = screen.getByLabelText(/Send me product updates/i) as HTMLInputElement;
     fireEvent.click(optInCheckbox);
     expect(optInCheckbox.checked).toBe(true);

@@ -32,10 +32,24 @@ describe('loginSchema', () => {
 });
 
 describe('signupSchema', () => {
-  const base = { name: 'Ada Lovelace', email: 'ada@shop.com', password: 'secret1', confirmPw: 'secret1' };
+  const base = {
+    name: 'Ada Lovelace',
+    email: 'ada@shop.com',
+    password: 'secret1',
+    confirmPw: 'secret1',
+    acceptTerms: true,
+  };
 
-  it('accepts matching passwords of sufficient length', () => {
+  it('accepts matching passwords of sufficient length when 18+ and Terms are accepted', () => {
     expect(signupSchema.safeParse(base).success).toBe(true);
+  });
+
+  it('rejects signup when 18+ and Terms checkbox is unchecked', () => {
+    const result = signupSchema.safeParse({ ...base, acceptTerms: false });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0].path).toEqual(['acceptTerms']);
+    }
   });
 
   it('rejects a name shorter than 2 characters', () => {
