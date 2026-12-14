@@ -18,6 +18,12 @@
   height: auto;
 }
 
+@media (max-width: 639px) {
+  .sewingMachineSvg {
+    width: 54px;
+  }
+}
+
 .brandTitle {
   display: flex;
   justify-content: center;
