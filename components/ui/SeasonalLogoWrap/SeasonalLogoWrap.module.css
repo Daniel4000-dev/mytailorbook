@@ -16,24 +16,24 @@
 }
 
 /* Mobile TopBar (42px outer glass circle):
-   full 42px cap whose curved plush cuff hugs the top rim of the glass orb
-   while keeping the indigo book inside 100% crisp and unobstructed */
+   54px SVG gives a ~37px plush cuff (~90% of the glass orb diameter)
+   sitting snugly down onto the circle without clipping the top bar */
 .christmasCapMd {
-  width: 42px;
+  width: 54px;
   height: auto;
-  top: -14px;
-  left: -3px;
-  transform: rotate(-14deg);
+  top: -12px;
+  left: -6px;
+  transform: rotate(-12deg);
 }
 
 /* DesktopTopNav (26px open-book BrandIcon):
-   snugs onto the top-left peak proportionally */
+   34px SVG gives a ~23px cuff wearing the top of the book cleanly */
 .christmasCapSm {
-  width: 28px;
+  width: 34px;
   height: auto;
   top: -10px;
   left: -5px;
-  transform: rotate(-18deg);
+  transform: rotate(-14deg);
 }
 
 /* Larger brand marks (64px+) */
