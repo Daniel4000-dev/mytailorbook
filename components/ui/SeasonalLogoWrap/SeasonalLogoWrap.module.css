@@ -6,47 +6,52 @@
   overflow: visible;
 }
 
+/* Give the desktop pom-pom subtle breathing room before the "/" divider */
+.wrapSmChristmas {
+  margin-right: 4px;
+}
+
 .christmasCap {
   position: absolute;
   pointer-events: none;
   user-select: none;
   z-index: 4;
-  filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.24));
+  filter: drop-shadow(0 2px 3.5px rgba(15, 23, 42, 0.24));
 }
 
 /* Mobile TopBar (42px outer glass circle):
-   Concentric 1:1 geometry: SVG (32, 42) maps to exact glass circle center (21, 21).
-   Rotating +20deg around (32px, 42px) keeps the full 38px plush cuff hugging the
-   upper-right dome (~10:30 to ~2:45) with zero pass-through while the tall red cone
-   and pom-pom drape gracefully into the open space on the right. */
+   Concentric 1:1 geometry: SVG (34, 43) maps to exact glass circle center (21, 21).
+   Rotating +14deg around (34px, 43px) keeps the full 46.4px plush fur cuff wrapping
+   cleanly past both outer rims of the glass circle with zero pass-through and zero
+   top-edge clipping inside the header. */
 .christmasCapMd {
-  width: 76px;
-  height: 64px;
+  width: 80px;
+  height: 68px;
   top: -21px;
-  left: -11px;
-  transform-origin: 32px 42px;
-  transform: rotate(20deg);
+  left: -13px;
+  transform-origin: 34px 43px;
+  transform: rotate(14deg);
 }
 
 /* DesktopTopNav (26px open-book BrandIcon):
-   Concentric 0.62x scale around the 26px logo center (13, 13) */
+   Concentric 0.56x scale around the 26px logo center (13, 13) */
 .christmasCapSm {
-  width: 47px;
-  height: 40px;
+  width: 45px;
+  height: 38px;
   top: -13px;
   left: -7px;
-  transform-origin: 20px 26px;
-  transform: rotate(18deg);
+  transform-origin: 19px 24px;
+  transform: rotate(12deg);
 }
 
 /* Larger brand marks (64px+) */
 .christmasCapLg {
-  width: 116px;
-  height: 98px;
+  width: 122px;
+  height: 104px;
   top: -32px;
-  left: -17px;
-  transform-origin: 49px 64px;
-  transform: rotate(18deg);
+  left: -20px;
+  transform-origin: 52px 66px;
+  transform: rotate(14deg);
 }
 
 :global([data-theme='dark']) .christmasCap {

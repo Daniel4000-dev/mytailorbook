@@ -31,7 +31,7 @@ function ChristmasCapSvg({ className }: { className: string }) {
 
   return (
     <svg
-      viewBox="0 0 76 64"
+      viewBox="0 0 80 68"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
@@ -40,82 +40,84 @@ function ChristmasCapSvg({ className }: { className: string }) {
       data-seasonal-accent="christmas"
     >
       <defs>
-        <linearGradient id={velvetId} x1="16" y1="6" x2="60" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#F43F5E" />
-          <stop offset="45%" stopColor="#DC2626" />
-          <stop offset="100%" stopColor="#881337" />
+        <linearGradient id={velvetId} x1="16" y1="8" x2="64" y2="30" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="22%" stopColor="#EF4444" />
+          <stop offset="68%" stopColor="#DC2626" />
+          <stop offset="100%" stopColor="#991B1B" />
         </linearGradient>
-        <linearGradient id={shadowId} x1="36" y1="12" x2="62" y2="24" gradientUnits="userSpaceOnUse">
+        <linearGradient id={shadowId} x1="40" y1="13" x2="67" y2="29" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#7F1D1D" stopOpacity="0" />
           <stop offset="100%" stopColor="#450A0A" stopOpacity="0.48" />
         </linearGradient>
-        <linearGradient id={highlightId} x1="18" y1="8" x2="38" y2="22" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+        <linearGradient id={highlightId} x1="20" y1="11" x2="40" y2="23" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.44" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id={furId} x1="32" y1="20" x2="32" y2="31" gradientUnits="userSpaceOnUse">
+        <linearGradient id={furId} x1="34" y1="21" x2="34" y2="32" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="70%" stopColor="#F8FAFC" />
+          <stop offset="65%" stopColor="#F8FAFC" />
           <stop offset="100%" stopColor="#E2E8F0" />
         </linearGradient>
         <radialGradient id={pomId} cx="35%" cy="30%" r="70%">
           <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="70%" stopColor="#F1F5F9" />
+          <stop offset="68%" stopColor="#F1F5F9" />
           <stop offset="100%" stopColor="#CBD5E1" />
         </radialGradient>
       </defs>
 
-      {/* Concentric geometry: the 42px glass ball's center sits at SVG (32, 42) with R=21
-          (top pole at y=21). Rotating around (32, 42) keeps the cap 100% concentric with the ball. */}
+      {/* Concentric geometry: the 42px glass ball's center maps to SVG (34, 43) with R=21.
+          The 46.4px wide scalloped fur cuff wraps cleanly past both outer rims of the glass
+          circle so the ball wears the cap with zero pass-through and zero top-edge clipping. */}
 
       {/* Soft curved contact shadow resting directly on the glass dome beneath the cuff */}
       <path
-        d="M15 28.4 Q32 32.4 49 28.4 Q32 30.8 15 28.4 Z"
+        d="M13 29.4 Q34 33.0 55 29.4 Q34 31.4 13 29.4 Z"
         fill="#0F172A"
         opacity="0.22"
       />
 
-      {/* Full, un-squashed velvet red cone rising cleanly above the ball and draping right */}
+      {/* Full-bodied plush velvet red crown with natural drape to the right */}
       <path
-        d="M15.5 25 C17 12.5, 25.5 6.5, 38.5 7.2 C49.5 7.8, 56.5 12.2, 60.5 19 C54.5 17.2, 50 19.2, 49 24.5 L48.5 26 Q32 29.2 15.5 25 Z"
+        d="M13.5 26.5 C15.2 15.2, 23.8 10.6, 36.2 10.6 C48.2 10.6, 57.2 15.6, 65.0 25.4 C60.0 23.9, 56.2 24.8, 54.4 27.5 Q34 29.8 13.5 26.5 Z"
         fill={`url(#${velvetId})`}
       />
 
-      {/* Realistic fold shadow where the plush cone bends into the drooping tail */}
+      {/* Depth fold shadow where the plush cone bends into the drooping tail */}
       <path
-        d="M38 19 C45 14, 52.5 13, 59 17.5 C54 17.2, 50 19.2, 49 24.5 L48.5 26 L38 22.5 Z"
+        d="M40.5 19.8 C48.5 15.8, 56.8 17.2, 64.0 24.8 C59.5 23.7, 56.2 24.8, 54.4 27.5 L41.5 25.0 Z"
         fill={`url(#${shadowId})`}
       />
 
-      {/* Velvet highlight along upper left crown */}
+      {/* Soft satin highlight along the upper-left crown */}
       <path
-        d="M20.5 21.5 C22.5 13.2, 29.5 9.5, 38.5 10 C32.5 12.2, 26.5 16, 23.5 22.5 Z"
+        d="M19.2 22.8 C21.8 15.2, 28.8 12.6, 37.2 12.8 C31.2 14.8, 25.8 17.8, 22.5 23.6 Z"
         fill={`url(#${highlightId})`}
       />
 
-      {/* Delicate gold bespoke tailoring stitch along the cuff seam */}
+      {/* Delicate gold bespoke tailoring stitch along the velvet hatband just above the fur seam */}
       <path
-        d="M16.5 23.8 Q32 27.2 47.5 23.8"
-        stroke="#F59E0B"
-        strokeWidth="1.1"
-        strokeDasharray="2.5 1.9"
+        d="M15.8 21.8 Q34 23.6 52.2 21.8"
+        stroke="#FBBF24"
+        strokeWidth="0.95"
+        strokeDasharray="2.3 1.9"
         strokeLinecap="round"
-        opacity="0.92"
+        opacity="0.88"
       />
 
-      {/* Plush cloud-like white fur cuff (38px wide: x=13..51) overhanging both outer rims of the ball */}
+      {/* Wide, cloud-fluffy white fur cuff overhanging both outer rims of the glass circle */}
       <path
-        d="M13 25.2 C12.8 22.2, 15.6 20.4, 18.8 21.0 C23.2 22.2, 27.6 22.8, 32 22.8 C36.4 22.8, 40.8 22.2, 45.2 21.0 C48.4 20.4, 51.2 22.2, 51 25.2 C50.8 28.2, 48.2 29.6, 45.0 29.0 C40.6 30.2, 36.3 30.8, 32 30.8 C27.7 30.8, 23.4 30.2, 19.0 29.0 C15.8 29.6, 13.2 28.2, 13 25.2 Z"
+        d="M11.0 26.8 C10.4 23.8, 13.2 21.8, 16.4 22.5 C19.6 21.6, 23.4 22.4, 26.8 23.3 C30.4 22.7, 37.6 22.7, 41.2 23.3 C44.6 22.4, 48.4 21.6, 51.6 22.5 C54.8 21.8, 57.6 23.8, 57.0 26.8 C56.6 29.6, 53.8 31.0, 50.8 30.3 C47.4 31.3, 43.4 31.6, 39.8 30.9 C36.4 31.6, 31.6 31.6, 28.2 30.9 C24.6 31.6, 20.6 31.3, 17.2 30.3 C14.2 31.0, 11.4 29.6, 11.0 26.8 Z"
         fill={`url(#${furId})`}
         stroke="#CBD5E1"
-        strokeWidth="0.75"
+        strokeWidth="0.7"
       />
 
-      {/* Generous fluffy pom-pom hanging freely to the upper-right of the glass ball */}
+      {/* Fluffy white pom-pom hanging freely to the right of the glass ball */}
       <circle
-        cx="61.5"
-        cy="20.8"
-        r="5.0"
+        cx="67.0"
+        cy="27.2"
+        r="5.2"
         fill={`url(#${pomId})`}
         stroke="#CBD5E1"
         strokeWidth="0.75"
@@ -138,8 +140,10 @@ export default function SeasonalLogoWrap({
 }: SeasonalLogoWrapProps) {
   const activeAccent = getActiveSeasonalAccent(now, accent);
 
+  const isDesktopChristmas = activeAccent === 'christmas' && size === 'sm';
+
   return (
-    <span className={`${styles.wrap} ${className}`}>
+    <span className={`${styles.wrap} ${isDesktopChristmas ? styles.wrapSmChristmas : ''} ${className}`}>
       {children}
       {activeAccent === 'christmas' && (
         <ChristmasCapSvg
