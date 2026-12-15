@@ -11,40 +11,37 @@
   pointer-events: none;
   user-select: none;
   z-index: 4;
-  /* Rotate around the exact center of the arched fur brim (x=29/72 ≈ 40%, y=36/52 ≈ 70%)
-     so tilting never pulls the cap off-center to the left */
-  transform-origin: 40% 70%;
-  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.26));
+  transform-origin: 41% 60%;
+  filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.24));
 }
 
 /* Mobile TopBar (42px outer glass circle):
-   cuff center (40% of 54px = 21.6px) aligns dead-center over the 42px orb (21px)
-   at left: -1px, wrapping the arched brim cleanly around the top dome with zero pass-through */
+   1:1 pixel-matched viewBox (58x42):
+   - Arched fur brim spans x=2.2..45.8 (43.6px wide -> overhangs both outer rims of the 42px circle!)
+   - Brim center x=24 at left=-3px lands dead-center on circle x=21px
+   - Top pole of circle (y=0) sits at SVG y=17, fully covered by brim & velvet crown */
 .christmasCapMd {
-  width: 54px;
-  height: auto;
-  top: -15px;
-  left: -1px;
-  transform: rotate(-6deg);
+  width: 58px;
+  height: 42px;
+  top: -17px;
+  left: -3px;
 }
 
 /* DesktopTopNav (26px open-book BrandIcon):
-   cuff center (40% of 34px = 13.6px) aligns cleanly over the 26px logo (13px) */
+   scaled proportionally (0.62x) so brim center (14.9px) aligns over the 26px logo (13px) */
 .christmasCapSm {
-  width: 34px;
-  height: auto;
+  width: 36px;
+  height: 26px;
   top: -11px;
-  left: -1px;
-  transform: rotate(-8deg);
+  left: -2px;
 }
 
 /* Larger brand marks (64px+) */
 .christmasCapLg {
-  width: 78px;
-  height: auto;
-  top: -22px;
-  left: 0px;
-  transform: rotate(-6deg);
+  width: 88px;
+  height: 64px;
+  top: -26px;
+  left: -4px;
 }
 
 :global([data-theme='dark']) .christmasCap {
