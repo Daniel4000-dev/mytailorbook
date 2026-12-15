@@ -40,23 +40,23 @@ function ChristmasCapSvg({ className }: { className: string }) {
       data-seasonal-accent="christmas"
     >
       <defs>
-        <linearGradient id={velvetId} x1="10" y1="6" x2="54" y2="38" gradientUnits="userSpaceOnUse">
+        <linearGradient id={velvetId} x1="10" y1="6" x2="56" y2="38" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F43F5E" />
-          <stop offset="40%" stopColor="#DC2626" />
+          <stop offset="42%" stopColor="#DC2626" />
           <stop offset="100%" stopColor="#881337" />
         </linearGradient>
-        <linearGradient id={shadowId} x1="28" y1="22" x2="54" y2="34" gradientUnits="userSpaceOnUse">
+        <linearGradient id={shadowId} x1="30" y1="20" x2="58" y2="34" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#7F1D1D" stopOpacity="0" />
-          <stop offset="100%" stopColor="#450A0A" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#450A0A" stopOpacity="0.48" />
         </linearGradient>
         <linearGradient id={highlightId} x1="14" y1="8" x2="38" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.46" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id={furId} x1="6" y1="30" x2="52" y2="48" gradientUnits="userSpaceOnUse">
+        <linearGradient id={furId} x1="29" y1="27" x2="29" y2="46" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" />
           <stop offset="68%" stopColor="#F8FAFC" />
-          <stop offset="100%" stopColor="#CBD5E1" />
+          <stop offset="100%" stopColor="#E2E8F0" />
         </linearGradient>
         <radialGradient id={pomId} cx="34%" cy="28%" r="70%">
           <stop offset="0%" stopColor="#FFFFFF" />
@@ -65,53 +65,57 @@ function ChristmasCapSvg({ className }: { className: string }) {
         </radialGradient>
       </defs>
 
-      {/* Soft contact shadow cast onto the logo beneath the cuff */}
-      <ellipse cx="29" cy="41.5" rx="22" ry="4.5" fill="#0F172A" opacity="0.22" />
-
-      {/* Full velvet crown that hugs the top corner and droops gracefully */}
+      {/* Curved contact shadow that hugs the round glass orb beneath the arched cuff */}
       <path
-        d="M9 36 C10 16, 24 3, 44 5 C55 6, 61 13, 64 22 C57 19, 51 22, 49 28 C48 32, 49 34, 49 36 Z"
+        d="M6.5 42.5 Q29 33.5 51.5 42.5 Q29 37.5 6.5 42.5 Z"
+        fill="#0F172A"
+        opacity="0.24"
+      />
+
+      {/* Solid velvet crown extending down behind the arched cuff (zero pass-through gaps) */}
+      <path
+        d="M8.5 39 C9 18, 22 4, 42 5.5 C54 6.5, 61 13, 64 22.5 C57 19.5, 51 22, 49.5 29 C49 33, 50 36, 50 39 Q29 30 8.5 39 Z"
         fill={`url(#${velvetId})`}
       />
 
-      {/* Fold depth where the tail bends over */}
+      {/* Tail fold depth */}
       <path
-        d="M36 28 C44 21, 52 17, 61 20 C56 20, 51 23, 49 28 C48 32, 49 34, 49 36 L36 35 Z"
+        d="M36 28 C44 20.5, 53 17, 61.5 20.5 C56.5 20.5, 51 23, 49.5 29 C49 33, 50 36, 50 39 L36 33 Z"
         fill={`url(#${shadowId})`}
       />
 
       {/* Soft velvet sheen on upper left */}
       <path
-        d="M14 30 C16 15, 27 8, 42 9 C34 12, 24 19, 19 30 Z"
+        d="M14 31 C16 15, 27 8.5, 41 9.5 C33 13, 24 20, 19 31 Z"
         fill={`url(#${highlightId})`}
       />
 
-      {/* Gold bespoke stitch detail right along the cuff seam */}
+      {/* Delicate gold bespoke stitch detail curving with the arched brim */}
       <path
-        d="M10.5 34.5 C23 30.8, 37 30.8, 48.5 34.5"
+        d="M9.5 36.2 Q29 27.8 48.5 36.2"
         stroke="#F59E0B"
-        strokeWidth="1.4"
+        strokeWidth="1.35"
         strokeDasharray="3 2.2"
         strokeLinecap="round"
         opacity="0.95"
       />
 
-      {/* Deep, curved plush fur cuff that wraps down over the logo corner */}
+      {/* Arched plush fur brim shaped to match the round dome of the 42px glass circle */}
       <path
-        d="M4.5 38.2 C4.2 34.2, 8.2 31.8, 12.8 32.6 C17.8 30.4, 24.5 30.2, 29.5 31.4 C34.8 30.1, 41.5 30.5, 46.2 32.8 C50.5 32.1, 54.2 34.6, 53.5 38.6 C52.8 42.6, 48 44.6, 43.2 43.4 C37.8 44.8, 31 44.8, 25.5 43.4 C19.8 44.7, 13 44.5, 8.6 42.8 C5.8 41.7, 4.6 40.1, 4.5 38.2 Z"
+        d="M4.5 38.5 C5 34.5, 9 32, 13.5 31.2 C18.5 28.4, 24 27.2, 29 27.2 C34 27.2, 39.5 28.4, 44.5 31.2 C49 32, 53 34.5, 53.5 38.5 C53.8 41.8, 50.8 44.2, 47.2 43.2 C41.5 39.6, 35.5 37.8, 29 37.8 C22.5 37.8, 16.5 39.6, 10.8 43.2 C7.2 44.2, 4.2 41.8, 4.5 38.5 Z"
         fill={`url(#${furId})`}
         stroke="#CBD5E1"
-        strokeWidth="0.8"
+        strokeWidth="0.75"
       />
 
-      {/* Plush pom-pom at the drooping right tip */}
+      {/* Plush pom-pom hanging softly off the right side */}
       <circle
-        cx="63.5"
-        cy="25"
-        r="6.5"
+        cx="64"
+        cy="25.5"
+        r="6.2"
         fill={`url(#${pomId})`}
         stroke="#CBD5E1"
-        strokeWidth="0.8"
+        strokeWidth="0.75"
       />
     </svg>
   );

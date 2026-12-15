@@ -11,38 +11,40 @@
   pointer-events: none;
   user-select: none;
   z-index: 4;
-  transform-origin: center bottom;
+  /* Rotate around the exact center of the arched fur brim (x=29/72 ≈ 40%, y=36/52 ≈ 70%)
+     so tilting never pulls the cap off-center to the left */
+  transform-origin: 40% 70%;
   filter: drop-shadow(0 2px 3px rgba(15, 23, 42, 0.26));
 }
 
 /* Mobile TopBar (42px outer glass circle):
-   54px SVG gives a ~37px plush cuff (~90% of the glass orb diameter)
-   sitting snugly down onto the circle without clipping the top bar */
+   cuff center (40% of 54px = 21.6px) aligns dead-center over the 42px orb (21px)
+   at left: -1px, wrapping the arched brim cleanly around the top dome with zero pass-through */
 .christmasCapMd {
   width: 54px;
   height: auto;
-  top: -12px;
-  left: -6px;
-  transform: rotate(-12deg);
+  top: -15px;
+  left: -1px;
+  transform: rotate(-6deg);
 }
 
 /* DesktopTopNav (26px open-book BrandIcon):
-   34px SVG gives a ~23px cuff wearing the top of the book cleanly */
+   cuff center (40% of 34px = 13.6px) aligns cleanly over the 26px logo (13px) */
 .christmasCapSm {
   width: 34px;
   height: auto;
-  top: -10px;
-  left: -5px;
-  transform: rotate(-14deg);
+  top: -11px;
+  left: -1px;
+  transform: rotate(-8deg);
 }
 
 /* Larger brand marks (64px+) */
 .christmasCapLg {
-  width: 58px;
+  width: 78px;
   height: auto;
-  top: -18px;
-  left: -8px;
-  transform: rotate(-18deg);
+  top: -22px;
+  left: 0px;
+  transform: rotate(-6deg);
 }
 
 :global([data-theme='dark']) .christmasCap {
