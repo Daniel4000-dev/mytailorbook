@@ -31,7 +31,7 @@ function ChristmasCapSvg({ className }: { className: string }) {
 
   return (
     <svg
-      viewBox="0 0 58 42"
+      viewBox="0 0 56 30"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
@@ -40,22 +40,22 @@ function ChristmasCapSvg({ className }: { className: string }) {
       data-seasonal-accent="christmas"
     >
       <defs>
-        <linearGradient id={velvetId} x1="8" y1="4" x2="48" y2="26" gradientUnits="userSpaceOnUse">
+        <linearGradient id={velvetId} x1="8" y1="2" x2="46" y2="18" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#F43F5E" />
-          <stop offset="45%" stopColor="#DC2626" />
+          <stop offset="48%" stopColor="#DC2626" />
           <stop offset="100%" stopColor="#881337" />
         </linearGradient>
-        <linearGradient id={shadowId} x1="28" y1="12" x2="50" y2="24" gradientUnits="userSpaceOnUse">
+        <linearGradient id={shadowId} x1="28" y1="7" x2="47" y2="16" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#7F1D1D" stopOpacity="0" />
           <stop offset="100%" stopColor="#450A0A" stopOpacity="0.45" />
         </linearGradient>
-        <linearGradient id={highlightId} x1="12" y1="6" x2="32" y2="20" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+        <linearGradient id={highlightId} x1="12" y1="3" x2="29" y2="12" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.46" />
           <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
-        <linearGradient id={furId} x1="24" y1="16" x2="24" y2="30" gradientUnits="userSpaceOnUse">
+        <linearGradient id={furId} x1="24" y1="10" x2="24" y2="18" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="68%" stopColor="#F8FAFC" />
+          <stop offset="70%" stopColor="#F8FAFC" />
           <stop offset="100%" stopColor="#E2E8F0" />
         </linearGradient>
         <radialGradient id={pomId} cx="35%" cy="30%" r="70%">
@@ -65,57 +65,58 @@ function ChristmasCapSvg({ className }: { className: string }) {
         </radialGradient>
       </defs>
 
-      {/* Curved contact shadow resting directly on the glass circle forehead */}
+      {/* Soft 3D contact shadow curving gently along the glass sphere brow */}
       <path
-        d="M5 27.8 Q24 20.8 43 27.8 Q24 23.8 5 27.8 Z"
+        d="M8.5 15.6 Q24 18.8 39.5 15.6 Q24 17.6 8.5 15.6 Z"
         fill="#0F172A"
         opacity="0.22"
       />
 
-      {/* Full opaque velvet crown covering the entire top dome with zero pass-through */}
+      {/* Opaque velvet crown sitting flush from x=8.2..39.8, peaking at y=1.5 (cy=-6.5px, inside TopBar) */}
       <path
-        d="M5.5 25 C6.5 11.5, 17 4, 33 4.5 C43.5 4.8, 49.5 9.5, 52 16 C46.5 14, 42.5 16.5, 42 22.5 L42.5 25 Q24 18 5.5 25 Z"
+        d="M8.2 13.8 C9.8 5.6, 17.8 1.2, 30.5 1.8 C39.5 2.2, 44.8 5.8, 47.5 10.8 C42.8 9.6, 40 11.2, 39.8 14.2 Q24 16.4 8.2 13.8 Z"
         fill={`url(#${velvetId})`}
       />
 
-      {/* Drooping tail fold shadow */}
+      {/* Drooping tail fold depth */}
       <path
-        d="M31 19 C38 13.5, 45 11.5, 50.5 14.8 C46 14.4, 42.5 16.8, 42 22.5 L42.5 25 L31 21 Z"
+        d="M29.5 11.2 C35.5 7.5, 41.5 6.8, 46.2 9.6 C42.5 9.6, 40 11.2, 39.8 14.2 L29.5 12.6 Z"
         fill={`url(#${shadowId})`}
       />
 
-      {/* Subtle velvet sheen along upper crown */}
+      {/* Subtle velvet highlight along upper left crown */}
       <path
-        d="M10.5 19.5 C12.5 10.5, 20.5 6.5, 32 7.2 C25.5 9.5, 18.5 13.5, 14.5 20 Z"
+        d="M12.8 11 C14.8 5.8, 21 3.4, 29.2 3.8 C24 5.5, 18.5 8, 15.6 11.5 Z"
         fill={`url(#${highlightId})`}
       />
 
-      {/* Gold bespoke stitch line curving cleanly along the brim seam */}
+      {/* Delicate gold bespoke stitch detail curving with the spherical brim */}
       <path
-        d="M6.5 23.2 Q24 16.2 41.5 23.2"
+        d="M9.2 12.6 Q24 15.2 38.8 12.6"
         stroke="#F59E0B"
-        strokeWidth="1.15"
-        strokeDasharray="2.6 2"
+        strokeWidth="0.95"
+        strokeDasharray="2.2 1.7"
         strokeLinecap="round"
         opacity="0.92"
       />
 
-      {/* 44px-wide arched plush fur brim overhanging both rims of the 42px glass circle */}
+      {/* 3D spherical fur cuff: at cy=6.5px (y=14.5) the 42px glass ball spans x=8.8..39.2;
+          cuff spans x=7.0..41.0 (~1.8px snug overhang on both rims) and curves gently forward */}
       <path
-        d="M2.2 25.5 C2.2 22.2, 5.2 20.2, 8.8 19.8 C13.5 17.2, 18.8 16.2, 24 16.2 C29.2 16.2, 34.5 17.2, 39.2 19.8 C42.8 20.2, 45.8 22.2, 45.8 25.5 C45.8 28.2, 43.2 29.8, 40.5 28.8 C35.2 25.6, 29.6 24.2, 24 24.2 C18.4 24.2, 12.8 25.6, 7.5 28.8 C4.8 29.8, 2.2 28.2, 2.2 25.5 Z"
+        d="M7.0 13.8 C6.8 11.8, 8.8 10.6, 11.4 11 C15.4 12.0, 19.7 12.5, 24 12.5 C28.3 12.5, 32.6 12.0, 36.6 11 C39.2 10.6, 41.2 11.8, 41.0 13.8 C40.8 15.8, 38.8 16.8, 36.4 16.3 C32.3 17.2, 28.2 17.6, 24 17.6 C19.8 17.6, 15.7 17.2, 11.6 16.3 C9.2 16.8, 7.2 15.8, 7.0 13.8 Z"
         fill={`url(#${furId})`}
         stroke="#CBD5E1"
-        strokeWidth="0.7"
+        strokeWidth="0.65"
       />
 
-      {/* Plush pom-pom hanging naturally off the right side of the orb */}
+      {/* Plush pom-pom hanging softly off the upper-right rim */}
       <circle
-        cx="52.5"
-        cy="17.8"
-        r="4.6"
+        cx="48.2"
+        cy="12.2"
+        r="3.7"
         fill={`url(#${pomId})`}
         stroke="#CBD5E1"
-        strokeWidth="0.7"
+        strokeWidth="0.65"
       />
     </svg>
   );

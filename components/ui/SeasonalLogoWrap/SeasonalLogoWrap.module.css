@@ -16,32 +16,31 @@
 }
 
 /* Mobile TopBar (42px outer glass circle):
-   1:1 pixel-matched viewBox (58x42):
-   - Arched fur brim spans x=2.2..45.8 (43.6px wide -> overhangs both outer rims of the 42px circle!)
-   - Brim center x=24 at left=-3px lands dead-center on circle x=21px
-   - Top pole of circle (y=0) sits at SVG y=17, fully covered by brim & velvet crown */
+   1:1 pixel-matched viewBox (56x30) placed at top: -8px, left: -3px:
+   - Crown peaks at cy=-6.5px (stays 100% inside the 56px TopBar with zero top clipping)
+   - Spherical fur cuff wraps 1.8px past both rims at cy=6.5px and curves gently forward */
 .christmasCapMd {
-  width: 58px;
-  height: 42px;
-  top: -17px;
+  width: 56px;
+  height: 30px;
+  top: -8px;
   left: -3px;
 }
 
 /* DesktopTopNav (26px open-book BrandIcon):
-   scaled proportionally (0.62x) so brim center (14.9px) aligns over the 26px logo (13px) */
+   scaled proportionally (0.62x) */
 .christmasCapSm {
-  width: 36px;
-  height: 26px;
-  top: -11px;
+  width: 35px;
+  height: 19px;
+  top: -6px;
   left: -2px;
 }
 
 /* Larger brand marks (64px+) */
 .christmasCapLg {
-  width: 88px;
-  height: 64px;
-  top: -26px;
-  left: -4px;
+  width: 86px;
+  height: 46px;
+  top: -13px;
+  left: -5px;
 }
 
 :global([data-theme='dark']) .christmasCap {
