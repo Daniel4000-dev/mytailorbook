@@ -7,6 +7,8 @@ import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
 import ReceiptCard from '@/app/receipt/[orderId]/_components/ReceiptCard';
 import { useToast } from '@/contexts/ToastContext';
 import { getWhatsAppLink } from '@/lib/formatters';
+import { getReceiptShareCaption, shareReceiptImageFile } from '@/lib/receipt';
+import { ROUTES } from '@/lib/routes';
 import { getBalanceOwed } from '@/lib/types';
 import type { Customer, Order, OrderStatus, Shop } from '@/lib/types';
 import styles from './WhatsAppOptionsSheet.module.css';
@@ -25,6 +27,7 @@ interface WhatsAppOptionsSheetProps {
   customer?: Customer | null;
   shop?: Shop | null;
   clientStageLabel?: string;
+  trackingUrl?: string;
 }
 
 export default function WhatsAppOptionsSheet({
@@ -41,6 +44,7 @@ export default function WhatsAppOptionsSheet({
   customer,
   shop,
   clientStageLabel,
+  trackingUrl,
 }: WhatsAppOptionsSheetProps) {
   const { showToast } = useToast();
   const [sharingReceipt, setSharingReceipt] = useState(false);
@@ -49,10 +53,8 @@ export default function WhatsAppOptionsSheet({
   const firstName = customerName.split(' ')[0] || 'Client';
   const garment = garmentName ? garmentName.replace(/\[[^\]]+\]/g, '').trim() : 'outfit';
   const shopDisplay = shopName || shop?.name || 'our shop';
-
-  const receiptCaption = `Hello ${firstName}. Here is your receipt for your order from ${shopDisplay} for your ${garment}${
-    orderRef ? ` (Ref #${orderRef})` : ''
-  }. Thank you for your patronage.`;
+  const resolvedTrackingUrl = trackingUrl || (order ? ROUTES.publicTrackUrl(order) : '');
+  const receiptCaption = getReceiptShareCaption(resolvedTrackingUrl);
 
   const eventPhotosMessage = `Hello ${firstName}! Thank you for choosing ${shopDisplay} for your ${garment}${
     orderRef ? ` (Ref #${orderRef})` : ''
@@ -60,69 +62,32 @@ export default function WhatsAppOptionsSheet({
 
   const handleShareReceiptImage = async () => {
     const container = receiptCaptureRef.current;
-    const node = container?.querySelector('#receipt-card') as HTMLElement | null;
+    const node = container?.querySelector('[data-receipt-capture]') as HTMLElement | null;
     if (!node) {
       showToast('Receipt preview is not ready yet. Please try again.', 'error');
       return;
     }
 
     setSharingReceipt(true);
-    const root = document.documentElement;
-    const priorTheme = root.getAttribute('data-theme');
-    root.setAttribute('data-theme', 'light');
     try {
-      const { toBlob } = await import('html-to-image');
-      const blob = await toBlob(node, {
-        pixelRatio: 2.5,
-        backgroundColor: '#ffffff',
-        width: 420,
-        style: {
-          width: '420px',
-          maxWidth: '420px',
-          margin: '0',
-          boxSizing: 'border-box',
-          boxShadow: 'none',
-        },
-      });
-      if (!blob) throw new Error('Could not render receipt image');
-
       const refTag = orderRef || (order?.id ? order.id.replace(/-/g, '').slice(0, 8).toUpperCase() : 'ORDER');
-      const fileName = `receipt-${refTag}.png`;
-      const file = new File([blob], fileName, { type: 'image/png' });
+      const outcome = await shareReceiptImageFile({
+        node,
+        fileName: `receipt-${refTag}.png`,
+        title: `Order Receipt — ${shopDisplay}`,
+        text: receiptCaption,
+      });
 
-      if (typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: `Order Receipt — ${shopDisplay}`,
-            text: receiptCaption,
-          });
-          showToast('Receipt image shared!', 'success');
-          onClose();
-          return;
-        } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return;
-        }
+      if (outcome === 'shared') {
+        showToast('Receipt image shared!', 'success');
+        onClose();
+      } else if (outcome === 'downloaded') {
+        showToast('Receipt image downloaded & tracking note copied!', 'success');
+        onClose();
       }
-
-      // Desktop / fallback: download PNG image and copy the caption text so it can be pasted straight into WhatsApp
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      URL.revokeObjectURL(url);
-
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(receiptCaption).catch(() => {});
-      }
-      showToast('Receipt image downloaded & caption copied for WhatsApp!', 'success');
-      onClose();
     } catch {
       showToast('Failed to generate receipt image', 'error');
     } finally {
-      if (priorTheme) root.setAttribute('data-theme', priorTheme);
-      else root.removeAttribute('data-theme');
       setSharingReceipt(false);
     }
   };
@@ -147,8 +112,8 @@ export default function WhatsAppOptionsSheet({
               <Symbol name="send" size={18} />
             </div>
             <div className={styles.optionText}>
-              <span className={styles.optionTitle}>Send Progress Report</span>
-              <span className={styles.optionDesc}>Pre-filled with current order status and tracking link</span>
+              <span className={styles.optionTitle}>Share Tracking Link</span>
+              <span className={styles.optionDesc}>Send current order status and live tracking link on WhatsApp</span>
             </div>
           </a>
 
@@ -160,14 +125,18 @@ export default function WhatsAppOptionsSheet({
               disabled={sharingReceipt}
             >
               <div className={styles.optionIcon} style={{ backgroundColor: 'rgba(67, 56, 202, 0.12)', color: '#4338CA' }}>
-                <Symbol name="receipt_long" size={18} />
+                {sharingReceipt ? (
+                  <Symbol name="progress_activity" size={18} className="global-spinner" />
+                ) : (
+                  <Symbol name="receipt_long" size={18} />
+                )}
               </div>
               <div className={styles.optionText}>
                 <span className={styles.optionTitle}>
-                  {sharingReceipt ? 'Generating Receipt Image…' : 'Send Receipt Image'}
+                  {sharingReceipt ? 'Generating Receipt…' : 'Share Receipt'}
                 </span>
                 <span className={styles.optionDesc}>
-                  Shares the official receipt image with a courteous message for {firstName}
+                  Shares the official receipt image with the order tracking link
                 </span>
               </div>
             </button>
@@ -192,7 +161,7 @@ export default function WhatsAppOptionsSheet({
           )}
         </div>
 
-        {/* Offscreen ReceiptCard used to capture the exact PNG receipt image on demand */}
+        {/* Offscreen ReceiptCard used to capture the exact 420px full-bleed PNG receipt image on demand */}
         {isOpen && order && (
           <div
             ref={receiptCaptureRef}
@@ -205,13 +174,16 @@ export default function WhatsAppOptionsSheet({
               pointerEvents: 'none',
             }}
           >
-            <ReceiptCard
-              order={order}
-              customer={customer ?? null}
-              shop={shop ?? null}
-              balanceOwed={getBalanceOwed(order)}
-              clientStageLabel={clientStageLabel || order.status}
-            />
+            <div data-receipt-capture="true">
+              <ReceiptCard
+                id="whatsapp-receipt-capture-card"
+                order={order}
+                customer={customer ?? null}
+                shop={shop ?? null}
+                balanceOwed={getBalanceOwed(order)}
+                clientStageLabel={clientStageLabel || order.status}
+              />
+            </div>
           </div>
         )}
       </div>

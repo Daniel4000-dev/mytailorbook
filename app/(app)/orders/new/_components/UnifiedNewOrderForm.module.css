@@ -1588,6 +1588,10 @@
   will-change: transform;
 }
 
+.floatingDockHidden {
+  display: none !important;
+}
+
 @supports (backdrop-filter: blur(14px)) or (-webkit-backdrop-filter: blur(14px)) {
   .floatingDock {
     background: rgba(255, 255, 255, 0.88);

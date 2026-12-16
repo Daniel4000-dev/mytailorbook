@@ -63,7 +63,7 @@ describe('Financial Idempotency Component Mount Suite (Rich, Sparse, Edge-Case)'
       </ToastProvider>
     );
 
-    fireEvent.click(screen.getByText(/Cost & Profit Calculator/i));
+    fireEvent.click(screen.getByText(/^Money Out$/i));
     await waitFor(() => expect(mockGetOrderExpenses).toHaveBeenCalledWith('ord-1'));
 
     fireEvent.click(screen.getByRole('button', { name: /Add/i }));
@@ -115,7 +115,7 @@ describe('Financial Idempotency Component Mount Suite (Rich, Sparse, Edge-Case)'
       </ToastProvider>
     );
 
-    fireEvent.click(screen.getByText(/Payment Ledger/i));
+    fireEvent.click(screen.getByText(/^Money In$/i));
     await waitFor(() => expect(mockGetOrderPayments).toHaveBeenCalledWith('ord-2'));
 
     const amountInput = screen.getByPlaceholderText(/e\.g\. 10000/i);
@@ -154,7 +154,7 @@ describe('Financial Idempotency Component Mount Suite (Rich, Sparse, Edge-Case)'
       </ToastProvider>
     );
 
-    fireEvent.click(screen.getByText(/Cost & Profit Calculator/i));
+    fireEvent.click(screen.getByText(/^Money Out$/i));
     await waitFor(() => expect(mockGetOrderExpenses).toHaveBeenCalledWith('ord-3'));
 
     fireEvent.click(screen.getByRole('button', { name: /Add/i }));

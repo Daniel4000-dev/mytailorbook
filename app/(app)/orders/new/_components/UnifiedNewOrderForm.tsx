@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { compressImage } from '@/lib/compressImage';
 import { savePendingPhoto } from '@/lib/offline/mediaStore';
 import { isOrderPendingOffline, withNetworkTimeout } from '@/lib/offline/outbox';
-import { formatNumber, formatPhone, getCurrencySymbol, getOrderProgressMessage, getShopCurrency, getWhatsAppLink, normalizePhone, parseMeasurementValue } from '@/lib/formatters';
+import { formatNumber, formatPhone, getCurrencySymbol, getOrderProgressMessage, getShopCurrency, normalizePhone, parseMeasurementValue } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { validatePhoneNumber } from '@/lib/phoneValidation';
@@ -26,12 +26,11 @@ import {
   type StyleMeasurePoint,
 } from '@/lib/constants';
 import { handleMeasurementGridKeyDown } from '@/lib/measurementKeyboardNav';
-import { getWorkshopCrestDataUrl, loadShopLogoAsDataUrl, formatReceiptTimestamp } from '@/lib/receipt';
 import { confirmSubscriptionPayment, confirmFreeTrial } from '@/app/actions/payments';
 import UpgradeModal from '@/components/settings/UpgradeModal/UpgradeModal';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import Avatar from '@/components/ui/Avatar/Avatar';
-import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
+import OrderReceiptShareSheet from '@/components/orders/OrderReceiptShareSheet';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
@@ -39,6 +38,7 @@ import { PhoneInput } from '@/components/ui/PhoneInput/PhoneInput';
 import VoiceTapeHUD from '@/components/orders/VoiceTapeHUD/VoiceTapeHUD';
 import { useVoiceTape } from '@/hooks/useVoiceTape';
 import { useAiVoiceTape, type VoiceCaptureMode } from '@/hooks/useAiVoiceTape';
+import { useMobileKeyboardOpen } from '@/hooks/useMobileKeyboardOpen';
 import type { Customer, Order, Priority } from '@/lib/types';
 import styles from './UnifiedNewOrderForm.module.css';
 
@@ -1307,84 +1307,7 @@ export default function UnifiedNewOrderForm() {
   } | null>(null);
   const [receiptSheetOpen, setReceiptSheetOpen] = useState(false);
   const [cuttingSlipOpen, setCuttingSlipOpen] = useState(false);
-  const [sharingReceiptImage, setSharingReceiptImage] = useState(false);
-  const [resolvedShopLogo, setResolvedShopLogo] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    if (!currentShop?.logoUrl) {
-      setResolvedShopLogo(getWorkshopCrestDataUrl(currentShop?.name));
-      return;
-    }
-    loadShopLogoAsDataUrl(currentShop.logoUrl).then((dataUrl) => {
-      if (active) {
-        setResolvedShopLogo(dataUrl || getWorkshopCrestDataUrl(currentShop?.name));
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [currentShop?.logoUrl, currentShop?.name]);
-
-  const handleShareReceiptImage = async () => {
-    const node = document.getElementById('order-created-receipt-card');
-    if (!node) {
-      showToast('Receipt card not found', 'error');
-      return;
-    }
-    setSharingReceiptImage(true);
-    const root = document.documentElement;
-    const priorTheme = root.getAttribute('data-theme');
-    root.setAttribute('data-theme', 'light');
-    try {
-      const { toBlob } = await import('html-to-image');
-      const blob = await toBlob(node, {
-        pixelRatio: 2.5,
-        backgroundColor: '#ffffff',
-        width: 420,
-        style: {
-          width: '420px',
-          maxWidth: '420px',
-          margin: '0',
-          boxSizing: 'border-box',
-          boxShadow: 'none',
-        },
-      });
-      if (!blob) throw new Error('Could not render receipt image');
-
-      const refId = completedBatch?.firstOrderId ? completedBatch.firstOrderId.slice(-8).toUpperCase() : 'ORDER';
-      const fileName = `receipt-${refId}.png`;
-      const file = new File([blob], fileName, { type: 'image/png' });
-
-      if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-        try {
-          // Zero write-up: just the plain receipt image containing all order and workshop details
-          await navigator.share({
-            files: [file],
-          });
-          showToast('Receipt image shared!', 'success');
-          return;
-        } catch (err) {
-          if (err instanceof Error && err.name === 'AbortError') return;
-        }
-      }
-
-      // Browser download fallback
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Receipt image downloaded!', 'success');
-    } catch {
-      showToast('Failed to create receipt image', 'error');
-    } finally {
-      if (priorTheme) root.setAttribute('data-theme', priorTheme);
-      else root.removeAttribute('data-theme');
-      setSharingReceiptImage(false);
-    }
-  };
+  const isMobileKeyboardOpen = useMobileKeyboardOpen();
 
   const handleCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3233,10 +3156,14 @@ export default function UnifiedNewOrderForm() {
                   type="button"
                   className={styles.summarySubmitBtn}
                   disabled={submitting || isDepositExceedingTotal}
+                  aria-busy={submitting}
                   onClick={handleCreateOrder}
                 >
                   {submitting ? (
-                    <span>Saving Order…</span>
+                    <>
+                      <Symbol name="progress_activity" size={16} className="global-spinner" />
+                      <span>Saving Order…</span>
+                    </>
                   ) : (
                     <>
                       <span>
@@ -3253,8 +3180,11 @@ export default function UnifiedNewOrderForm() {
           </aside>
         </div>
 
-        {/* ── LUXURY FLOATING DOCK (Mobile only; desktop uses Sticky Summary Rail) ── */}
-        <div className={styles.floatingDock}>
+        {/* ── LUXURY FLOATING DOCK (Mobile only; hides when soft keyboard is open) ── */}
+        <div
+          className={`${styles.floatingDock} ${isMobileKeyboardOpen ? styles.floatingDockHidden : ''}`}
+          aria-hidden={isMobileKeyboardOpen || undefined}
+        >
           <div className={styles.dockInner}>
             <div className={styles.dockSummary}>
               <span className={styles.dockLabel}>
@@ -3281,10 +3211,14 @@ export default function UnifiedNewOrderForm() {
                 type="button"
                 className={styles.createOrderBtn}
                 disabled={submitting || isDepositExceedingTotal}
+                aria-busy={submitting}
                 onClick={handleCreateOrder}
               >
                 {submitting ? (
-                  <span>Saving Order…</span>
+                  <>
+                    <Symbol name="progress_activity" size={15} className="global-spinner" />
+                    <span>Saving Order…</span>
+                  </>
                 ) : (
                   <>
                     <span>
@@ -3301,265 +3235,73 @@ export default function UnifiedNewOrderForm() {
         </div>
       </div>
 
-      {/* ── ORDER CREATED SUCCESS & WHATSAPP RECEIPT SHEET ── */}
-      <BottomSheet
+      {/* ── ORDER CREATED SUCCESS & REUSABLE RECEIPT SHARE SHEET ── */}
+      <OrderReceiptShareSheet
         isOpen={receiptSheetOpen}
         onClose={() => {
           setReceiptSheetOpen(false);
           router.replace(ROUTES.production);
         }}
-        title="Order Receipt"
-      >
-        {completedBatch && selectedCustomer && (
-          <div className={styles.receiptModal}>
-            <div className={styles.successIconWrap}>
-              <Symbol name="verified" size={32} className={styles.successIcon} />
-            </div>
-
-            <h3 className={styles.receiptTitle}>
-              {completedBatch.savedOffline ? 'Order Saved on This Device' : 'Order Created Successfully'}
-            </h3>
-            <p className={styles.receiptDesc}>
-              {completedBatch.savedOffline
-                ? 'Saved locally while offline. Other staff and customer tracking will only update once this device reconnects and syncs. Once synced, open this order card in Production to share the live tracking link.'
-                : completedBatch.garments.length > 1
-                  ? `${completedBatch.garments.length} outfits for ${selectedCustomer.fullName} have been saved and sent to production.`
-                  : `${completedBatch.garments[0]?.styleName} for ${selectedCustomer.fullName} has been saved and sent to production.`}
-            </p>
-
-            <div className={styles.receiptSummaryCard} id="order-created-receipt-card">
-              {/* Top Scalloped Perforation */}
-              <div className={styles.receiptPerforationTop} aria-hidden="true">
-                {Array.from({ length: 22 }).map((_, i) => (
-                  <span key={i} className={styles.perforationHoleTop} />
-                ))}
-              </div>
-
-              <div className={styles.receiptCardBody}>
-                {/* Header: Workshop Brand (Left) and Receipt Ref (Right) */}
-                <div className={styles.receiptHeaderRow}>
-                  <div className={styles.receiptShopBrandWrap}>
-                    <img
-                      src={resolvedShopLogo || getWorkshopCrestDataUrl(currentShop?.name)}
-                      alt={currentShop?.name || 'Workshop Logo'}
-                      className={styles.receiptShopLogo}
-                      onError={(e) => {
-                        e.currentTarget.src = getWorkshopCrestDataUrl(currentShop?.name);
-                      }}
-                    />
-                    <div className={styles.receiptShopBrandMeta}>
-                      <span className={styles.receiptShopName}>{currentShop?.name || APP_CONFIG.name}</span>
-                      <span className={styles.receiptShopSub}>
-                        {currentShop?.phone ? formatPhone(currentShop.phone) : 'Bespoke Tailoring Workshop'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className={styles.receiptMetaCol}>
-                    <span className={styles.receiptMetaTitle}>Order Receipt</span>
-                    <span className={styles.receiptMetaRef}>#{completedBatch.firstOrderId.replace(/-/g, '').slice(0, 8).toUpperCase()}</span>
-                  </div>
-                </div>
-
-                {/* Big Centered Hero Amount Section (OPay style) */}
-                <div className={styles.receiptHeroAmountSection}>
-                  <span className={styles.receiptHeroAmount}>
-                    {currencySymbol}{formatNumber(completedBatch.depositPaid > 0 ? completedBatch.depositPaid : completedBatch.totalBill)}
-                  </span>
-                  <span className={styles.receiptHeroStatus}>
-                    {completedBatch.balanceDue <= 0
-                      ? 'Payment Successful'
-                      : completedBatch.depositPaid > 0
-                        ? 'Deposit Confirmed'
-                        : 'Order Confirmed'}
-                  </span>
-                  <span className={styles.receiptHeroTimestamp}>
-                    {formatReceiptTimestamp()}
-                  </span>
-                </div>
-
-                <div className={styles.receiptDividerDashed} />
-
-                {/* Full-Width Key-Value Table (OPay style) */}
-                <div className={styles.receiptDetailsTable}>
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Customer Details</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailPrimary}>{selectedCustomer.fullName}</span>
-                      {selectedCustomer.whatsappNumber && (
-                        <span className={styles.receiptDetailSecondary}>
-                          WhatsApp | {formatPhone(selectedCustomer.whatsappNumber)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Workshop Details</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailPrimary}>{currentShop?.name || APP_CONFIG.name}</span>
-                      <span className={styles.receiptDetailSecondary}>
-                        {currentShop?.phone ? formatPhone(currentShop.phone) : 'Tailoring Workshop'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Garment / Style</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailPrimary}>
-                        {completedBatch.garments.length > 1
-                          ? `${completedBatch.garments.length} Bespoke Outfits`
-                          : completedBatch.garments[0]?.styleName}
-                      </span>
-                      <span className={styles.receiptDetailSecondary}>
-                        {completedBatch.garments.length > 1
-                          ? completedBatch.garments.map((g) => g.styleName).join(' · ')
-                          : 'Bespoke Custom Tailoring'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Total Bill</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailPrimary}>
-                        {currencySymbol}{formatNumber(completedBatch.totalBill)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Deposit Paid</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailEmerald}>
-                        {currencySymbol}{formatNumber(completedBatch.depositPaid)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Balance Due</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={completedBatch.balanceDue <= 0 ? styles.receiptDetailEmerald : styles.receiptDetailDue}>
-                        {completedBatch.balanceDue <= 0
-                          ? '₦0.00 · Settled'
-                          : `${currencySymbol}${formatNumber(completedBatch.balanceDue)}`}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Estimated Delivery</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailPrimary}>
-                        {formatSafeDate(completedBatch.dueDate)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className={styles.receiptDetailItem}>
-                    <span className={styles.receiptDetailLabel}>Order Reference</span>
-                    <div className={styles.receiptDetailValueWrap}>
-                      <span className={styles.receiptDetailMono}>
-                        MTB-{completedBatch.firstOrderId.replace(/-/g, '').slice(0, 8).toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.receiptDividerDashed} />
-
-                {/* Dual Branding & Trust Endorsement (OPay-inspired trust footer) */}
-                <div className={styles.receiptTrustEndorsement}>
-                  <div className={styles.receiptEndorsementHeader}>
-                    <div className={styles.receiptPlatformBrand}>
-                      <svg className={styles.receiptPlatformLogo} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect width="24" height="24" rx="6" fill="#4338CA" />
-                        <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.92" />
-                        <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.92" />
-                        <circle cx="12" cy="12" r="2.2" fill="#C7D2FE" />
-                      </svg>
-                      <span className={styles.receiptPlatformName}>MyStitchBook</span>
-                    </div>
-                    <div className={styles.receiptVerifiedBadge}>
-                      <Symbol name="verified" size={13} className={styles.receiptVerifiedCheck} />
-                      <span>Verified Bespoke Receipt</span>
-                    </div>
-                  </div>
-
-                  <p className={styles.receiptTrustCopy}>
-                    Official bespoke order & payment receipt issued by {currentShop?.name || 'the workshop'} via MyStitchBook. Recorded with digital stitch specifications and verified payment history.
-                  </p>
-
-                  <div className={styles.receiptTrackingBar}>
-                    <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
-                    <span className={styles.receiptTrackingUrl}>
-                      Live tracking: {APP_CONFIG.domain}/track/{completedBatch.firstOrderId.replace(/-/g, '').slice(0, 8).toUpperCase()}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom Scalloped Perforation */}
-              <div className={styles.receiptPerforationBottom} aria-hidden="true">
-                {Array.from({ length: 22 }).map((_, i) => (
-                  <span key={i} className={styles.perforationHoleBottom} />
-                ))}
-              </div>
-            </div>
-
-            {/* Streamlined Actions: Hero Share Receipt, Secondary WhatsApp text, Operational Exit */}
-            <div className={styles.receiptActionsGroup}>
-              <button
-                type="button"
-                className={styles.shareImageReceiptBtn}
-                onClick={handleShareReceiptImage}
-                disabled={sharingReceiptImage}
-              >
-                <Symbol name="share" size={18} />
-                <span>{sharingReceiptImage ? 'Generating Image…' : 'Share Receipt'}</span>
-              </button>
-
-              {selectedCustomer.whatsappNumber && (
-                completedBatch.savedOffline ? (
-                  <button
-                    type="button"
-                    disabled
-                    className={styles.whatsappTextBtn}
-                    style={{ opacity: 0.55, cursor: 'not-allowed' }}
-                    title="Order is saved offline. Reconnect and sync first to share the live WhatsApp tracking link."
-                  >
-                    <WhatsappIcon size={16} />
-                    <span>WhatsApp Available After Sync</span>
-                  </button>
-                ) : (
-                  <a
-                    href={getWhatsAppLink(selectedCustomer.whatsappNumber, getWhatsAppReceiptText())}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.whatsappTextBtn}
-                  >
-                    <WhatsappIcon size={16} />
-                    <span>Send via WhatsApp</span>
-                  </a>
-                )
-              )}
-
-              <button
-                type="button"
-                className={styles.viewOrderBtn}
-                onClick={() => {
-                  setReceiptSheetOpen(false);
-                  router.push(ROUTES.productionOrder(completedBatch.firstOrderId));
-                }}
-              >
-                <Symbol name="arrow_forward" size={16} />
-                <span>View Order Details</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </BottomSheet>
+        order={
+          completedBatch && selectedCustomer
+            ? ({
+                id: completedBatch.firstOrderId,
+                shopId: currentShop?.id || '',
+                customerId: selectedCustomer.id,
+                customerName: selectedCustomer.fullName,
+                orderDetails:
+                  completedBatch.garments.length > 1
+                    ? `${completedBatch.garments.length} Bespoke Outfits`
+                    : completedBatch.garments[0]?.styleName || 'Bespoke Outfit',
+                styleName: completedBatch.garments[0]?.styleName,
+                totalBill: completedBatch.totalBill,
+                depositPaid: completedBatch.depositPaid,
+                dueDate: completedBatch.dueDate,
+                status: 'Documented',
+                priority: completedBatch.priority,
+                createdAt: new Date().toISOString(),
+              } as Order)
+            : null
+        }
+        customer={selectedCustomer}
+        shop={currentShop ?? null}
+        description={
+          completedBatch && selectedCustomer
+            ? completedBatch.savedOffline
+              ? 'Saved locally while offline. Other staff and customer tracking will only update once this device reconnects and syncs. Once synced, open this order card in Production to share the live tracking link.'
+              : completedBatch.garments.length > 1
+                ? `${completedBatch.garments.length} outfits for ${selectedCustomer.fullName} have been saved and sent to production.`
+                : `${completedBatch.garments[0]?.styleName} for ${selectedCustomer.fullName} has been saved and sent to production.`
+            : undefined
+        }
+        clientStageLabel="Order Confirmed"
+        garmentSubtitle={
+          completedBatch
+            ? completedBatch.garments.length > 1
+              ? completedBatch.garments.map((g) => g.styleName).join(' · ')
+              : 'Bespoke Custom Tailoring'
+            : undefined
+        }
+        trackingUrl={
+          completedBatch && selectedCustomer && !completedBatch.savedOffline
+            ? ROUTES.publicTrackUrl({
+                id: completedBatch.firstOrderId,
+                customerName: selectedCustomer.fullName,
+                styleName: completedBatch.garments[0]?.styleName,
+              })
+            : undefined
+        }
+        whatsAppTrackingMessage={getWhatsAppReceiptText()}
+        savedOffline={Boolean(completedBatch?.savedOffline)}
+        onViewOrderDetails={
+          completedBatch
+            ? () => {
+                setReceiptSheetOpen(false);
+                router.push(ROUTES.productionOrder(completedBatch.firstOrderId));
+              }
+            : undefined
+        }
+      />
 
       {/* ── CUTTING SLIP BOTTOMSHEET ── */}
       <BottomSheet

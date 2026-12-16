@@ -202,7 +202,7 @@ export default function OrderPayments({
         onClick={() => setIsOpen(!isOpen)}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Payment Ledger</h3>
+          <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Money In</h3>
           {isMuted && (
             <span
               style={{

@@ -53,7 +53,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ orderI
           <Symbol name="visibility" size={16} />
           <span>Track Garment</span>
         </Link>
-        <ReceiptActions fileName={`receipt-${order.id.slice(-8).toUpperCase()}`} />
+        <ReceiptActions
+          fileName={`receipt-${order.id.slice(-8).toUpperCase()}`}
+          trackingUrl={ROUTES.publicTrackUrl(order)}
+        />
       </div>
 
       <ReceiptCard

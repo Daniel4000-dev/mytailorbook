@@ -1234,7 +1234,7 @@ export default function OrderDetailPage() {
                 onClick={() => setActiveTab('ledger')}
               >
                 <Symbol name="payments" size={15} />
-                <span>Ledger</span>
+                <span>Money</span>
                 {balanceOwed > 0 && <span className={styles.tabDueDot} />}
               </button>
             </div>
@@ -1964,7 +1964,7 @@ export default function OrderDetailPage() {
                   {!isOwnerView && !order.isInternalBatch && order.customerId && (
                     <section className={`${styles.card} ${styles.gaPayment}`}>
                       <div className={styles.staffPayHeader}>
-                        <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Payment Status</h3>
+                        <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Money In</h3>
                         {balanceOwed > 0 ? (
                           <span className={styles.balanceHeaderDue}>{formatCurrency(balanceOwed, currentShop?.currency)} Due</span>
                         ) : (
@@ -2244,6 +2244,7 @@ export default function OrderDetailPage() {
           customer={customer}
           shop={currentShop}
           clientStageLabel={STATUS_CONFIG[order.status]?.label || order.status}
+          trackingUrl={trackingUrl}
         />
       )}
 

@@ -14,6 +14,8 @@ interface ReceiptCardProps {
   shop: Shop | null;
   balanceOwed: number;
   clientStageLabel: string;
+  garmentSubtitle?: string;
+  id?: string;
 }
 
 export default function ReceiptCard({
@@ -22,6 +24,8 @@ export default function ReceiptCard({
   shop,
   balanceOwed,
   clientStageLabel,
+  garmentSubtitle,
+  id = 'receipt-card',
 }: ReceiptCardProps) {
   const [resolvedLogo, setResolvedLogo] = useState<string | null>(null);
 
@@ -59,7 +63,7 @@ export default function ReceiptCard({
     : order.id.slice(-8).toUpperCase();
 
   return (
-    <div className={styles.receiptSummaryCard} id="receipt-card">
+    <div className={styles.receiptSummaryCard} id={id}>
       {/* Top Scalloped Perforation */}
       <div className={styles.receiptPerforationTop} aria-hidden="true">
         {Array.from({ length: 22 }).map((_, i) => (
@@ -137,7 +141,7 @@ export default function ReceiptCard({
             <span className={styles.receiptDetailLabel}>Garment / Style</span>
             <div className={styles.receiptDetailValueWrap}>
               <span className={styles.receiptDetailPrimary}>{order.orderDetails}</span>
-              <span className={styles.receiptDetailSecondary}>{clientStageLabel}</span>
+              <span className={styles.receiptDetailSecondary}>{garmentSubtitle || clientStageLabel}</span>
             </div>
           </div>
 
@@ -261,7 +265,7 @@ export default function ReceiptCard({
           <div className={styles.receiptTrackingBar}>
             <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
             <span className={styles.receiptTrackingUrl}>
-              Live tracking: mystitchbook.com/track/{orderRef}
+              Live tracking: {APP_CONFIG.domain}/track/{orderRef}
             </span>
           </div>
         </div>

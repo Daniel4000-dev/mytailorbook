@@ -308,7 +308,7 @@ describe('Bespoke Flow Modals & Drawers Component Mount Suite', () => {
       );
 
       expect(screen.getByText(/Message Alhaji/i)).toBeDefined();
-      expect(screen.getAllByText(/Send Progress Report/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Share Tracking Link/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Request Client Event Photos/i)).toBeDefined();
     });
 
@@ -330,7 +330,7 @@ describe('Bespoke Flow Modals & Drawers Component Mount Suite', () => {
         </ToastProvider>
       );
 
-      expect(screen.getAllByText(/Send Progress Report/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Share Tracking Link/i).length).toBeGreaterThan(0);
       expect(screen.queryByText(/Request Client Event Photos/i)).toBeNull();
     });
   });
