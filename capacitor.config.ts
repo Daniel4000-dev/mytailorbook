@@ -12,8 +12,6 @@ const config: CapacitorConfig = {
       'www.mystitchbooks.com',
       'mystitchbooks.com',
       '*.supabase.co',
-      'api.paystack.co',
-      'checkout.paystack.com',
     ],
   },
   plugins: {

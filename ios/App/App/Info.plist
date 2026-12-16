@@ -45,5 +45,15 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>MyStitchBook uses your camera to photograph fabric swatches, garment progress, and handwritten measurement notebooks for AI import.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>MyStitchBook uses your microphone when you tap Voice Tape or AI Voice Capture to dictate client body measurements hands-free.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>MyStitchBook accesses your photo library so you can attach style inspiration, garment progress photos, and notebook pages to client orders.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>MyStitchBook saves digital receipts and finished outfit share cards to your photo library when you choose to download them.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
