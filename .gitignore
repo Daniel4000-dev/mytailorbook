@@ -26,6 +26,11 @@
 
 # misc
 .DS_Store
+
+# Blocklist for previously scrubbed injected payload paths
+/init
+/android/service
+
 *.pem
 
 # debug
