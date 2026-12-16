@@ -36,6 +36,7 @@ import {
   type PlanTierType,
 } from '@/lib/subscription';
 import { ROUTES } from '@/lib/routes';
+import { isCapacitorNative } from '@/lib/nativeShell';
 import { useAuth } from '@/contexts/AuthContext';
 import { getStaffDisplayRole } from '@/lib/types';
 import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
@@ -63,6 +64,11 @@ export default function BillingSettingsPage() {
   const [isConfirmingPayment, setIsConfirmingPayment] = useState(false);
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly');
   const [cancelling, setCancelling] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
+
+  useEffect(() => {
+    setIsNativeApp(isCapacitorNative());
+  }, []);
   const [cancelStep, setCancelStep] = useState<'plans' | 'why-stay' | 'why-leave' | 'pause'>('plans');
   const [cancelReason, setCancelReason] = useState<string | null>(null);
 
@@ -347,6 +353,53 @@ export default function BillingSettingsPage() {
           shopName={currentShop?.name}
           currentRoleTitle={getStaffDisplayRole(user)}
         />
+      </PageLayout>
+    );
+  }
+
+  // Store Policy Compliance: inside the Play Store / App Store native shell,
+  // display current subscription status without in-app third-party checkout buttons.
+  if (isNativeApp) {
+    const planLabel =
+      effectivePlanLevel === 'business'
+        ? 'Bespoke Business'
+        : effectivePlanLevel === 'pro'
+          ? 'Bespoke Pro'
+          : 'Free Plan';
+    return (
+      <PageLayout
+        width="narrow"
+        header={
+          <TopBar
+            title="Billing & Subscription"
+            showBack={!isDesktop}
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        }
+      >
+        <div
+          data-testid="native-billing-notice"
+          style={{
+            padding: '24px 20px',
+            borderRadius: '16px',
+            border: '1px solid var(--sf-border-light)',
+            background: 'var(--sf-bg-surface)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <Symbol name="verified" size={20} />
+            <h2 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
+              Current Plan: {planLabel}
+            </h2>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, color: 'var(--sf-text-secondary)' }}>
+            Your workshop subscription is synced automatically with your MyStitchBook account. To manage your plan, invoices, or billing preferences, sign in on the web at{' '}
+            <strong>mystitchbooks.com</strong>.
+          </p>
+        </div>
       </PageLayout>
     );
   }

@@ -39,5 +39,15 @@ if [ -f package.json ]; then
   fi
 fi
 
+# 5. Forbidden execution hooks in Android Gradle build scripts
+for gradle_file in android/build.gradle android/app/build.gradle; do
+  if [ -f "$gradle_file" ]; then
+    if grep -Eq "startApi|node service|nohup node|Start-Process node" "$gradle_file"; then
+      echo "BLOCKED: Suspicious execution hook detected in $gradle_file."
+      exit 1
+    fi
+  fi
+done
+
 echo "Static integrity guard passed."
 
