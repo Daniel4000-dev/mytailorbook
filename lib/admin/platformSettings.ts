@@ -29,7 +29,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
     const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('admin_audit_log')
-      .select('new_data, created_at, actor_email')
+      .select('diff, created_at, admin_name')
       .eq('target_type', 'platform')
       .eq('target_id', 'global')
       .eq('action', 'update_platform_settings')
@@ -37,11 +37,11 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
       .limit(1)
       .maybeSingle();
 
-    if (error || !data || !data.new_data) {
+    if (error || !data || !data.diff) {
       return { ...DEFAULT_PLATFORM_SETTINGS };
     }
 
-    const saved = data.new_data as Partial<PlatformSettings>;
+    const saved = data.diff as Partial<PlatformSettings>;
     return {
       featureFlags: {
         ...DEFAULT_PLATFORM_SETTINGS.featureFlags,
@@ -60,7 +60,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
         ...(saved.planLimits || {}),
       },
       updatedAt: data.created_at,
-      updatedBy: data.actor_email ?? undefined,
+      updatedBy: data.admin_name ?? undefined,
     };
   } catch (err) {
     console.error('[getPlatformSettings] Error loading platform settings:', err);
@@ -69,30 +69,48 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
 }
 
 /**
- * Save updated platform settings snapshot to admin_audit_log.
+ * Save updated platform settings snapshot to admin_audit_log using its real schema columns
+ * (`admin_user_id`, `admin_name`, `diff`).
  */
 export async function savePlatformSettings(
   settings: PlatformSettings,
-  actorEmail?: string
+  actorName?: string,
+  adminUserId?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const supabase = createAdminClient();
+    let resolvedAdminUserId = adminUserId;
+
+    // Fallback: look up the first active platform_admin user_id if caller didn't pass one
+    if (!resolvedAdminUserId) {
+      const { data: fallbackAdmin } = await supabase
+        .from('platform_admins')
+        .select('user_id')
+        .limit(1)
+        .maybeSingle();
+      resolvedAdminUserId = fallbackAdmin?.user_id;
+    }
+
+    if (!resolvedAdminUserId) {
+      return { success: false, error: 'Missing admin user identity for audit persistence.' };
+    }
+
     const cleanSettings: PlatformSettings = {
       featureFlags: { ...settings.featureFlags },
       notificationTemplates: { ...settings.notificationTemplates },
       announcementBar: { ...settings.announcementBar },
       planLimits: { ...settings.planLimits },
       updatedAt: new Date().toISOString(),
-      updatedBy: actorEmail || 'system_admin',
+      updatedBy: actorName || 'Platform Admin',
     };
 
     const { error } = await supabase.from('admin_audit_log').insert({
-      actor_id: null,
-      actor_email: actorEmail || 'system_admin',
+      admin_user_id: resolvedAdminUserId,
+      admin_name: actorName || 'Platform Admin',
       action: 'update_platform_settings',
       target_type: 'platform',
       target_id: 'global',
-      new_data: cleanSettings,
+      diff: cleanSettings,
     });
 
     if (error) {
@@ -102,10 +120,11 @@ export async function savePlatformSettings(
 
     // Invalidate cached admin views
     revalidatePath('/admin/settings');
+    revalidatePath('/admin/activity');
     revalidatePath('/admin');
     return { success: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('[savePlatformSettings] Exception:', err);
-    return { success: false, error: err?.message || 'Failed to save settings' };
+    return { success: false, error: err instanceof Error ? err.message : 'Failed to save settings' };
   }
 }

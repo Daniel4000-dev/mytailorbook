@@ -35,17 +35,17 @@ type RefreshInterval = 15 | 30 | 0; // 0 = paused
 
 const QUICK_NUDGE_TEMPLATES = [
   {
-    label: '✂️ Pending Orders Check-In',
+    label: 'Pending Orders Check-In',
     title: 'Workshop Order Check-In',
     message: 'Hello from MyStitchBook! You have pending garment orders waiting. Hop into your workshop production board to advance your work!',
   },
   {
-    label: '🔥 Streak At Risk',
+    label: 'Streak At Risk',
     title: 'Your Tailoring Streak is at Risk!',
     message: "Don't let your daily cutting & sewing streak break! Open your workshop today to preserve your streak and earn craft XP.",
   },
   {
-    label: '📏 Client Measurements Needed',
+    label: 'Client Measurements Needed',
     title: 'Client Records Update Reminder',
     message: 'Friendly reminder to ensure all client measurements and order intake notes are saved on your production table.',
   },
@@ -704,8 +704,8 @@ export default function EngagementClient({ initialData }: EngagementClientProps)
                     <tr>
                       <th>Time</th>
                       <th>Tailor Shop</th>
-                      <th>Tailor / Actor</th>
                       <th>Craft Action</th>
+                      <th>Activity Context</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -717,20 +717,41 @@ export default function EngagementClient({ initialData }: EngagementClientProps)
                         </td>
                         <td>
                           <div className={styles.shopCell}>
-                            <span className={styles.shopName}>{item.shopName}</span>
+                            <Link
+                              href={`/admin/organizations/${item.orgId}`}
+                              prefetch={false}
+                              className={styles.shopName}
+                              style={{ textDecoration: 'none', color: 'inherit' }}
+                            >
+                              {item.shopName}
+                            </Link>
                             <div className={styles.shopSub}>
                               <span className={`${styles.modePill} ${getModePillClass(item.businessMode)}`}>
                                 {item.businessMode}
                               </span>
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  color: '#64748b',
+                                  fontWeight: 600,
+                                  marginLeft: 6,
+                                }}
+                              >
+                                {item.staffCount && item.staffCount > 0
+                                  ? `${item.staffCount} staff`
+                                  : 'Solo'}
+                              </span>
                             </div>
                           </div>
                         </td>
-                        <td style={{ fontWeight: 600 }}>{item.actorName}</td>
                         <td>
                           <span className={`${styles.craftBadge} ${getCraftBadgeClass(item.category)}`}>
                             <Symbol name={item.categoryIcon} size={13} />
                             <span>{item.actionLabel}</span>
                           </span>
+                        </td>
+                        <td style={{ fontSize: '0.82rem', color: 'var(--sf-text-secondary, #475569)' }}>
+                          {item.details || 'Workshop record'}
                         </td>
                         <td>
                           <div className={styles.actionBtnRow}>

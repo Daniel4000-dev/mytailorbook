@@ -7,10 +7,16 @@ import {
   grantCompedSubscriptionAction,
   revokeSubscriptionAction,
   updateShopStreakAction,
+  overrideShopSubscriptionStatusAction,
+  updateShopProfileAction,
+  resetShopAiQuotaTodayAction,
+  sendShopDirectNudgeAction,
+  resetMemberPasswordAction,
+  toggleWorkshopSuspensionAction,
 } from './actions';
 import styles from './ShopControlsCard.module.css';
 
-interface ShopData {
+export interface ShopData {
   id: string;
   name: string;
   slug: string | null;
@@ -24,31 +30,74 @@ interface ShopData {
   streakBest: number;
   streakFreezes: number;
   xp: number;
+  phone?: string | null;
+  address?: string | null;
+  currency?: string | null;
+  dailyCapacity?: number | null;
+  vacationMode?: boolean;
+  aiCapturesToday?: number;
+  aiCapturesMonth?: number;
   createdAt: string | null;
 }
 
 interface ShopControlsCardProps {
   orgId: string;
   shop: ShopData;
+  ownerEmail?: string | null;
+  isWorkshopSuspended?: boolean;
 }
 
-type TabType = 'mode' | 'subscription' | 'streak';
+type TabType = 'mode' | 'subscription' | 'profile' | 'ai' | 'security' | 'streak';
 
 function formatDate(iso: string | null) {
   if (!iso) return '—';
   return new Date(iso).toLocaleDateString('en-NG', { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps) {
+export default function ShopControlsCard({
+  orgId,
+  shop,
+  ownerEmail,
+  isWorkshopSuspended = false,
+}: ShopControlsCardProps) {
   const [activeTab, setActiveTab] = useState<TabType>('mode');
   const [isPending, startTransition] = useTransition();
-  const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [banner, setBanner] = useState<{
+    type: 'success' | 'error';
+    text: string;
+    recoveryLink?: string;
+  } | null>(null);
+  const [copiedRecovery, setCopiedRecovery] = useState(false);
 
   // Custom comp form state
   const [showCustomComp, setShowCustomComp] = useState(false);
   const [compPlan, setCompPlan] = useState('pro');
   const [compDays, setCompDays] = useState(30);
   const [compReason, setCompReason] = useState('VIP Tailor Onboarding');
+
+  // Direct status override state
+  const [overrideStatus, setOverrideStatus] = useState<'active' | 'trialing' | 'past_due' | 'paused' | 'free' | 'canceled'>(
+    (shop.subscriptionStatus as 'active' | 'trialing' | 'past_due' | 'paused' | 'free' | 'canceled') || 'free'
+  );
+  const [overridePlan, setOverridePlan] = useState<'free' | 'pro' | 'business'>(
+    shop.subscriptionPlan === 'business' ? 'business' : shop.subscriptionPlan === 'pro' ? 'pro' : 'free'
+  );
+  const [overrideGraceDays, setOverrideGraceDays] = useState(7);
+
+  // Profile & storefront editor state
+  const [profileName, setProfileName] = useState(shop.name || '');
+  const [profileSlug, setProfileSlug] = useState(shop.slug || '');
+  const [profilePhone, setProfilePhone] = useState(shop.phone || '');
+  const [profileAddress, setProfileAddress] = useState(shop.address || '');
+  const [profileCurrency, setProfileCurrency] = useState(shop.currency || 'NGN');
+  const [profileCapacity, setProfileCapacity] = useState<string>(
+    shop.dailyCapacity ? String(shop.dailyCapacity) : ''
+  );
+  const [profileVacation, setProfileVacation] = useState(Boolean(shop.vacationMode));
+
+  // Direct nudge state
+  const [nudgeTitle, setNudgeTitle] = useState('Message from MyStitchBook Support');
+  const [nudgeMessage, setNudgeMessage] = useState('');
 
   // Streak adjustment form state
   const [showStreakEdit, setShowStreakEdit] = useState(false);
@@ -59,7 +108,7 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
   const [streakNote, setStreakNote] = useState('');
 
   const currentMode = shop.businessMode || 'bespoke';
-  const isCompedActive = shop.subscriptionStatus === 'active';
+  const isCompedActive = shop.subscriptionStatus === 'active' || shop.subscriptionStatus === 'trialing';
 
   function handleModeChange(newMode: 'bespoke' | 'rtw' | 'hybrid') {
     if (newMode === currentMode || isPending) return;
@@ -80,7 +129,7 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
     });
   }
 
-  function handleQuickGrant(days: number) {
+  function handleQuickGrant(days: number, plan: 'pro' | 'business' = 'pro') {
     if (isPending) return;
     setBanner(null);
 
@@ -88,9 +137,9 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
       const res = await grantCompedSubscriptionAction({
         shopId: shop.id,
         orgId,
-        plan: 'growth',
+        plan,
         durationDays: days,
-        reason: `Quick grant of ${days} days VIP access`,
+        reason: `Quick grant of ${days} days ${plan.toUpperCase()} access`,
       });
 
       if (res.success) {
@@ -98,6 +147,138 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
       } else {
         setBanner({ type: 'error', text: res.error || 'Failed to grant subscription.' });
       }
+    });
+  }
+
+  function handleStatusOverrideSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (isPending) return;
+    setBanner(null);
+
+    startTransition(async () => {
+      const res = await overrideShopSubscriptionStatusAction({
+        shopId: shop.id,
+        orgId,
+        status: overrideStatus,
+        plan: overridePlan,
+        graceDays: overrideStatus === 'past_due' ? Number(overrideGraceDays) || 7 : undefined,
+        reason: `Admin set status to ${overrideStatus}`,
+      });
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success ? res.message || 'Status updated.' : res.error || 'Failed to update status.',
+      });
+    });
+  }
+
+  function handleProfileSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (isPending) return;
+    setBanner(null);
+
+    startTransition(async () => {
+      const res = await updateShopProfileAction({
+        shopId: shop.id,
+        orgId,
+        name: profileName,
+        slug: profileSlug,
+        phone: profilePhone,
+        address: profileAddress,
+        currency: profileCurrency,
+        dailyCapacity: profileCapacity.trim() ? Number(profileCapacity) : null,
+        vacationMode: profileVacation,
+      });
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success ? res.message || 'Workshop profile saved.' : res.error || 'Failed to save profile.',
+      });
+    });
+  }
+
+  function handleResetAiQuota() {
+    if (isPending) return;
+    if (!window.confirm(`Reset today's AI Smart Captures quota for "${shop.name}"?`)) return;
+    setBanner(null);
+
+    startTransition(async () => {
+      const res = await resetShopAiQuotaTodayAction({
+        shopId: shop.id,
+        orgId,
+        shopName: shop.name,
+      });
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success ? res.message || 'AI quota reset.' : res.error || 'Failed to reset AI quota.',
+      });
+    });
+  }
+
+  function handleSendNudge(e: React.FormEvent) {
+    e.preventDefault();
+    if (isPending || !nudgeMessage.trim()) return;
+    setBanner(null);
+
+    startTransition(async () => {
+      const res = await sendShopDirectNudgeAction({
+        shopId: shop.id,
+        orgId,
+        shopName: shop.name,
+        title: nudgeTitle,
+        message: nudgeMessage,
+      });
+      if (res.success) {
+        setNudgeMessage('');
+      }
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success ? res.message || 'Notification sent.' : res.error || 'Failed to send notification.',
+      });
+    });
+  }
+
+  function handleOwnerPasswordReset() {
+    if (isPending || !ownerEmail) return;
+    setBanner(null);
+    setCopiedRecovery(false);
+
+    startTransition(async () => {
+      const res = await resetMemberPasswordAction({
+        orgId,
+        shopName: shop.name,
+        email: ownerEmail,
+      });
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success ? res.message || 'Recovery link generated.' : res.error || 'Failed to generate reset link.',
+        recoveryLink: res.recoveryLink,
+      });
+    });
+  }
+
+  function handleToggleWorkshopSuspension() {
+    if (isPending) return;
+    const suspend = !isWorkshopSuspended;
+    if (
+      !window.confirm(
+        suspend
+          ? `Suspend "${shop.name}" and sign out all active workshop accounts?`
+          : `Reactivate "${shop.name}" and restore member login access?`
+      )
+    ) {
+      return;
+    }
+    setBanner(null);
+
+    startTransition(async () => {
+      const res = await toggleWorkshopSuspensionAction({
+        orgId,
+        shopName: shop.name,
+        suspend,
+      });
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success ? res.message || 'Suspension state updated.' : res.error || 'Failed to update suspension.',
+      });
     });
   }
 
@@ -219,9 +400,39 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
 
       {/* ── Status Feedback Banner ── */}
       {banner && (
-        <div className={`${styles.feedbackBanner} ${banner.type === 'success' ? styles.feedbackSuccess : styles.feedbackError}`}>
-          <Symbol name={banner.type === 'success' ? 'check_circle' : 'error'} size={16} />
-          <span>{banner.text}</span>
+        <div
+          className={`${styles.feedbackBanner} ${banner.type === 'success' ? styles.feedbackSuccess : styles.feedbackError}`}
+          style={{ flexDirection: 'column', alignItems: 'flex-start' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Symbol name={banner.type === 'success' ? 'check_circle' : 'error'} size={16} />
+            <span>{banner.text}</span>
+          </div>
+          {banner.recoveryLink && (
+            <div style={{ display: 'flex', gap: 8, width: '100%', marginTop: 6 }}>
+              <input
+                type="text"
+                readOnly
+                value={banner.recoveryLink}
+                className={styles.formInput}
+                style={{ flex: 1, fontSize: '0.76rem' }}
+                aria-label="Owner password recovery link"
+              />
+              <button
+                type="button"
+                className={styles.quickGrantBtn}
+                onClick={() => {
+                  navigator.clipboard?.writeText(banner.recoveryLink as string).then(() => {
+                    setCopiedRecovery(true);
+                    setTimeout(() => setCopiedRecovery(false), 2000);
+                  });
+                }}
+              >
+                <Symbol name={copiedRecovery ? 'check' : 'content_copy'} size={14} />
+                <span>{copiedRecovery ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -241,7 +452,31 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
           className={`${styles.tabBtn} ${activeTab === 'subscription' ? styles.tabBtnActive : ''}`}
         >
           <Symbol name="verified" size={14} />
-          <span>Subscription & VIP Grants</span>
+          <span>Subscription &amp; Plan</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('profile')}
+          className={`${styles.tabBtn} ${activeTab === 'profile' ? styles.tabBtnActive : ''}`}
+        >
+          <Symbol name="store" size={14} />
+          <span>Workshop Profile</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('ai')}
+          className={`${styles.tabBtn} ${activeTab === 'ai' ? styles.tabBtnActive : ''}`}
+        >
+          <Symbol name="photo_library" size={14} />
+          <span>AI Captures</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('security')}
+          className={`${styles.tabBtn} ${activeTab === 'security' ? styles.tabBtnActive : ''}`}
+        >
+          <Symbol name="verified_user" size={14} />
+          <span>Security &amp; Nudge</span>
         </button>
         <button
           type="button"
@@ -249,7 +484,7 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
           className={`${styles.tabBtn} ${activeTab === 'streak' ? styles.tabBtnActive : ''}`}
         >
           <Symbol name="local_fire_department" size={14} />
-          <span>Daily Streak & Stats</span>
+          <span>Streak &amp; XP</span>
         </button>
       </div>
 
@@ -347,29 +582,29 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => handleQuickGrant(30)}
+                onClick={() => handleQuickGrant(30, 'pro')}
                 className={styles.quickGrantBtn}
               >
                 <Symbol name="add_circle" size={14} />
-                <span>+30 Days VIP</span>
+                <span>+30d Pro</span>
               </button>
               <button
                 type="button"
                 disabled={isPending}
-                onClick={() => handleQuickGrant(90)}
-                className={styles.quickGrantBtn}
-              >
-                <Symbol name="star" size={14} />
-                <span>+90 Days Quarter</span>
-              </button>
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={() => handleQuickGrant(365)}
+                onClick={() => handleQuickGrant(30, 'business')}
                 className={styles.quickGrantBtn}
               >
                 <Symbol name="workspace_premium" size={14} />
-                <span>+365 Days 1-Yr</span>
+                <span>+30d Business</span>
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={() => handleQuickGrant(90, 'pro')}
+                className={styles.quickGrantBtn}
+              >
+                <Symbol name="star" size={14} />
+                <span>+90d Pro</span>
               </button>
 
               <button
@@ -379,7 +614,7 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
                 className={styles.quickGrantBtn}
               >
                 <Symbol name="calendar_today" size={14} />
-                <span>{showCustomComp ? 'Cancel' : 'Custom'}</span>
+                <span>{showCustomComp ? 'Cancel' : 'Custom Grant'}</span>
               </button>
 
               {isCompedActive && (
@@ -395,6 +630,59 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
               )}
             </div>
           </div>
+
+          {/* Direct Status Override Form (Active, Trialing, Past Due, Paused, Free, Canceled) */}
+          <form onSubmit={handleStatusOverrideSubmit} className={styles.customGrantForm}>
+            <div className={styles.formGrid}>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Direct Status Override</label>
+                <select
+                  className={styles.formSelect}
+                  value={overrideStatus}
+                  onChange={(e) =>
+                    setOverrideStatus(
+                      e.target.value as 'active' | 'trialing' | 'past_due' | 'paused' | 'free' | 'canceled'
+                    )
+                  }
+                >
+                  <option value="active">Active</option>
+                  <option value="trialing">Trialing</option>
+                  <option value="past_due">Past Due (Grace Period)</option>
+                  <option value="paused">Paused (Retain Catalogue Only)</option>
+                  <option value="free">Free Tier</option>
+                  <option value="canceled">Canceled</option>
+                </select>
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Plan Tier</label>
+                <select
+                  className={styles.formSelect}
+                  value={overridePlan}
+                  onChange={(e) => setOverridePlan(e.target.value as 'free' | 'pro' | 'business')}
+                >
+                  <option value="free">Free</option>
+                  <option value="pro">Bespoke Pro (₦2,699/mo)</option>
+                  <option value="business">Bespoke Business (₦5,000/mo)</option>
+                </select>
+              </div>
+              {overrideStatus === 'past_due' && (
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Grace Period (Days)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="60"
+                    className={styles.formInput}
+                    value={overrideGraceDays}
+                    onChange={(e) => setOverrideGraceDays(Number(e.target.value))}
+                  />
+                </div>
+              )}
+            </div>
+            <button type="submit" disabled={isPending} className={styles.actionBtn}>
+              {isPending ? 'Updating Status…' : 'Apply Status Override'}
+            </button>
+          </form>
 
           {showCustomComp && (
             <form onSubmit={handleCustomCompSubmit} className={styles.customGrantForm}>
@@ -444,11 +732,203 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
         </div>
       )}
 
-      {/* ── TAB 3: Daily Streak & Stats ── */}
+      {/* ── TAB 3: Workshop Profile & Storefront ── */}
+      {activeTab === 'profile' && (
+        <div className={styles.panel}>
+          <div>
+            <h4 className={styles.panelTitle}>Workshop Identity, Storefront &amp; Capacity</h4>
+            <p className={styles.panelDesc}>
+              Directly edit this shop&apos;s name, public storefront slug, contact details, currency, daily capacity, or vacation mode.
+            </p>
+          </div>
+          <form onSubmit={handleProfileSave} className={styles.customGrantForm}>
+            <div className={styles.formGrid}>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Workshop Name</label>
+                <input
+                  type="text"
+                  className={styles.formInput}
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Public Storefront Slug (/studio/...)</label>
+                <input
+                  type="text"
+                  className={styles.formInput}
+                  value={profileSlug}
+                  onChange={(e) => setProfileSlug(e.target.value)}
+                  placeholder="my-workshop-slug"
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Phone / WhatsApp</label>
+                <input
+                  type="text"
+                  className={styles.formInput}
+                  value={profilePhone}
+                  onChange={(e) => setProfilePhone(e.target.value)}
+                  placeholder="+234..."
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Currency</label>
+                <select
+                  className={styles.formSelect}
+                  value={profileCurrency}
+                  onChange={(e) => setProfileCurrency(e.target.value)}
+                >
+                  <option value="NGN">NGN (₦)</option>
+                  <option value="USD">USD ($)</option>
+                  <option value="GBP">GBP (£)</option>
+                  <option value="EUR">EUR (€)</option>
+                  <option value="GHS">GHS (₵)</option>
+                  <option value="KES">KES (KSh)</option>
+                  <option value="ZAR">ZAR (R)</option>
+                </select>
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Daily Order Capacity</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="500"
+                  className={styles.formInput}
+                  value={profileCapacity}
+                  onChange={(e) => setProfileCapacity(e.target.value)}
+                  placeholder="Unset"
+                />
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Address</label>
+                <input
+                  type="text"
+                  className={styles.formInput}
+                  value={profileAddress}
+                  onChange={(e) => setProfileAddress(e.target.value)}
+                  placeholder="Workshop street address"
+                />
+              </div>
+            </div>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', marginTop: 4 }}>
+              <input
+                type="checkbox"
+                checked={profileVacation}
+                onChange={(e) => setProfileVacation(e.target.checked)}
+              />
+              <span>Vacation / Sabbatical Mode active (pauses streak decay)</span>
+            </label>
+            <button type="submit" disabled={isPending} className={styles.actionBtn}>
+              {isPending ? 'Saving Profile…' : 'Save Workshop Profile'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ── TAB 4: AI Smart Captures Quota ── */}
+      {activeTab === 'ai' && (
+        <div className={styles.panel}>
+          <div>
+            <h4 className={styles.panelTitle}>AI Smart Captures Usage &amp; Quota Reset</h4>
+            <p className={styles.panelDesc}>
+              Monitor notebook scans and Gemini AI voice captures for this workshop, and reset today&apos;s daily limit if a tailor hits a cap during onboarding or support.
+            </p>
+          </div>
+          <div className={styles.streakStrip}>
+            <div className={styles.streakItem}>
+              <span className={styles.streakItemLabel}>Used Today</span>
+              <span className={styles.streakItemValue}>{shop.aiCapturesToday ?? 0}</span>
+            </div>
+            <div className={styles.streakItem}>
+              <span className={styles.streakItemLabel}>Used This Month</span>
+              <span className={styles.streakItemValue}>{shop.aiCapturesMonth ?? 0}</span>
+            </div>
+          </div>
+          <div>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleResetAiQuota}
+              className={styles.quickGrantBtn}
+            >
+              <Symbol name="sync" size={14} />
+              <span>Reset Today&apos;s AI Quota</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 5: Security, Access & Direct Nudge ── */}
+      {activeTab === 'security' && (
+        <div className={styles.panel}>
+          <div>
+            <h4 className={styles.panelTitle}>Direct Nudge, Recovery &amp; Workshop Suspension</h4>
+            <p className={styles.panelDesc}>
+              Send an immediate in-app notification to this workshop, generate an owner password reset link, or suspend/reactivate all login access.
+            </p>
+          </div>
+
+          <form onSubmit={handleSendNudge} className={styles.customGrantForm}>
+            <div className={styles.formGrid}>
+              <div className={styles.formGroup} style={{ gridColumn: '1 / -1' }}>
+                <label className={styles.formLabel}>Notification Title</label>
+                <input
+                  type="text"
+                  className={styles.formInput}
+                  value={nudgeTitle}
+                  onChange={(e) => setNudgeTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <div className={styles.formGroup} style={{ gridColumn: '1 / -1' }}>
+                <label className={styles.formLabel}>Direct Message to Workshop</label>
+                <input
+                  type="text"
+                  className={styles.formInput}
+                  value={nudgeMessage}
+                  onChange={(e) => setNudgeMessage(e.target.value)}
+                  placeholder="Write an in-app alert or support follow-up..."
+                  required
+                />
+              </div>
+            </div>
+            <button type="submit" disabled={isPending} className={styles.actionBtn}>
+              {isPending ? 'Sending…' : 'Send Direct Notification'}
+            </button>
+          </form>
+
+          <div className={styles.quickGrantRow}>
+            {ownerEmail && (
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleOwnerPasswordReset}
+                className={styles.quickGrantBtn}
+              >
+                <Symbol name="lock_reset" size={14} />
+                <span>Generate Owner Password Reset Link</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleToggleWorkshopSuspension}
+              className={`${styles.quickGrantBtn} ${!isWorkshopSuspended ? styles.revertBtn : ''}`}
+            >
+              <Symbol name={isWorkshopSuspended ? 'check_circle' : 'warning'} size={14} />
+              <span>{isWorkshopSuspended ? 'Reactivate Entire Workshop' : 'Suspend Entire Workshop'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── TAB 6: Daily Streak & Stats ── */}
       {activeTab === 'streak' && (
         <div className={styles.panel}>
           <div>
-            <h4 className={styles.panelTitle}>Daily Streak & Resilience Doctor</h4>
+            <h4 className={styles.panelTitle}>Daily Streak &amp; Resilience Doctor</h4>
             <p className={styles.panelDesc}>
               Tailors build streaks by recording orders and delivering garments daily. If a streak broke due to connectivity, you can restore it here.
             </p>
@@ -458,28 +938,28 @@ export default function ShopControlsCard({ orgId, shop }: ShopControlsCardProps)
             <div className={styles.streakItem}>
               <span className={styles.streakItemLabel}>Current Streak</span>
               <span className={styles.streakItemValue}>
-                🔥 {shop.streakCurrent} {shop.streakCurrent === 1 ? 'day' : 'days'}
+                {shop.streakCurrent} {shop.streakCurrent === 1 ? 'day' : 'days'}
               </span>
             </div>
 
             <div className={styles.streakItem}>
               <span className={styles.streakItemLabel}>All-Time Best</span>
               <span className={styles.streakItemValue}>
-                🏆 {shop.streakBest} days
+                {shop.streakBest} days
               </span>
             </div>
 
             <div className={styles.streakItem}>
               <span className={styles.streakItemLabel}>Streak Freezes</span>
               <span className={styles.streakItemValue}>
-                ❄️ {shop.streakFreezes} left
+                {shop.streakFreezes} left
               </span>
             </div>
 
             <div className={styles.streakItem}>
               <span className={styles.streakItemLabel}>Experience Points</span>
               <span className={styles.streakItemValue}>
-                ⚡ {shop.xp} XP
+                {shop.xp} XP
               </span>
             </div>
           </div>

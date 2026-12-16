@@ -363,6 +363,113 @@ export default function SettingsClient({ initialSettings }: SettingsClientProps)
             </label>
           </div>
 
+          {/* AI Notebook Scanner Toggle */}
+          <div className={styles.toggleCard}>
+            <div className={styles.toggleInfo}>
+              <span className={styles.toggleTitle}>AI Notebook Scanner (Smart Captures)</span>
+              <span className={styles.toggleHint}>
+                Enables Gemini-powered photo scanning of physical measurement notebooks across workshops.
+              </span>
+            </div>
+            <label className={styles.switch}>
+              <input
+                type="checkbox"
+                checked={settings.featureFlags.aiNotebookScannerEnabled !== false}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    featureFlags: {
+                      ...settings.featureFlags,
+                      aiNotebookScannerEnabled: e.target.checked,
+                    },
+                  })
+                }
+              />
+              <span className={styles.slider}></span>
+            </label>
+          </div>
+
+          {/* AI Voice Capture Toggle */}
+          <div className={styles.toggleCard}>
+            <div className={styles.toggleInfo}>
+              <span className={styles.toggleTitle}>AI Voice Measurement Capture</span>
+              <span className={styles.toggleHint}>
+                Enables single-call Gemini AI voice capture alongside the free on-device mic tape.
+              </span>
+            </div>
+            <label className={styles.switch}>
+              <input
+                type="checkbox"
+                checked={settings.featureFlags.aiVoiceCaptureEnabled !== false}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    featureFlags: {
+                      ...settings.featureFlags,
+                      aiVoiceCaptureEnabled: e.target.checked,
+                    },
+                  })
+                }
+              />
+              <span className={styles.slider}></span>
+            </label>
+          </div>
+
+          {/* Seasonal Logo Accent Switch */}
+          <div className={styles.toggleCard}>
+            <div className={styles.toggleInfo}>
+              <span className={styles.toggleTitle}>Seasonal Brand Logo Accent</span>
+              <span className={styles.toggleHint}>
+                Control the festive logo accent in the header (Auto follows calendar dates, or force Christmas / Off).
+              </span>
+            </div>
+            <div className={styles.segmentedControl}>
+              {(['auto', 'christmas', 'none'] as const).map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      featureFlags: { ...settings.featureFlags, seasonalLogoAccent: val },
+                    })
+                  }
+                  className={`${styles.segmentBtn} ${
+                    (settings.featureFlags.seasonalLogoAccent || 'auto') === val ? styles.segmentBtnActive : ''
+                  }`}
+                >
+                  {val === 'auto' ? 'Auto' : val === 'christmas' ? 'Christmas' : 'Off'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Open Signups Kill-Switch */}
+          <div className={styles.toggleCard}>
+            <div className={styles.toggleInfo}>
+              <span className={styles.toggleTitle}>Allow New Workshop Signups</span>
+              <span className={styles.toggleHint}>
+                Turn off to temporarily pause new registrations while keeping existing workshops online.
+              </span>
+            </div>
+            <label className={styles.switch}>
+              <input
+                type="checkbox"
+                checked={settings.featureFlags.signupOpen !== false}
+                onChange={(e) =>
+                  setSettings({
+                    ...settings,
+                    featureFlags: {
+                      ...settings.featureFlags,
+                      signupOpen: e.target.checked,
+                    },
+                  })
+                }
+              />
+              <span className={styles.slider}></span>
+            </label>
+          </div>
+
           {/* Maintenance Mode */}
           <div className={styles.toggleCard}>
             <div className={styles.toggleInfo}>

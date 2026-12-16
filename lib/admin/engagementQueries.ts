@@ -27,6 +27,12 @@ function translateCraftAction(rawAction: string): {
 } {
   const norm = rawAction.toLowerCase();
 
+  if (norm.includes('ai.voice') || norm.includes('voice_capture')) {
+    return { label: 'Used AI Voice Measurement Capture', category: 'measurement', icon: 'mic' };
+  }
+  if (norm.includes('ai.notebook') || norm.includes('notebook_scan')) {
+    return { label: 'Scanned measurement notebook with AI', category: 'measurement', icon: 'photo_library' };
+  }
   if (norm.includes('measure') || norm.includes('body_profile')) {
     return { label: 'Recorded client body measurements', category: 'measurement', icon: 'straighten' };
   }
@@ -151,6 +157,8 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       { data: allExpensesMeta },
       { data: allCalendarMeta },
       { data: allCataloguesMeta },
+      recentAiScansRes,
+      allStaffProfilesRes,
     ] = await Promise.all([
       admin
         .from('audit_log')
@@ -238,7 +246,43 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       admin.from('expenses').select('id, shop_id, created_at').in('shop_id', safeShopIds),
       admin.from('calendar_events').select('id, shop_id, created_at').in('shop_id', safeShopIds),
       admin.from('style_catalogues').select('id, shop_id, created_at').in('shop_id', safeShopIds),
+      (async () => {
+        try {
+          const res = await admin
+            .from('ai_notebook_scans')
+            .select('id, shop_id, notebook_label, clients_detected_count, status, created_at')
+            .in('shop_id', safeShopIds)
+            .gte('created_at', weeklyThreshold)
+            .order('created_at', { ascending: false })
+            .limit(80);
+          return res.data || [];
+        } catch {
+          return [];
+        }
+      })(),
+      (async () => {
+        try {
+          const res = await admin
+            .from('profiles')
+            .select('id, org_id, role, active')
+            .eq('active', true);
+          return res.data || [];
+        } catch {
+          return [];
+        }
+      })(),
     ]);
+
+    const recentAiScans = Array.isArray(recentAiScansRes) ? recentAiScansRes : [];
+    const allStaffProfiles = Array.isArray(allStaffProfilesRes) ? allStaffProfilesRes : [];
+
+    // Count non-owner active staff per org so general Live Craft shows "Solo" vs "N staff"
+    const staffCountByOrg = new Map<string, number>();
+    for (const p of allStaffProfiles) {
+      if (!p.org_id) continue;
+      if (p.role === 'Owner' || p.role === 'OrgAdmin') continue;
+      staffCountByOrg.set(p.org_id, (staffCountByOrg.get(p.org_id) || 0) + 1);
+    }
 
     const circleRows = Array.isArray(circleRowsRes) ? circleRowsRes : [];
     const fullXpLedger = Array.isArray(xpLedgerRes) ? xpLedgerRes : [];
@@ -386,18 +430,39 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       });
     }
 
+    // H. AI Notebook & Voice Smart Captures
+    for (const scan of recentAiScans) {
+      if (!scan.shop_id) continue;
+      const isVoice = typeof scan.notebook_label === 'string' && scan.notebook_label.toLowerCase().includes('voice');
+      combinedActions.push({
+        id: `ai-scan-${scan.id}`,
+        shop_id: scan.shop_id,
+        created_at: scan.created_at,
+        action: isVoice ? 'ai.voice_capture' : 'ai.notebook_scan',
+        actor_name: shopMap.get(scan.shop_id)?.name || 'Tailor Workshop',
+        entity_type: isVoice
+          ? 'AI Voice Capture'
+          : `${scan.clients_detected_count || 0} client${scan.clients_detected_count === 1 ? '' : 's'} extracted`,
+      });
+    }
+
     combinedActions.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
-    const liveFeed: LiveCraftAction[] = combinedActions.slice(0, 50).map((row) => {
+    // General Live Craft intentionally attributes every row to the Shop Name.
+    // Individual staff vs. owner breakdown is inspected inside /admin/organizations/[orgId].
+    const liveFeed: LiveCraftAction[] = combinedActions.slice(0, 60).map((row) => {
       const shop = shopMap.get(row.shop_id);
+      const shopName = shop?.name || 'Tailor Workshop';
+      const orgId = shop?.org_id || row.shop_id;
       const translated = translateCraftAction(row.action);
       return {
         id: row.id,
         shopId: row.shop_id,
-        shopName: shop?.name || 'Tailor Workshop',
-        orgId: shop?.org_id || row.shop_id,
-        businessMode: (shop?.business_mode as any) || 'bespoke',
-        actorName: row.actor_name,
+        shopName,
+        orgId,
+        businessMode: (shop?.business_mode as 'bespoke' | 'rtw' | 'hybrid') || 'bespoke',
+        staffCount: staffCountByOrg.get(orgId) || 0,
+        actorName: shopName,
         actionRaw: row.action,
         actionLabel: translated.label,
         category: translated.category,

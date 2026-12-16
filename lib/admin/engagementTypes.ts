@@ -16,6 +16,7 @@ export interface LiveCraftAction {
   shopName: string;
   orgId: string;
   businessMode: 'bespoke' | 'rtw' | 'hybrid';
+  staffCount?: number;
   actorName: string;
   actionRaw: string;
   actionLabel: string;

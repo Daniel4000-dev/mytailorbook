@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { getOrganizationDetail } from '@/lib/admin/queries';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import ShopControlsCard from './ShopControlsCard';
+import ShopStaffDashboard from './ShopStaffDashboard';
 import styles from './page.module.css';
 
 function formatDate(iso: string | null) {
@@ -32,6 +33,8 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
   const { id } = await params;
   const org = await getOrganizationDetail(id);
   if (!org) notFound();
+
+  const isWorkshopSuspended = org.team.length > 0 && org.team.every((m) => !m.active);
 
   return (
     <div className={styles.container}>
@@ -153,76 +156,35 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
 
         <div>
           {org.shops.map((shop) => (
-            <ShopControlsCard key={shop.id} orgId={org.id} shop={shop} />
+            <ShopControlsCard
+              key={shop.id}
+              orgId={org.id}
+              shop={shop}
+              ownerEmail={org.ownerEmail}
+              isWorkshopSuspended={isWorkshopSuspended}
+            />
           ))}
         </div>
       </section>
 
-      {/* ── Team & Staff Directory ── */}
+      {/* ── Dedicated Staff & Shop Activity Breakdown Dashboard ── */}
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
           <div className={styles.sectionTitleGroup}>
-            <h2 className={styles.sectionHeading}>Team & Apprentices Roster</h2>
-            <p className={styles.sectionSubhead}>{org.team.length} members registered in this business</p>
+            <h2 className={styles.sectionHeading}>Staff &amp; Shop Activity Breakdown</h2>
+            <p className={styles.sectionSubhead}>
+              Inspect individual staff vs. owner activity, control roles, suspend accounts, and audit workshop actions
+            </p>
           </div>
         </div>
 
-        <div className={styles.tableCard}>
-          {org.team.length === 0 ? (
-            <p className={styles.empty}>No team profiles found.</p>
-          ) : (
-            <div className={styles.tableWrap}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th>Member</th>
-                    <th>Role</th>
-                    <th>Status</th>
-                    <th>Last Active</th>
-                    <th>Joined</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {org.team.map((member) => {
-                    const initials = (member.name || 'U')
-                      .split(' ')
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join('')
-                      .toUpperCase();
-
-                    const roleClass =
-                      member.role === 'Owner' || member.role === 'OrgAdmin'
-                        ? styles.roleOwner
-                        : member.role === 'BranchManager'
-                        ? styles.roleManager
-                        : styles.roleStaff;
-
-                    return (
-                      <tr key={member.id}>
-                        <td>
-                          <div className={styles.profileCell}>
-                            <div className={styles.avatar}>{initials}</div>
-                            <div className={styles.profileNameCol}>
-                              <span className={styles.profileName}>{member.name || 'Unnamed Staff'}</span>
-                              <span className={styles.profileEmail}>{member.email || '—'}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`${styles.roleBadge} ${roleClass}`}>{member.role || 'Staff'}</span>
-                        </td>
-                        <td>{member.active ? 'Active' : 'Deactivated'}</td>
-                        <td>{formatDate(member.lastActiveAt)}</td>
-                        <td>{formatDate(member.createdAt)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <ShopStaffDashboard
+          orgId={org.id}
+          orgName={org.name}
+          branches={org.shops.map((s) => ({ id: s.id, name: s.name }))}
+          team={org.team}
+          shopActivity={org.shopActivity}
+        />
       </section>
 
       {/* ── Billing & VIP Grants History ── */}

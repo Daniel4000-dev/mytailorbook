@@ -415,10 +415,43 @@ export async function getOrganizationsForExport(filters: OrganizationFilters): P
   return rows;
 }
 
+export interface ShopStaffActivityItem {
+  id: string;
+  shopId: string;
+  shopName: string;
+  actorId: string | null;
+  actorName: string;
+  actorRole: string;
+  category: 'order' | 'payment' | 'measurement' | 'ai' | 'expense' | 'team' | 'system';
+  actionRaw: string;
+  actionLabel: string;
+  details: string | null;
+  createdAt: string;
+}
+
+export interface OrganizationTeamMember {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string | null;
+  shopId: string | null;
+  avatarUrl: string | null;
+  lastActiveAt: string | null;
+  isOnlineNow: boolean;
+  createdAt: string;
+  active: boolean;
+  assignedOrdersCount: number;
+  completedOrdersCount: number;
+  actions7d: number;
+  actions30d: number;
+  aiCaptures30d: number;
+}
+
 export interface OrganizationDetail {
   id: string;
   name: string;
   createdAt: string;
+  ownerId: string | null;
   ownerEmail: string | null;
   ownerName: string | null;
   affiliateCode: string | null;
@@ -436,22 +469,21 @@ export interface OrganizationDetail {
     streakBest: number;
     streakFreezes: number;
     xp: number;
+    phone: string | null;
+    address: string | null;
+    currency: string | null;
+    dailyCapacity: number | null;
+    vacationMode: boolean;
+    aiCapturesToday: number;
+    aiCapturesMonth: number;
     createdAt: string | null;
   }[];
   customerCount: number;
   orderCount: number;
   ordersByStatus: Record<string, number>;
   staffCount: number;
-  team: {
-    id: string;
-    name: string | null;
-    email: string | null;
-    role: string | null;
-    avatarUrl: string | null;
-    lastActiveAt: string | null;
-    createdAt: string;
-    active: boolean;
-  }[];
+  team: OrganizationTeamMember[];
+  shopActivity: ShopStaffActivityItem[];
   billingEvents: { eventType: string; status: string; amountKobo: number | null; createdAt: string }[];
   auditLogs: {
     id: string;
@@ -464,6 +496,35 @@ export interface OrganizationDetail {
   }[];
 }
 
+function classifyShopAuditAction(raw: string): {
+  category: ShopStaffActivityItem['category'];
+  label: string;
+} {
+  const norm = (raw || '').toLowerCase();
+  if (norm.includes('ai.voice') || norm.includes('voice_capture')) {
+    return { category: 'ai', label: 'Used AI Voice Measurement Capture' };
+  }
+  if (norm.includes('ai.notebook') || norm.includes('notebook_scan')) {
+    return { category: 'ai', label: 'Scanned Measurement Notebook' };
+  }
+  if (norm.includes('payment') || norm.includes('deposit') || norm.includes('void')) {
+    return { category: 'payment', label: norm.includes('void') ? 'Voided Payment Record' : 'Logged Client Payment' };
+  }
+  if (norm.includes('expense')) {
+    return { category: 'expense', label: 'Logged Workshop Expense' };
+  }
+  if (norm.includes('measure') || norm.includes('body_profile')) {
+    return { category: 'measurement', label: 'Updated Client Measurements' };
+  }
+  if (norm.includes('staff') || norm.includes('role') || norm.includes('invite') || norm.includes('payroll')) {
+    return { category: 'team', label: raw.replace(/[._]/g, ' ') };
+  }
+  if (norm.includes('order') || norm.includes('stage') || norm.includes('cutting') || norm.includes('sewing') || norm.includes('fitting') || norm.includes('deliver')) {
+    return { category: 'order', label: raw.replace(/[._]/g, ' ') };
+  }
+  return { category: 'system', label: raw.replace(/[._]/g, ' ') || 'Workshop Activity' };
+}
+
 export async function getOrganizationDetail(orgId: string): Promise<OrganizationDetail | null> {
   const admin = createAdminClient();
 
@@ -474,19 +535,32 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
     .maybeSingle();
   if (!org) return null;
 
+  const now = Date.now();
+  const onlineThreshold = new Date(now - 15 * 60 * 1000).toISOString();
+  const d7 = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const d30 = new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+  const todayIso = todayStart.toISOString();
+  const monthStart = new Date(Date.UTC(todayStart.getUTCFullYear(), todayStart.getUTCMonth(), 1)).toISOString();
+
   const [{ data: shops }, { data: owner }, { data: orders }, { data: teamProfiles }, { data: billingEvents }] = await Promise.all([
     admin
       .from('shops')
-      .select('id, name, slug, is_primary, business_mode, subscription_status, subscription_plan, current_period_end, grace_expires_at, streak_current, streak_best, streak_freezes, xp, created_at')
+      .select('id, name, slug, is_primary, business_mode, subscription_status, subscription_plan, current_period_end, grace_expires_at, streak_current, streak_best, streak_freezes, xp, phone, address, currency, daily_capacity, vacation_mode, created_at')
       .eq('org_id', orgId)
       .order('is_primary', { ascending: false }),
     org.owner_id
       ? admin.from('profiles').select('name, email').eq('id', org.owner_id).maybeSingle()
       : Promise.resolve({ data: null as { name: string; email: string | null } | null }),
-    admin.from('orders').select('status').eq('org_id', orgId),
+    admin
+      .from('orders')
+      .select('id, shop_id, status, assigned_to, customer_name, total_bill, created_at')
+      .eq('org_id', orgId)
+      .order('created_at', { ascending: false }),
     admin
       .from('profiles')
-      .select('id, name, email, role, avatar_url, last_active_at, created_at, active')
+      .select('id, shop_id, name, email, role, avatar_url, last_active_at, created_at, active')
       .eq('org_id', orgId)
       .order('created_at', { ascending: true }),
     admin
@@ -498,29 +572,248 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
 
   const customerCount = await count(admin, 'customers', (q) => q.eq('org_id', orgId));
 
-  const shopIds = (shops ?? []).map((s) => s.id);
+  const shopList = shops ?? [];
+  const shopIds = shopList.map((s) => s.id);
+  const safeShopIds = shopIds.length > 0 ? shopIds : ['00000000-0000-0000-0000-000000000000'];
+  const shopNameById = new Map(shopList.map((s) => [s.id, s.name]));
   const targetIds = [orgId, ...shopIds];
 
-  const { data: auditLogs } = await admin
-    .from('admin_audit_log')
-    .select('id, admin_name, action, target_type, target_id, diff, created_at')
-    .in('target_id', targetIds)
-    .order('created_at', { ascending: false })
-    .limit(25);
+  // Fetch shop-scoped activity across audit_log, xp_ledger, ai_notebook_scans, payments, expenses, and admin_audit_log
+  const [
+    { data: auditLogs },
+    { data: shopAuditRows },
+    { data: shopXpRows },
+    aiScanRowsRes,
+    { data: recentPayments },
+    { data: recentExpenses },
+  ] = await Promise.all([
+    admin
+      .from('admin_audit_log')
+      .select('id, admin_name, action, target_type, target_id, diff, created_at')
+      .in('target_id', targetIds)
+      .order('created_at', { ascending: false })
+      .limit(35),
+    admin
+      .from('audit_log')
+      .select('id, shop_id, actor_id, actor_name, action, entity_type, diff, created_at')
+      .in('shop_id', safeShopIds)
+      .gte('created_at', d30)
+      .order('created_at', { ascending: false })
+      .limit(150),
+    admin
+      .from('xp_ledger')
+      .select('id, shop_id, user_id, action_type, description, created_at')
+      .in('shop_id', safeShopIds)
+      .neq('action_type', 'daily_login')
+      .gte('created_at', d30)
+      .order('created_at', { ascending: false })
+      .limit(120),
+    (async () => {
+      try {
+        const res = await admin
+          .from('ai_notebook_scans')
+          .select('id, shop_id, user_id, notebook_label, clients_detected_count, status, created_at')
+          .in('shop_id', safeShopIds)
+          .gte('created_at', monthStart)
+          .order('created_at', { ascending: false })
+          .limit(200);
+        return res.data ?? [];
+      } catch {
+        return [];
+      }
+    })(),
+    admin
+      .from('payments')
+      .select('id, shop_id, amount, method, created_at')
+      .in('shop_id', safeShopIds)
+      .gte('created_at', d30)
+      .order('created_at', { ascending: false })
+      .limit(80),
+    admin
+      .from('expenses')
+      .select('id, shop_id, amount, category, description, created_at')
+      .in('shop_id', safeShopIds)
+      .gte('created_at', d30)
+      .order('created_at', { ascending: false })
+      .limit(60),
+  ]);
 
+  const aiScanRows = Array.isArray(aiScanRowsRes) ? aiScanRowsRes : [];
+
+  // Map team members by ID for attribution
+  const profileById = new Map((teamProfiles ?? []).map((p) => [p.id as string, p]));
+  const ownerProfile = org.owner_id ? profileById.get(org.owner_id) : undefined;
+  const fallbackOwnerName = owner?.name || ownerProfile?.name || 'Shop Owner';
+
+  // Per-shop AI quota counts
+  const aiTodayByShop = new Map<string, number>();
+  const aiMonthByShop = new Map<string, number>();
+  const ai30dByUser = new Map<string, number>();
+
+  for (const scan of aiScanRows) {
+    if (!scan.shop_id) continue;
+    aiMonthByShop.set(scan.shop_id, (aiMonthByShop.get(scan.shop_id) || 0) + 1);
+    if (scan.created_at >= todayIso) {
+      aiTodayByShop.set(scan.shop_id, (aiTodayByShop.get(scan.shop_id) || 0) + 1);
+    }
+    if (scan.user_id && scan.created_at >= d30) {
+      ai30dByUser.set(scan.user_id, (ai30dByUser.get(scan.user_id) || 0) + 1);
+    }
+  }
+
+  // Per-member order & activity counts
   const ordersByStatus: Record<string, number> = {};
+  const assignedOrdersByUser = new Map<string, number>();
+  const completedOrdersByUser = new Map<string, number>();
+
   for (const o of orders ?? []) {
     ordersByStatus[o.status as string] = (ordersByStatus[o.status as string] ?? 0) + 1;
+    if (o.assigned_to) {
+      assignedOrdersByUser.set(o.assigned_to, (assignedOrdersByUser.get(o.assigned_to) || 0) + 1);
+      if (o.status === 'Delivered' || o.status === 'Completed' || o.status === 'Ready') {
+        completedOrdersByUser.set(o.assigned_to, (completedOrdersByUser.get(o.assigned_to) || 0) + 1);
+      }
+    }
   }
+
+  const actions7dByUser = new Map<string, number>();
+  const actions30dByUser = new Map<string, number>();
+  const shopActivity: ShopStaffActivityItem[] = [];
+
+  const bumpUserAction = (userId: string | null, createdAt: string) => {
+    if (!userId) return;
+    actions30dByUser.set(userId, (actions30dByUser.get(userId) || 0) + 1);
+    if (createdAt >= d7) {
+      actions7dByUser.set(userId, (actions7dByUser.get(userId) || 0) + 1);
+    }
+  };
+
+  // 1. Audit log entries (exact actor_id + actor_name)
+  for (const row of shopAuditRows ?? []) {
+    const profile = row.actor_id ? profileById.get(row.actor_id) : undefined;
+    const classified = classifyShopAuditAction(row.action);
+    bumpUserAction(row.actor_id, row.created_at);
+    shopActivity.push({
+      id: `audit-${row.id}`,
+      shopId: row.shop_id,
+      shopName: shopNameById.get(row.shop_id) || org.name,
+      actorId: row.actor_id ?? null,
+      actorName: profile?.name || row.actor_name || fallbackOwnerName,
+      actorRole: profile?.role || 'Member',
+      category: classified.category,
+      actionRaw: row.action,
+      actionLabel: classified.label,
+      details: row.entity_type || null,
+      createdAt: row.created_at,
+    });
+  }
+
+  // 2. XP ledger actions (exact user_id)
+  for (const row of shopXpRows ?? []) {
+    const profile = row.user_id ? profileById.get(row.user_id) : undefined;
+    const classified = classifyShopAuditAction(row.action_type || 'craft');
+    bumpUserAction(row.user_id, row.created_at);
+    shopActivity.push({
+      id: `xp-${row.id}`,
+      shopId: row.shop_id,
+      shopName: shopNameById.get(row.shop_id) || org.name,
+      actorId: row.user_id ?? null,
+      actorName: profile?.name || fallbackOwnerName,
+      actorRole: profile?.role || 'Owner',
+      category: classified.category,
+      actionRaw: row.action_type || 'craft',
+      actionLabel: row.description || classified.label,
+      details: row.action_type ? row.action_type.replace(/_/g, ' ') : null,
+      createdAt: row.created_at,
+    });
+  }
+
+  // 3. AI Smart Captures (exact user_id)
+  for (const scan of aiScanRows) {
+    const profile = scan.user_id ? profileById.get(scan.user_id) : undefined;
+    const isVoice = typeof scan.notebook_label === 'string' && scan.notebook_label.toLowerCase().includes('voice');
+    bumpUserAction(scan.user_id, scan.created_at);
+    shopActivity.push({
+      id: `ai-${scan.id}`,
+      shopId: scan.shop_id,
+      shopName: shopNameById.get(scan.shop_id) || org.name,
+      actorId: scan.user_id ?? null,
+      actorName: profile?.name || fallbackOwnerName,
+      actorRole: profile?.role || 'Owner',
+      category: 'ai',
+      actionRaw: isVoice ? 'ai.voice_capture' : 'ai.notebook_scan',
+      actionLabel: isVoice ? 'Used AI Voice Measurement Capture' : 'Scanned Measurement Notebook',
+      details: isVoice
+        ? 'AI Voice Tape'
+        : `${scan.clients_detected_count || 0} client${scan.clients_detected_count === 1 ? '' : 's'} detected`,
+      createdAt: scan.created_at,
+    });
+  }
+
+  // 4. Recent orders (30d)
+  for (const o of (orders ?? []).slice(0, 60)) {
+    if (!o.created_at || o.created_at < d30) continue;
+    const assignedProfile = o.assigned_to ? profileById.get(o.assigned_to) : undefined;
+    shopActivity.push({
+      id: `ord-${o.id}`,
+      shopId: o.shop_id,
+      shopName: shopNameById.get(o.shop_id) || org.name,
+      actorId: assignedProfile?.id ?? org.owner_id ?? null,
+      actorName: assignedProfile?.name || fallbackOwnerName,
+      actorRole: assignedProfile?.role || 'Owner',
+      category: 'order',
+      actionRaw: 'order.created',
+      actionLabel: `Order booked (${o.status})`,
+      details: o.customer_name ? `Client: ${o.customer_name}` : 'Garment order',
+      createdAt: o.created_at,
+    });
+  }
+
+  // 5. Recent payments (30d)
+  for (const pay of recentPayments ?? []) {
+    shopActivity.push({
+      id: `pay-${pay.id}`,
+      shopId: pay.shop_id,
+      shopName: shopNameById.get(pay.shop_id) || org.name,
+      actorId: org.owner_id ?? null,
+      actorName: fallbackOwnerName,
+      actorRole: 'Owner',
+      category: 'payment',
+      actionRaw: 'payment.logged',
+      actionLabel: `Payment recorded (₦${Number(pay.amount || 0).toLocaleString('en-NG')})`,
+      details: pay.method ? `Method: ${String(pay.method).toUpperCase()}` : 'Payment',
+      createdAt: pay.created_at,
+    });
+  }
+
+  // 6. Recent expenses (30d)
+  for (const exp of recentExpenses ?? []) {
+    shopActivity.push({
+      id: `exp-${exp.id}`,
+      shopId: exp.shop_id,
+      shopName: shopNameById.get(exp.shop_id) || org.name,
+      actorId: org.owner_id ?? null,
+      actorName: fallbackOwnerName,
+      actorRole: 'Owner',
+      category: 'expense',
+      actionRaw: 'expense.logged',
+      actionLabel: `Expense logged (₦${Number(exp.amount || 0).toLocaleString('en-NG')})`,
+      details: exp.category || exp.description || 'Workshop expense',
+      createdAt: exp.created_at,
+    });
+  }
+
+  shopActivity.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return {
     id: org.id,
     name: org.name,
     createdAt: org.created_at,
+    ownerId: org.owner_id ?? null,
     ownerEmail: owner?.email ?? null,
     ownerName: owner?.name ?? null,
     affiliateCode: org.referral_code_raw,
-    shops: (shops ?? []).map((s) => ({
+    shops: shopList.map((s) => ({
       id: s.id,
       name: s.name,
       slug: s.slug ?? null,
@@ -534,6 +827,13 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
       streakBest: Number(s.streak_best) || 0,
       streakFreezes: Number(s.streak_freezes) || 0,
       xp: Number(s.xp) || 0,
+      phone: (s as { phone?: string | null }).phone ?? null,
+      address: (s as { address?: string | null }).address ?? null,
+      currency: (s as { currency?: string | null }).currency ?? 'NGN',
+      dailyCapacity: (s as { daily_capacity?: number | null }).daily_capacity ?? null,
+      vacationMode: Boolean((s as { vacation_mode?: boolean | null }).vacation_mode),
+      aiCapturesToday: aiTodayByShop.get(s.id) || 0,
+      aiCapturesMonth: aiMonthByShop.get(s.id) || 0,
       createdAt: s.created_at ?? null,
     })),
     customerCount,
@@ -545,11 +845,19 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
       name: p.name,
       email: p.email,
       role: p.role,
+      shopId: p.shop_id ?? null,
       avatarUrl: p.avatar_url,
       lastActiveAt: p.last_active_at,
+      isOnlineNow: Boolean(p.last_active_at && p.last_active_at >= onlineThreshold),
       createdAt: p.created_at,
       active: p.active,
+      assignedOrdersCount: assignedOrdersByUser.get(p.id) || 0,
+      completedOrdersCount: completedOrdersByUser.get(p.id) || 0,
+      actions7d: actions7dByUser.get(p.id) || 0,
+      actions30d: actions30dByUser.get(p.id) || 0,
+      aiCaptures30d: ai30dByUser.get(p.id) || 0,
     })),
+    shopActivity: shopActivity.slice(0, 120),
     billingEvents: (billingEvents ?? []).map((e) => ({
       eventType: e.event_type,
       status: e.status,
