@@ -15,6 +15,7 @@ import ProfileSetupProgress from '../ProfileSetupProgress';
 import PodCoOpBanner from '../PodCoOpBanner';
 import AtelierFirstWinCard from '../AtelierFirstWinCard';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import EarningsContextHint from '../EarningsContextHint';
 import { ROUTES } from '@/lib/routes';
 import styles from '../../page.module.css';
 
@@ -44,6 +45,12 @@ export default function OwnerDashboard({
     hideProjected,
     toggleHideCollected,
     collected,
+    collectedFromThisMonthOrders,
+    collectedFromEarlierOrders,
+    lastMonthCollected,
+    lifetimeCollected,
+    currentMonthLabel,
+    lastMonthLabel,
     monthlyRevenue,
     urgentCount,
     dueTodayCount,
@@ -155,6 +162,19 @@ export default function OwnerDashboard({
             >
               {hideCollected ? '******' : formatCurrency(collected, currentShop?.currency)}
             </div>
+            <EarningsContextHint
+              collected={collected}
+              collectedFromThisMonthOrders={collectedFromThisMonthOrders}
+              collectedFromEarlierOrders={collectedFromEarlierOrders}
+              lastMonthCollected={lastMonthCollected}
+              lifetimeCollected={lifetimeCollected}
+              currentMonthLabel={currentMonthLabel}
+              lastMonthLabel={lastMonthLabel}
+              currency={currentShop?.currency}
+              hideFigures={hideCollected}
+              compact
+              onOpenReports={() => onNavigate(ROUTES.reports)}
+            />
           </div>
         </div>
 

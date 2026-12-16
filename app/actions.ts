@@ -35,6 +35,7 @@ import type { Order, Customer, OrderStatus, Measurements, User, Shop, OrderComme
 import { isOwnerLikeRole } from '@/lib/types';
 import {
   computeOrderCashCollectedInRange,
+  computeOrderCashSplitInRange,
   computeReceivablesSummary,
   getExpenseTimestampMs,
   getCalendarMonthBounds,
@@ -2392,6 +2393,8 @@ export interface FinancialReportBranch {
   shopName: string;
   isPrimary: boolean;
   collected: number;
+  collectedFromPeriodOrders?: number;
+  collectedFromEarlierOrders?: number;
   outstanding: number;
   deliveredDebt?: number;
   inProgressBalances?: number;
@@ -2518,6 +2521,8 @@ export async function getFinancialReport(
 function emptyTotals(): FinancialReport['totals'] {
   return {
     collected: 0,
+    collectedFromPeriodOrders: 0,
+    collectedFromEarlierOrders: 0,
     outstanding: 0,
     deliveredDebt: 0,
     inProgressBalances: 0,
@@ -2551,6 +2556,8 @@ function rollup(
   toMs?: number
 ): Omit<FinancialReportBranch, 'shopId' | 'shopName' | 'isPrimary'> {
   let collected = 0;
+  let collectedFromPeriodOrders = 0;
+  let collectedFromEarlierOrders = 0;
   let revenueWithCostData = 0;
   let costTotal = 0;
   let ordersWithCostCount = 0;
@@ -2600,14 +2607,17 @@ function rollup(
       row.metadata?.sales_channel === 'pos_counter' ||
       row.metadata?.order_type === 'rtw_counter_sale';
 
-    // 1. True cash-basis collected in [fromMs, toMs) regardless of when order was created
-    const orderCashInRange = computeOrderCashCollectedInRange(
+    // 1. True cash-basis collected in [fromMs, toMs) split by this-period vs earlier-month orders
+    const cashSplit = computeOrderCashSplitInRange(
       row,
       paymentsByOrder.get(row.id) || [],
       fromMs,
       toMs
     );
+    const orderCashInRange = cashSplit.total;
     collected += orderCashInRange;
+    collectedFromPeriodOrders += cashSplit.fromPeriodOrders;
+    collectedFromEarlierOrders += cashSplit.fromEarlierOrders;
     if (isPosCounter) {
       showroomCollected += orderCashInRange;
     } else {
@@ -2732,6 +2742,8 @@ function rollup(
 
   return {
     collected,
+    collectedFromPeriodOrders,
+    collectedFromEarlierOrders,
     outstanding,
     deliveredDebt: receivables.deliveredDebt,
     inProgressBalances: receivables.inProgressBalances,

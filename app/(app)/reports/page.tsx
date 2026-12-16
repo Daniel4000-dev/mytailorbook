@@ -15,7 +15,7 @@ import { formatCurrency, getShopCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
 import { hasActiveProAccess } from '@/lib/subscription';
 import {
-  computeOrderCashCollectedInRange,
+  computeOrderCashSplitInRange,
   computeReceivablesSummary,
   getCalendarMonthBounds,
 } from '@/lib/finance';
@@ -198,19 +198,23 @@ export default function ReportsPage() {
     const receivables = computeReceivablesSummary(allOrders);
 
     let collected = 0;
+    let collectedFromPeriodOrders = 0;
+    let collectedFromEarlierOrders = 0;
     let bespokeRevenue = 0;
     let bespokeCollected = 0;
     let bespokeOrdersCount = 0;
 
     for (const o of allOrders) {
-      const orderCash = computeOrderCashCollectedInRange(
+      const cashSplit = computeOrderCashSplitInRange(
         o,
         o.payments || [],
         activeBounds.fromMs,
         activeBounds.toMs
       );
-      collected += orderCash;
-      bespokeCollected += orderCash;
+      collected += cashSplit.total;
+      collectedFromPeriodOrders += cashSplit.fromPeriodOrders;
+      collectedFromEarlierOrders += cashSplit.fromEarlierOrders;
+      bespokeCollected += cashSplit.total;
 
       const createdMs = o.createdAt ? new Date(o.createdAt).getTime() : null;
       const inBookingWindow =
@@ -225,6 +229,8 @@ export default function ReportsPage() {
     return {
       ...EMPTY_FINANCIAL_TOTALS,
       collected,
+      collectedFromPeriodOrders,
+      collectedFromEarlierOrders,
       outstanding: receivables.totalOutstanding,
       deliveredDebt: receivables.deliveredDebt,
       inProgressBalances: receivables.inProgressBalances,
@@ -439,9 +445,15 @@ export default function ReportsPage() {
                 {maskOrCurrency(animCollected)}
               </span>
               <span className={styles.ledgerCellSub}>
-                {isRtw
-                  ? `${activeTotals.showroomUnitsSold} pcs sold`
-                  : `${activeTotals.bespokeOrdersCount} orders`}
+                {(activeTotals.collectedFromEarlierOrders || 0) > 0
+                  ? (activeTotals.collectedFromPeriodOrders || 0) > 0
+                    ? `${maskOrCurrency(activeTotals.collectedFromPeriodOrders || 0)} new · ${maskOrCurrency(activeTotals.collectedFromEarlierOrders || 0)} earlier balances`
+                    : `${maskOrCurrency(activeTotals.collectedFromEarlierOrders || 0)} from earlier months`
+                  : animCollected === 0 && effectiveRange === 'month'
+                    ? `Cash in ${activeBounds.label} · Resets 1st`
+                    : isRtw
+                      ? `${activeTotals.showroomUnitsSold} pcs sold`
+                      : `${activeTotals.bespokeOrdersCount} orders`}
               </span>
             </div>
 

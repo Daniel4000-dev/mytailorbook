@@ -7,6 +7,7 @@ import type { Order } from '@/lib/types';
 import type { useData } from '@/contexts/DataContext';
 import {
   computeOrderCashCollectedInRange,
+  computeOrderCashSplitInRange,
   computeReceivablesSummary,
   getCalendarMonthBounds,
 } from '@/lib/finance';
@@ -38,15 +39,51 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
 
   // Monthly collections: true cash-basis reset on the 1st of each calendar month.
   // Uses actual payment timestamps (payments ledger) with safe fallback for legacy orders.
-  // Historical and all-time figures remain fully accessible on the Reports (/reports) page.
-  const monthlyCollected = useMemo(() => {
+  // Also tracks how much came from this month's orders vs earlier months' balances, plus
+  // last month's total so the dashboard can explain month resets clearly in plain English.
+  const {
+    monthlyCollected,
+    collectedFromThisMonthOrders,
+    collectedFromEarlierOrders,
+    lastMonthCollected,
+    currentMonthLabel,
+    lastMonthLabel,
+  } = useMemo(() => {
     const now = new Date();
-    const { fromMs, toMs } = getCalendarMonthBounds(now.getFullYear(), now.getMonth());
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+    const { fromMs, toMs } = getCalendarMonthBounds(curYear, curMonth);
+
+    const prevDate = new Date(curYear, curMonth - 1, 1);
+    const prevBounds = getCalendarMonthBounds(prevDate.getFullYear(), prevDate.getMonth());
+
     let total = 0;
+    let fromThisMonth = 0;
+    let fromEarlier = 0;
+    let prevTotal = 0;
+
     for (const order of orders) {
-      total += computeOrderCashCollectedInRange(order, order.payments || [], fromMs, toMs);
+      const split = computeOrderCashSplitInRange(order, order.payments || [], fromMs, toMs);
+      total += split.total;
+      fromThisMonth += split.fromPeriodOrders;
+      fromEarlier += split.fromEarlierOrders;
+
+      prevTotal += computeOrderCashCollectedInRange(
+        order,
+        order.payments || [],
+        prevBounds.fromMs,
+        prevBounds.toMs
+      );
     }
-    return total;
+
+    return {
+      monthlyCollected: total,
+      collectedFromThisMonthOrders: fromThisMonth,
+      collectedFromEarlierOrders: fromEarlier,
+      lastMonthCollected: prevTotal,
+      currentMonthLabel: now.toLocaleDateString('en-US', { month: 'short' }),
+      lastMonthLabel: prevDate.toLocaleDateString('en-US', { month: 'short' }),
+    };
   }, [orders]);
 
   const lifetimeCollected = useMemo(() => orders.reduce((sum, o) => sum + (o.depositPaid || 0), 0), [orders]);
@@ -143,6 +180,11 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
     toggleHideProjected,
     collected,
     monthlyCollected,
+    collectedFromThisMonthOrders,
+    collectedFromEarlierOrders,
+    lastMonthCollected,
+    currentMonthLabel,
+    lastMonthLabel,
     lifetimeCollected,
     monthlyRevenue,
     projected,
