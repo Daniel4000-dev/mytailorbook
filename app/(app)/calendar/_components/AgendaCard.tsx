@@ -229,7 +229,7 @@ export default function AgendaCard({
             title="Record fitting session outcome"
           >
             <Symbol name="straighten" size={14} />
-            <span>{isCompleted ? 'Update Verdict' : 'Record Verdict'}</span>
+            <span>{isCompleted ? 'Edit Fitting Result' : 'Log Fitting Result'}</span>
           </button>
         )}
 

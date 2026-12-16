@@ -182,7 +182,7 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
 
     // User can 1-tap toggle to Standard Mic anytime
     fireEvent.click(screen.getByRole('tab', { name: /Standard Mic/i }));
-    expect(screen.getByText('Hands-Free Voice Tape')).toBeDefined();
+    expect(screen.getByText('Speak Measurements')).toBeDefined();
   });
 
   it('State 2 (Sparse Data / Pro Tier): displays daily remaining quota for Pro workshop with empty fields', async () => {
@@ -241,7 +241,7 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Hands-Free Voice Tape')).toBeDefined();
+      expect(screen.getByText('Speak Measurements')).toBeDefined();
       expect(screen.getByText(/0 of 8 Smart Captures left this month — using Standard Mic/i)).toBeDefined();
       expect(screen.getByRole('link', { name: /Upgrade to Pro/i })).toBeDefined();
     });

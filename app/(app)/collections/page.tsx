@@ -288,7 +288,7 @@ export default function CollectionsPage() {
     return (
       <>
         <div className={styles.mobileOnly}>
-          <TopBar title="Collections" showBack />
+          <TopBar title="Balances Owed" showBack />
           <div className={styles.container}>
             <div className={styles.skeletonHero} />
             <div className={styles.skeletonControls} />
@@ -322,7 +322,7 @@ export default function CollectionsPage() {
     <>
       {/* Mobile Layout (< 1024px) — 100% Untouched */}
       <div className={styles.mobileOnly}>
-        <TopBar title="Collections" showBack />
+        <TopBar title="Balances Owed" showBack />
         <div className={styles.container}>
           {/* Workshop Debt Hero Header */}
         <section className={styles.heroCard}>
@@ -392,7 +392,7 @@ export default function CollectionsPage() {
           {/* Filter Pills */}
           <div className={styles.filterPillsTrack}>
             <FilterPill
-              label="All Debtors"
+              label="All Unpaid"
               count={allDebtors.length}
               active={statusFilter === 'all'}
               onClick={() => setStatusFilter('all')}

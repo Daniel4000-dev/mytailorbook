@@ -92,8 +92,8 @@ export default function VoiceTapeHUD({
         ? 'AI Voice Recording'
         : 'AI Voice Capture'
       : isListening
-        ? 'Voice Tape Active'
-        : 'Hands-Free Voice Tape';
+        ? 'Listening for Measurements'
+        : 'Speak Measurements';
 
   const badgeText = aiProcessing
     ? 'Extracting...'
@@ -167,10 +167,10 @@ export default function VoiceTapeHUD({
                 : isListening
                   ? isAiMode
                     ? 'Stop and fill measurements'
-                    : 'Stop Voice Tape'
+                    : 'Stop Listening'
                   : isAiMode
                     ? 'Start AI Voice Capture'
-                    : 'Start Voice Tape Dictation'
+                    : 'Start Speaking Measurements'
             }
             aria-label={
               aiProcessing
@@ -178,10 +178,10 @@ export default function VoiceTapeHUD({
                 : isListening
                   ? isAiMode
                     ? 'Stop and fill measurements'
-                    : 'Stop Voice Tape'
+                    : 'Stop Listening'
                   : isAiMode
                     ? 'Start AI Voice Capture'
-                    : 'Start Voice Tape Dictation'
+                    : 'Start Speaking Measurements'
             }
           >
             <Symbol

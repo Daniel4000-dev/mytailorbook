@@ -96,7 +96,7 @@ export default function TopBar({
           }
         >
           <BrandIcon className={styles.brandLogoImg} alt="MyStitchBook" />
-          {xpEnabled && (
+          {xpEnabled ? (
             <span
               className={styles.tierNeedleBadge}
               style={{ backgroundColor: currentTier.color }}
@@ -111,6 +111,14 @@ export default function TopBar({
               aria-label={`Tier: ${currentTier.name} (${xp} XP)`}
             >
               <Symbol name="needle" size={10} style={{ color: '#ffffff' }} />
+            </span>
+          ) : (
+            <span
+              className={styles.tierNeedleBadge}
+              style={{ backgroundColor: '#4338CA' }}
+              aria-hidden="true"
+            >
+              <Symbol name="settings" size={10} style={{ color: '#ffffff' }} />
             </span>
           )}
         </div>

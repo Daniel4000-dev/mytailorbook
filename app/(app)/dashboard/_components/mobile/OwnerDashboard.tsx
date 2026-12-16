@@ -325,12 +325,12 @@ export default function OwnerDashboard({
               type="button"
               className={styles.operationsCard}
               onClick={() => onNavigate('/production')}
-              aria-label="View active sewing production queue"
+              aria-label="View active orders in progress"
             >
               <div className={styles.metricTop}>
                 <span className={styles.metricNum}>{inProductionCount}</span>
               </div>
-              <span className={styles.metricLabel}>Sewing</span>
+              <span className={styles.metricLabel}>In Progress</span>
             </button>
 
             <button
@@ -343,13 +343,13 @@ export default function OwnerDashboard({
                 <span className={styles.metricNum}>{uncutFabricsCount}</span>
                 {uncutFabricsCount > 0 && <span className={styles.metricAlertDot} />}
               </div>
-              <span className={styles.metricLabel}>Cutting</span>
+              <span className={styles.metricLabel}>To Cut</span>
             </button>
 
             <button
               type="button"
               className={`${styles.operationsCard} ${urgentCount > 0 ? styles.metricAlertItem : ''}`}
-              onClick={() => onNavigate('/production')}
+              onClick={() => onNavigate('/production?op=due')}
               aria-label="View overdue and urgent orders"
             >
               <div className={styles.metricTop}>
@@ -363,7 +363,7 @@ export default function OwnerDashboard({
             <button
               type="button"
               className={`${styles.operationsCard} ${styles.operationsCardWide}`}
-              onClick={() => onNavigate('/production?status=Ready')}
+              onClick={() => onNavigate('/production?stage=Ready')}
               aria-label="View ready garments for pickup"
             >
               <div className={styles.metricTop}>

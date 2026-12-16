@@ -43,7 +43,7 @@ describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
     );
 
     // Header title and live interim feedback
-    expect(screen.getByText('Voice Tape Active')).toBeDefined();
+    expect(screen.getByText('Listening for Measurements')).toBeDefined();
     expect(screen.getByText(/Listening: "Chest 42 and half"/i)).toBeDefined();
 
     // Last capture pill
@@ -64,7 +64,7 @@ describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
     expect(handleUndo).toHaveBeenCalledTimes(1);
 
     // Mic toggle
-    const micBtn = screen.getByRole('button', { name: /Stop Voice Tape/i });
+    const micBtn = screen.getByRole('button', { name: /Stop Listening/i });
     fireEvent.click(micBtn);
     expect(handleToggle).toHaveBeenCalledTimes(1);
   });
@@ -84,7 +84,7 @@ describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
       />
     );
 
-    expect(screen.getByText('Hands-Free Voice Tape')).toBeDefined();
+    expect(screen.getByText('Speak Measurements')).toBeDefined();
     expect(screen.getByText('Tap to speak measurements while holding tape')).toBeDefined();
 
     // No stepper bar or undo pill should exist
@@ -92,7 +92,7 @@ describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
     expect(screen.queryByText(/Undo/i)).toBeNull();
 
     // Click to start
-    const micBtn = screen.getByRole('button', { name: /Start Voice Tape Dictation/i });
+    const micBtn = screen.getByRole('button', { name: /Start Speaking Measurements/i });
     fireEvent.click(micBtn);
     expect(handleToggle).toHaveBeenCalledTimes(1);
   });

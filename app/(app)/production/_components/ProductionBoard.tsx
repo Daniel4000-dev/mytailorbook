@@ -61,7 +61,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   const searchParams = useSearchParams();
   const STORAGE_KEY = 'tb_production_board_state';
 
-  const initialStage = searchParams.get('stage') as StageFilter | null;
+  const initialStage = (searchParams.get('stage') || searchParams.get('status')) as StageFilter | null;
   const initialOp = searchParams.get('op') as OpFilter | null;
   const initialQ = searchParams.get('q') || '';
   const initialStaff = searchParams.get('staff');

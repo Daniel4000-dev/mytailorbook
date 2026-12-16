@@ -39,6 +39,7 @@ import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, FREE_ORDER_INSPIRATION_PHOTO_LIMIT, ha
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import OrderMeasurementsSheet from './_components/OrderMeasurementsSheet';
 import WhatsAppOptionsSheet from './_components/WhatsAppOptionsSheet';
+import OrderReceiptShareSheet from '@/components/orders/OrderReceiptShareSheet';
 import HandoverPaymentSheet from './_components/HandoverPaymentSheet';
 import DeliveryFitPromptDialog from '@/components/production/DeliveryFitPromptDialog';
 import OrderExpenses from './_components/OrderExpenses';
@@ -84,6 +85,7 @@ export default function OrderDetailPage() {
   const [handoverSheetOpen, setHandoverSheetOpen] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [whatsAppSheetOpen, setWhatsAppSheetOpen] = useState(false);
+  const [receiptSheetOpen, setReceiptSheetOpen] = useState(false);
   const [confirmingStatusChange, setConfirmingStatusChange] = useState<OrderStatus | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deletingOrder, setDeletingOrder] = useState(false);
@@ -951,22 +953,24 @@ export default function OrderDetailPage() {
             </span>
           </div>
           <div className={styles.desktopBreadcrumbActions}>
-            {order.status === 'Delivered' && (
-              <>
-                <Link href={ROUTES.receipt(order)} className={styles.desktopSlipBtn}>
-                  <Symbol name="receipt_long" size={15} />
-                  <span>Receipt</span>
-                </Link>
-                {!order.isInternalBatch && (
-                  <Link
-                    href={ROUTES.orderRepeat(order)}
-                    className={styles.desktopSlipBtn}
-                  >
-                    <Symbol name="add" size={15} />
-                    <span>Repeat Outfit</span>
-                  </Link>
-                )}
-              </>
+            {!order.isInternalBatch && customer && (
+              <button
+                type="button"
+                className={styles.desktopSlipBtn}
+                onClick={() => setReceiptSheetOpen(true)}
+              >
+                <Symbol name="receipt_long" size={15} />
+                <span>Receipt</span>
+              </button>
+            )}
+            {order.status === 'Delivered' && !order.isInternalBatch && (
+              <Link
+                href={ROUTES.orderRepeat(order)}
+                className={styles.desktopSlipBtn}
+              >
+                <Symbol name="add" size={15} />
+                <span>Repeat Outfit</span>
+              </Link>
             )}
             <button
               type="button"
@@ -1109,14 +1113,18 @@ export default function OrderDetailPage() {
                     </div>
                   )}
 
-                  {/* Mobile-only Delivered quick actions (desktop renders them in the top breadcrumb bar) */}
-                  {!isDesktop && order.status === 'Delivered' && (
+                  {/* Mobile-only quick actions: Receipt on ALL stages + Repeat Outfit on Delivered */}
+                  {!isDesktop && !order.isInternalBatch && customer && (
                     <div className={styles.mobileDeliveredActions}>
-                      <Link href={ROUTES.receipt(order)} className={styles.mobileDeliveredActionBtn}>
+                      <button
+                        type="button"
+                        className={styles.mobileDeliveredActionBtn}
+                        onClick={() => setReceiptSheetOpen(true)}
+                      >
                         <Symbol name="receipt_long" size={14} />
                         <span>Receipt</span>
-                      </Link>
-                      {!order.isInternalBatch && (
+                      </button>
+                      {order.status === 'Delivered' && (
                         <Link href={ROUTES.orderRepeat(order)} className={styles.mobileDeliveredActionBtnPrimary}>
                           <Symbol name="add" size={14} />
                           <span>Repeat Outfit</span>
@@ -1948,7 +1956,7 @@ export default function OrderDetailPage() {
                       initialAmountPaid={order.depositPaid}
                       currency={currentShop?.currency}
                       initialMuteBalance={Boolean(order.metadata?.mute_balance_reminders)}
-                      defaultOpen={isDesktop}
+                      defaultOpen={true}
                       onPaymentAdded={(newTotal) => {
                         updateOrder(order.id, { depositPaid: newTotal });
                       }}
@@ -2227,6 +2235,21 @@ export default function OrderDetailPage() {
             )}
           </div>
         </FixedBottomPortal>
+      )}
+
+      {customer && (
+        <OrderReceiptShareSheet
+          isOpen={receiptSheetOpen}
+          onClose={() => setReceiptSheetOpen(false)}
+          order={order}
+          customer={customer}
+          shop={currentShop ?? null}
+          title="Order Receipt"
+          description={`Official receipt for ${customer.fullName}'s ${order.styleName || order.orderDetails}.`}
+          clientStageLabel={STATUS_CONFIG[order.status]?.label || order.status}
+          trackingUrl={trackingUrl}
+          whatsAppTrackingMessage={whatsAppMessage || ''}
+        />
       )}
 
       {customer && (

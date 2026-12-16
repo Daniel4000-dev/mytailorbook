@@ -229,13 +229,13 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
         })
       );
 
-      expect(screen.getByText('Voice Tape Active')).toBeDefined();
+      expect(screen.getByText('Listening for Measurements')).toBeDefined();
       expect(screen.getByText(/Listening: "waist 36"/)).toBeDefined();
       expect(screen.getByText(/Chest: 42/)).toBeDefined();
 
-      fireEvent.click(screen.getByText('Voice Tape Active'));
+      fireEvent.click(screen.getByText('Listening for Measurements'));
       expect(onToggle).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByLabelText('Stop Voice Tape'));
+      fireEvent.click(screen.getByLabelText('Stop Listening'));
       expect(onToggle).toHaveBeenCalledTimes(2);
 
       fireEvent.click(screen.getByText('Undo'));
@@ -263,7 +263,7 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
       expect(screen.queryByLabelText('Voice dictation measurement input')).toBeNull();
       expect(screen.queryByText('Apply')).toBeNull();
 
-      fireEvent.click(screen.getByLabelText('Start Voice Tape Dictation'));
+      fireEvent.click(screen.getByLabelText('Start Speaking Measurements'));
       expect(onToggle).toHaveBeenCalledTimes(1);
     });
   });

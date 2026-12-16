@@ -287,7 +287,7 @@ export default function OrderListCard({
                 tabIndex={0}
               >
                 <Symbol name="warning" size={10} fill />
-                <span>{activeException.reason ? truncateText(activeException.reason, 14) : 'ON HOLD'}</span>
+                <span>{activeException.reason ? truncateText(activeException.reason, 12) : 'ON HOLD'} · Tap to clear</span>
               </span>
             )}
             {isOverdue(order) && (
@@ -357,9 +357,10 @@ export default function OrderListCard({
             >
               <Symbol
                 name={isUploadingPhoto ? 'progress_activity' : 'photo_camera'}
-                size={14}
+                size={13}
                 className={isUploadingPhoto ? styles.spinner : undefined}
               />
+              <span className={styles.cardActionLabel}>Photo</span>
             </button>
             <input
               ref={fileInputRef}
@@ -380,7 +381,8 @@ export default function OrderListCard({
                 aria-label="View cutting slip"
                 title="View Cutting Slip & Measurements"
               >
-                <Symbol name="content_cut" size={14} />
+                <Symbol name="content_cut" size={13} />
+                <span className={styles.cardActionLabel}>Slip</span>
               </button>
             )}
             {onWhatsApp && (
@@ -394,7 +396,8 @@ export default function OrderListCard({
                 aria-label="WhatsApp customer"
                 title="WhatsApp Customer"
               >
-                <WhatsappIcon size={14} />
+                <WhatsappIcon size={13} />
+                <span className={styles.cardActionLabel}>Chat</span>
               </button>
             )}
             {hasUnreadComment(order) && (
