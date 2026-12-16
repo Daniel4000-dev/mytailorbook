@@ -33,7 +33,14 @@ vi.mock('@/app/actions', () => ({
 }));
 
 let mockOrders: any[] = [];
-let mockShop: any = { id: 'shop-1', name: 'Baan Fashion', currency: 'NGN', businessMode: 'bespoke' };
+let mockShop: any = {
+  id: 'shop-1',
+  name: 'Baan Fashion',
+  currency: 'NGN',
+  businessMode: 'bespoke',
+  subscriptionStatus: 'active',
+  subscriptionPlan: 'pro',
+};
 let mockUser: any = { uid: 'owner-1', name: 'Daniel', role: 'OrgAdmin' };
 
 vi.mock('@/contexts/DataContext', () => ({
@@ -120,7 +127,14 @@ describe('Cash-Basis Tailoring Finance Engine (lib/finance.ts)', () => {
 describe('ReportsPage Component Mount & Integration Tests (Cash-Basis + Month Switcher)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockShop = { id: 'shop-1', name: 'Baan Fashion', currency: 'NGN', businessMode: 'bespoke' };
+    mockShop = {
+      id: 'shop-1',
+      name: 'Baan Fashion',
+      currency: 'NGN',
+      businessMode: 'bespoke',
+      subscriptionStatus: 'active',
+      subscriptionPlan: 'pro',
+    };
     mockUser = { uid: 'owner-1', name: 'Daniel', role: 'OrgAdmin' };
     mockOrders = [];
   });

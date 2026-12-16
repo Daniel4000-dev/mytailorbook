@@ -8,7 +8,7 @@ import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { createClient } from '@/lib/supabase/client';
 import { compressImage } from '@/lib/compressImage';
-import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, PREMIUM_STATUSES } from '@/lib/subscription';
+import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, hasActiveProAccess } from '@/lib/subscription';
 import { truncateText, formatNumber, formatCurrency } from '@/lib/formatters';
 import { isOverdue, isDueSoon, hasUnreadComment, isOwnerLikeRole, getBalanceOwed, CRAFT_ROLE_LABELS } from '@/lib/types';
 import { getNextStatus, getPreviousStatus } from '@/lib/constants';
@@ -64,7 +64,7 @@ export default function OrderListCard({
 }: OrderListCardProps) {
   const { user } = useAuth();
   const router = useRouter();
-  const { currentShop, updateOrder, exceptions, resolveException } = useData();
+  const { currentShop, shops, updateOrder, exceptions, resolveException } = useData();
   const { showToast } = useToast();
   const next = getNextStatus(order.status);
   const prev = getPreviousStatus(order.status);
@@ -114,7 +114,8 @@ export default function OrderListCard({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
-    const isPremium = !!currentShop && PREMIUM_STATUSES.includes(currentShop.subscriptionStatus);
+    const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+    const isPremium = hasActiveProAccess(billingShop);
     if (!isPremium && (order.images?.length || 0) >= FREE_ORDER_PROGRESS_PHOTO_LIMIT) {
       showToast(`Free plan limit: ${FREE_ORDER_PROGRESS_PHOTO_LIMIT} progress photos per order. Upgrade to add more.`, 'error');
       e.target.value = '';

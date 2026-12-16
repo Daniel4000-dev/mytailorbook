@@ -11,6 +11,7 @@ import {
   getOrgSubscriptionRecord,
   getStaffSeatLimit,
   hasBusinessAccess,
+  isOrgPremium,
   isOrgPremiumByOrgId,
 } from '@/lib/subscription';
 import { createAtelierNotification } from '@/lib/notifications';
@@ -2443,7 +2444,15 @@ export async function getFinancialReport(
   if (!shops || shops.length === 0) return { data: { branches: [], totals: emptyTotals() } };
 
   const shopIds = shops.map((s) => s.id);
-  const fromMs = fromDate ? new Date(fromDate).getTime() : undefined;
+  const isPro = await isOrgPremiumByOrgId(admin, profile.org_id);
+  const thirtyDaysAgoMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+  const requestedFromMs = fromDate ? new Date(fromDate).getTime() : undefined;
+  // Free tier gets 30-day earnings reports; clamp any older or all-time request to 30 days.
+  const fromMs = isPro
+    ? requestedFromMs
+    : requestedFromMs !== undefined
+      ? Math.max(requestedFromMs, thirtyDaysAgoMs)
+      : thirtyDaysAgoMs;
   const toMs = toDate ? new Date(toDate).getTime() : undefined;
 
   // Fetch all org orders, payments, and expenses so:
@@ -2920,6 +2929,10 @@ export async function getInventoryAction(shopId: string): Promise<InventoryItem[
 
 export async function addInventoryItemAction(shopId: string, payload: Omit<InventoryItem, 'id' | 'shopId' | 'createdAt' | 'updatedAt'>) {
   const supabase = await createClient();
+  const isPro = await isOrgPremium(supabase, shopId);
+  if (!isPro) {
+    return { error: 'Materials stockroom is a Pro feature. Upgrade to Pro to track workshop inventory.' };
+  }
   const row = {
     shop_id: shopId,
     item_name: payload.itemName,
@@ -2942,6 +2955,17 @@ export async function addInventoryItemAction(shopId: string, payload: Omit<Inven
 
 export async function updateInventoryItemAction(itemId: string, updates: Partial<InventoryItem>) {
   const supabase = await createClient();
+  const { data: existingItem } = await supabase
+    .from('inventory')
+    .select('shop_id')
+    .eq('id', itemId)
+    .maybeSingle();
+  if (existingItem?.shop_id) {
+    const isPro = await isOrgPremium(supabase, existingItem.shop_id);
+    if (!isPro) {
+      return { error: 'Materials stockroom is a Pro feature. Upgrade to Pro to update workshop inventory.' };
+    }
+  }
   const row: Record<string, unknown> = {};
   if (updates.itemName !== undefined) row.item_name = updates.itemName;
   if (updates.quantity !== undefined) row.quantity = updates.quantity;

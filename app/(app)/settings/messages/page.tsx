@@ -15,14 +15,17 @@ import { ORDER_STATUSES, STATUS_CONFIG } from '@/lib/constants';
 import { DEFAULT_STAGE_MESSAGES, DEFAULT_EVENT_PHOTO_MESSAGE } from '@/lib/formatters';
 import type { OrderStatus } from '@/lib/types';
 import { ROUTES } from '@/lib/routes';
+import { hasActiveProAccess } from '@/lib/subscription';
 import { APP_CONFIG } from '@/lib/config';
 import styles from './page.module.css';
 
 export default function MessageTemplatesSettingsPage() {
   const router = useRouter();
-  const { currentShop, updateShop } = useData();
+  const { currentShop, shops, updateShop } = useData();
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
+  const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+  const isPro = hasActiveProAccess(billingShop);
 
   const [activeStage, setActiveStage] = useState<OrderStatus | null>(null);
   const [draft, setDraft] = useState('');
@@ -39,11 +42,16 @@ export default function MessageTemplatesSettingsPage() {
   const templates = currentShop?.stageMessageTemplates || {};
 
   const openNoteEditor = () => {
+    if (!isPro) {
+      router.push(ROUTES.settingsBilling);
+      return;
+    }
     setNoteDraft(currentShop?.outreachTemplate || `Hi {name}, thought you'd love this style!`);
     setEditingNote(true);
   };
 
   const handleSaveNote = async () => {
+    if (!isPro) return;
     setSavingNote(true);
     try {
       await updateShop({ outreachTemplate: noteDraft });
@@ -55,11 +63,16 @@ export default function MessageTemplatesSettingsPage() {
   };
 
   const openEventPhotoEditor = () => {
+    if (!isPro) {
+      router.push(ROUTES.settingsBilling);
+      return;
+    }
     setEventPhotoDraft(currentShop?.eventPhotoTemplate || DEFAULT_EVENT_PHOTO_MESSAGE);
     setEditingEventPhoto(true);
   };
 
   const handleSaveEventPhoto = async () => {
+    if (!isPro) return;
     setSavingEventPhoto(true);
     try {
       await updateShop({ eventPhotoTemplate: eventPhotoDraft });
@@ -71,12 +84,16 @@ export default function MessageTemplatesSettingsPage() {
   };
 
   const openStageSheet = (stage: OrderStatus) => {
+    if (!isPro) {
+      router.push(ROUTES.settingsBilling);
+      return;
+    }
     setActiveStage(stage);
     setDraft(templates[stage] || DEFAULT_STAGE_MESSAGES[stage]);
   };
 
   const handleSave = async () => {
-    if (!activeStage) return;
+    if (!activeStage || !isPro) return;
     setSaving(true);
     try {
       await updateShop({ stageMessageTemplates: { ...templates, [activeStage]: draft } });

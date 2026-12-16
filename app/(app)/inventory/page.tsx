@@ -6,6 +6,7 @@ import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { triggerHaptic } from '@/lib/haptics';
 import { ROUTES } from '@/lib/routes';
+import { hasActiveProAccess, PREMIUM_MONTHLY_PRICE_NGN } from '@/lib/subscription';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import NotificationBell from '@/components/layout/NotificationBell/NotificationBell';
@@ -28,8 +29,10 @@ function getMaterialCategory(item: InventoryItem): 'fabric' | 'haberdashery' | '
 
 export default function InventoryPage() {
   const router = useRouter();
-  const { inventory: activeItems, isLoaded, updateInventoryItem } = useData();
+  const { inventory: activeItems, isLoaded, updateInventoryItem, shops, currentShop } = useData();
   const { showToast } = useToast();
+  const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+  const isPro = hasActiveProAccess(billingShop);
 
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
@@ -100,6 +103,34 @@ export default function InventoryPage() {
       return true;
     });
   }, [activeItems, deferredSearch, categoryFilter]);
+
+  if (isLoaded && !isPro) {
+    return (
+      <PageLayout
+        header={
+          <TopBar
+            title="Inventory"
+            subtitle="Materials, lining, threads & workshop stock"
+            showBack
+            onBack={handleBack}
+            rightAction={<NotificationBell />}
+          />
+        }
+      >
+        <div className={styles.container}>
+          <EmptyState
+            icon="inventory_2"
+            title="Materials Stockroom is a Pro Feature"
+            description={`Track fabric bolts, satin linings, thread cones, and low-stock restock alerts on Bespoke Pro (₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo).`}
+            action={{
+              label: 'View Pro Plans',
+              onClick: () => router.push(ROUTES.settingsBilling),
+            }}
+          />
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout

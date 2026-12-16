@@ -13,6 +13,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import PermissionDenied from '@/components/ui/PermissionDenied/PermissionDenied';
 import { formatCurrency, getShopCurrency } from '@/lib/formatters';
 import { ROUTES } from '@/lib/routes';
+import { hasActiveProAccess } from '@/lib/subscription';
 import {
   computeOrderCashCollectedInRange,
   computeReceivablesSummary,
@@ -117,8 +118,10 @@ function useAnimatedNumber(target: number, durationMs = 450): number {
 export default function ReportsPage() {
   const router = useRouter();
   const isDesktop = useIsDesktop();
-  const { currentShop, orders } = useData();
+  const { currentShop, shops, orders } = useData();
   const { user, isOwner } = useAuth();
+  const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+  const isPro = hasActiveProAccess(billingShop);
 
   const [range, setRange] = useState<RangeKey>('month');
   const [selectedMonthDate, setSelectedMonthDate] = useState<{ year: number; month: number }>(() => {
@@ -134,7 +137,13 @@ export default function ReportsPage() {
     selectedMonthDate.year === nowDate.getFullYear() &&
     selectedMonthDate.month === nowDate.getMonth();
 
+  const effectiveRange: RangeKey = !isPro && range === 'all' ? '30d' : range;
+
   const shiftMonth = (delta: number) => {
+    if (!isPro && delta < 0) {
+      router.push(ROUTES.settingsBilling);
+      return;
+    }
     setSelectedMonthDate((prev) => {
       const next = new Date(prev.year, prev.month + delta, 1);
       const currentMonthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
@@ -146,8 +155,8 @@ export default function ReportsPage() {
   };
 
   const activeBounds = useMemo(
-    () => dateBoundsFor(range, selectedMonthDate.year, selectedMonthDate.month),
-    [range, selectedMonthDate.year, selectedMonthDate.month]
+    () => dateBoundsFor(effectiveRange, selectedMonthDate.year, selectedMonthDate.month),
+    [effectiveRange, selectedMonthDate.year, selectedMonthDate.month]
   );
 
   // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
@@ -322,18 +331,28 @@ export default function ReportsPage() {
               )}
 
               <div className={styles.rangeToggle} role="group" aria-label="Time horizon">
-                {(Object.keys(RANGE_LABELS) as RangeKey[]).map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`${styles.rangeToggleBtn} ${
-                      range === key ? styles.rangeToggleBtnActive : ''
-                    }`}
-                    onClick={() => setRange(key)}
-                  >
-                    {RANGE_LABELS[key]}
-                  </button>
-                ))}
+                {(Object.keys(RANGE_LABELS) as RangeKey[]).map((key) => {
+                  const isLockedForFree = !isPro && key === 'all';
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`${styles.rangeToggleBtn} ${
+                        effectiveRange === key ? styles.rangeToggleBtnActive : ''
+                      }`}
+                      onClick={() => {
+                        if (isLockedForFree) {
+                          router.push(ROUTES.settingsBilling);
+                          return;
+                        }
+                        setRange(key);
+                      }}
+                      title={isLockedForFree ? 'All-time financial history is available on Pro' : undefined}
+                    >
+                      {RANGE_LABELS[key]}
+                    </button>
+                  );
+                })}
               </div>
 
               {range === 'month' && (

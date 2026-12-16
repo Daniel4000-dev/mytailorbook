@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { StyleCatalogue, StyleCataloguePhoto } from '@/lib/types';
-import { getOrgSubscriptionStatus, isPremiumSubscription, isPausedSubscription } from '@/lib/subscription';
+import { getOrgSubscriptionRecord, hasActiveProAccess, isPausedSubscription } from '@/lib/subscription';
 import { revalidatePath } from 'next/cache';
 
 export async function getCataloguesAction(shopId: string): Promise<StyleCatalogue[]> {
@@ -61,14 +61,15 @@ export async function getCataloguesAction(shopId: string): Promise<StyleCatalogu
 
 export async function createCatalogueAction(shopId: string, title: string): Promise<string> {
   const supabase = await createClient();
-  const subStatus = await getOrgSubscriptionStatus(supabase, shopId);
+  const subRecord = await getOrgSubscriptionRecord(supabase, shopId);
+  const subStatus = subRecord.subscription_status ?? 'free';
 
-  if (isPausedSubscription(subStatus)) {
+  if (isPausedSubscription(subStatus) && !hasActiveProAccess(subRecord)) {
     throw new Error('Your workshop subscription is currently paused. Resume your subscription to create new albums.');
   }
 
-  if (!isPremiumSubscription(subStatus)) {
-    throw new Error('Style Catalogues and lookbooks are strictly a Premium feature. Upgrade to create curated customer albums.');
+  if (!hasActiveProAccess(subRecord)) {
+    throw new Error('Style Catalogues and lookbooks are strictly a Pro feature. Upgrade to create curated customer albums.');
   }
 
   const { data, error } = await supabase
@@ -112,14 +113,15 @@ export async function addCataloguePhotoAction(catalogueId: string, imageUrl: str
     throw new Error('Album not found');
   }
 
-  const subStatus = await getOrgSubscriptionStatus(supabase, cat.shop_id);
+  const subRecord = await getOrgSubscriptionRecord(supabase, cat.shop_id);
+  const subStatus = subRecord.subscription_status ?? 'free';
 
-  if (isPausedSubscription(subStatus)) {
+  if (isPausedSubscription(subStatus) && !hasActiveProAccess(subRecord)) {
     throw new Error('Your subscription is currently paused. Resume your subscription to upload new lookbook photos.');
   }
 
-  if (!isPremiumSubscription(subStatus)) {
-    throw new Error('Uploading style photos to lookbooks requires an active Premium plan.');
+  if (!hasActiveProAccess(subRecord)) {
+    throw new Error('Uploading lookbook photos requires an active Pro subscription.');
   }
 
   const { error } = await supabase
