@@ -39,7 +39,7 @@ import styles from './page.module.css';
 type StaffSheetView = 'actions' | 'edit' | 'password' | 'payroll';
 
 const ACCESS_ROLE_HINTS: Record<'Staff' | 'Accountant' | 'BranchManager', string> = {
-  Staff: 'Sees assigned orders, measurements, and cutting slips. Revenue, profits, and payroll stay hidden.',
+  Staff: 'Sees assigned orders, measurements, and cutting slips. Client phone numbers, shop earnings, and payroll stay hidden.',
   Accountant: 'Records payments, reconciles daily cash, and tracks collections. Cutting specs stay hidden.',
   BranchManager: 'Full day-to-day shop access across orders, clients, finances, and team operations.',
 };

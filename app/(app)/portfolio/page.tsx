@@ -368,7 +368,7 @@ export default function OwnPortfolioPage() {
               </button>
             </div>
             <p className={styles.desktopSubtitle}>
-              Curate your public bespoke showcase, manage your photo vault, and customize your brand story
+              Your live public shop website — copy your link above to share in your Instagram &amp; WhatsApp bio
             </p>
           </div>
 

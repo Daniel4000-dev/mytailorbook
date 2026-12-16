@@ -551,8 +551,11 @@ function CustomerProfileContent({
                 )}
 
                 {customer.wallet_balance !== undefined && customer.wallet_balance > 0 && (
-                  <span className={styles.storeCreditBadge}>
-                    Credit: {formatCurrency(customer.wallet_balance, currentShop?.currency)}
+                  <span
+                    className={styles.storeCreditBadge}
+                    title="Store credit available to apply toward this client's next order payment"
+                  >
+                    Credit: {formatCurrency(customer.wallet_balance, currentShop?.currency)} · Usable on next order
                   </span>
                 )}
 

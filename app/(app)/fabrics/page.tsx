@@ -237,7 +237,7 @@ export default function FabricsPage() {
         <div className={styles.mobileHeader}>
           <TopBar
             title="Cutting Table"
-            subtitle="Client fabrics, cutting slips, and shears queue"
+            subtitle="Uncut fabrics & cutting slips before sewing"
             showBack
             onBack={handleBack}
             rightAction={<NotificationBell />}
