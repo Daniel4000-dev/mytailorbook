@@ -80,7 +80,7 @@ describe('AgendaCard Component Mount & Integration Tests', () => {
 
     // Standard non-wrapping WhatsApp CTA
     const reminderBtn = screen.getByTitle('Send WhatsApp appointment reminder to client');
-    expect(screen.getByText('WhatsApp Reminder')).toBeDefined();
+    expect(screen.getByText('Inform Client')).toBeDefined();
     fireEvent.click(reminderBtn);
     expect(onWhatsAppReminderMock).toHaveBeenCalledTimes(1);
     expect(onWhatsAppReminderMock).toHaveBeenCalledWith(richEvent);
@@ -143,7 +143,7 @@ describe('AgendaCard Component Mount & Integration Tests', () => {
 
     // Staff role privacy: Contact actions MUST NOT be rendered
     expect(screen.queryByText('Call Client')).toBeNull();
-    expect(screen.queryByText('WhatsApp Reminder')).toBeNull();
+    expect(screen.queryByText('Inform Client')).toBeNull();
     expect(screen.queryByTitle('Call client')).toBeNull();
     expect(screen.queryByTitle('Send WhatsApp appointment reminder to client')).toBeNull();
 

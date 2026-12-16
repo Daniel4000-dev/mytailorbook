@@ -244,8 +244,8 @@ export default function AgendaCard({
           </Link>
         )}
 
-        {/* Send WhatsApp Appointment Reminder — Gated to Owner/Manager */}
-        {canContactClient && isFitting && customer?.whatsappNumber && (
+        {/* Direct CTA to inform client of their fitting via WhatsApp — Gated to Owner/Manager */}
+        {canContactClient && isFitting && (
           <button
             type="button"
             className={styles.whatsAppReminderBtn}
@@ -253,7 +253,7 @@ export default function AgendaCard({
             title="Send WhatsApp appointment reminder to client"
           >
             <WhatsappIcon size={14} />
-            <span>WhatsApp Reminder</span>
+            <span>Inform Client</span>
           </button>
         )}
 

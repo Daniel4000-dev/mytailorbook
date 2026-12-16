@@ -46,6 +46,7 @@ interface CustomerStatDetail {
   totalOrders: number;
   activeOrders: number;
   inProductionOrders?: number;
+  readyOrders?: number;
   totalSpend: number;
   totalBalance: number;
   activeOrder?: Order;
@@ -205,7 +206,7 @@ export default function CustomersPage() {
     const stats: Record<string, CustomerStatDetail> = {};
 
     customers.forEach(c => {
-      stats[c.id] = { totalOrders: 0, activeOrders: 0, inProductionOrders: 0, totalSpend: 0, totalBalance: 0 };
+      stats[c.id] = { totalOrders: 0, activeOrders: 0, inProductionOrders: 0, readyOrders: 0, totalSpend: 0, totalBalance: 0 };
     });
 
     const sortedOrders = [...orders].sort(
@@ -218,7 +219,9 @@ export default function CustomersPage() {
         s.totalOrders += 1;
         if (o.status !== 'Delivered') {
           s.activeOrders += 1;
-          if (o.status !== 'Ready') {
+          if (o.status === 'Ready') {
+            s.readyOrders = (s.readyOrders || 0) + 1;
+          } else {
             s.inProductionOrders = (s.inProductionOrders || 0) + 1;
           }
           if (!s.activeOrder) {
@@ -298,7 +301,7 @@ export default function CustomersPage() {
       const stats = customerStats[c.id];
       if (clientFilter === 'male' && c.gender !== 'male') return false;
       if (clientFilter === 'female' && c.gender !== 'female') return false;
-      if (clientFilter === 'ready' && stats?.activeOrder?.status !== 'Ready') return false;
+      if (clientFilter === 'ready' && (!stats || (stats.readyOrders || 0) <= 0)) return false;
       if (clientFilter === 'active' && (!stats || (stats.inProductionOrders || 0) <= 0)) return false;
       if (clientFilter === 'owing' && (!stats || stats.totalBalance <= 0)) return false;
       if (styleFilter && !customerStylesMap[c.id]?.has(styleFilter)) return false;
@@ -350,7 +353,6 @@ export default function CustomersPage() {
 
   const { totalCustomers, garmentsInProduction, owingCount, readyCount, totalBalanceOwed, maleCount, femaleCount } = useMemo(() => {
     let owing = 0;
-    let ready = 0;
     let totalBal = 0;
     let men = 0;
     let women = 0;
@@ -359,7 +361,6 @@ export default function CustomersPage() {
       else if (c.gender === 'female') women += 1;
       const s = customerStats[c.id];
       if (s) {
-        if (s.activeOrder?.status === 'Ready') ready += 1;
         if (s.totalBalance > 0) {
           owing += 1;
           totalBal += s.totalBalance;
@@ -367,21 +368,19 @@ export default function CustomersPage() {
       }
     });
 
-    // Sum all garments currently in production across the workshop
-    const totalGarments = orders
-      .filter((o) => o.status !== 'Delivered' && o.status !== 'Ready')
-      .reduce((sum, o) => {
-        const count = o.batchSizes && o.batchSizes.length > 0
-          ? o.batchSizes.reduce((bSum, b) => bSum + (b.quantity || 0), 0)
-          : 1;
-        return sum + Math.max(1, count);
-      }, 0);
+    // Total orders currently in production (Documented, Cutting, Sewing) — not customer count
+    const totalInProductionOrders = orders.filter(
+      (o) => o.status !== 'Delivered' && o.status !== 'Ready'
+    ).length;
+
+    // Total orders ready for pickup across the workshop
+    const totalReadyOrders = orders.filter((o) => o.status === 'Ready').length;
 
     return {
       totalCustomers: customers.length,
-      garmentsInProduction: totalGarments,
+      garmentsInProduction: totalInProductionOrders,
       owingCount: owing,
-      readyCount: ready,
+      readyCount: totalReadyOrders,
       totalBalanceOwed: totalBal,
       maleCount: men,
       femaleCount: women,

@@ -375,6 +375,41 @@ function calendarEventFromRow(row: any): CalendarEvent {
   };
 }
 
+function hydrateOrdersWithPayments(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  orderRows: any[] | null | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  paymentRows: any[] | null | undefined
+): Order[] {
+  const paymentsByOrderId = new Map<
+    string,
+    { id: string; amount: number; method: 'cash' | 'transfer' | 'pos'; timestamp: string; recordedBy: string; recordedByName: string; note?: string }[]
+  >();
+  for (const p of paymentRows || []) {
+    if (!p.order_id) continue;
+    const list = paymentsByOrderId.get(p.order_id) || [];
+    list.push({
+      id: p.id,
+      amount: Number(p.amount) || 0,
+      method: p.method === 'transfer' || p.method === 'pos' ? p.method : 'cash',
+      timestamp: p.created_at || p.date,
+      recordedBy: '',
+      recordedByName: 'Workshop',
+      note: p.reference_note || undefined,
+    });
+    paymentsByOrderId.set(p.order_id, list);
+  }
+
+  return (orderRows || []).map((row) => {
+    const mapped = orderFromRow(row);
+    const ledgerPayments = paymentsByOrderId.get(mapped.id);
+    if (ledgerPayments && ledgerPayments.length > 0) {
+      mapped.payments = ledgerPayments;
+    }
+    return mapped;
+  });
+}
+
 export async function getShopBundle(shopId: string, orgId: string) {
   const supabase = await createClient();
   const [shopRes, customersRes, ordersRes, profilesRes, exceptionsRes, inventoryRes, calendarRes, paymentsRes] = await Promise.all([
@@ -394,25 +429,6 @@ export async function getShopBundle(shopId: string, orgId: string) {
   if (profilesRes.error) console.error('profilesRes error:', profilesRes.error);
   if (inventoryRes.error) console.error('inventoryRes error:', inventoryRes.error);
   if (calendarRes.error) console.error('calendarRes error:', calendarRes.error);
-
-  const paymentsByOrderId = new Map<
-    string,
-    { id: string; amount: number; method: 'cash' | 'transfer' | 'pos'; timestamp: string; recordedBy: string; recordedByName: string; note?: string }[]
-  >();
-  for (const p of paymentsRes.data || []) {
-    if (!p.order_id) continue;
-    const list = paymentsByOrderId.get(p.order_id) || [];
-    list.push({
-      id: p.id,
-      amount: Number(p.amount) || 0,
-      method: (p.method === 'transfer' || p.method === 'pos' ? p.method : 'cash'),
-      timestamp: p.created_at || p.date,
-      recordedBy: '',
-      recordedByName: 'Workshop',
-      note: p.reference_note || undefined,
-    });
-    paymentsByOrderId.set(p.order_id, list);
-  }
 
   // If active branch is not the primary shop, inherit the org's primary subscription status
   if (shopRes.data && !shopRes.data.is_primary) {
@@ -443,14 +459,7 @@ export async function getShopBundle(shopId: string, orgId: string) {
   return {
     shop: shopRes.data ? shopFromRow(shopRes.data) : null,
     customers: (customersRes.data || []).map(customerFromRow),
-    orders: (ordersRes.data || []).map((row) => {
-      const mapped = orderFromRow(row);
-      const ledgerPayments = paymentsByOrderId.get(mapped.id);
-      if (ledgerPayments && ledgerPayments.length > 0) {
-        mapped.payments = ledgerPayments;
-      }
-      return mapped;
-    }),
+    orders: hydrateOrdersWithPayments(ordersRes.data, paymentsRes.data),
     staffMembers: (profilesRes.data || []).map(userFromRow),
     exceptions: (exceptionsRes.data || []).map(exceptionFromRow),
     inventory: (inventoryRes.data || []).map(inventoryItemFromRow),
@@ -648,13 +657,22 @@ export async function addBranchAction(
 
 async function getOrders(shopId: string): Promise<Order[] | { error: string }> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('orders')
-    .select('*')
-    .eq('shop_id', shopId)
-    .order('created_at', { ascending: false });
-  if (error) return { error: formatUserFriendlyError(error) };
-  return (data || []).map(orderFromRow);
+  const [ordersRes, paymentsRes] = await Promise.all([
+    supabase
+      .from('orders')
+      .select('*')
+      .eq('shop_id', shopId)
+      .order('created_at', { ascending: false })
+      .limit(SHOP_BUNDLE_ROW_LIMIT),
+    supabase
+      .from('payments')
+      .select('id, order_id, amount, method, date, created_at, reference_note')
+      .eq('shop_id', shopId)
+      .order('created_at', { ascending: false })
+      .limit(SHOP_BUNDLE_ROW_LIMIT),
+  ]);
+  if (ordersRes.error) return { error: formatUserFriendlyError(ordersRes.error) };
+  return hydrateOrdersWithPayments(ordersRes.data, paymentsRes.data);
 }
 
 // Customers are org-shared (see migration 0020) — scoped by org_id, not

@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import AgendaCard from './AgendaCard';
-import type { CalendarEvent, Customer } from '@/lib/types';
+import type { CalendarEvent, Customer, Order } from '@/lib/types';
 import styles from './DesktopCalendarWorkspace.module.css';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -44,6 +44,7 @@ interface DesktopCalendarWorkspaceProps {
   allEvents: CalendarEvent[];
   monthCounts: { all: number; fittings: number; dispatches: number; tasks: number };
   customers: Customer[];
+  orders?: Order[];
   canContactClient: boolean;
   onPrevMonth: () => void;
   onNextMonth: () => void;
@@ -65,6 +66,7 @@ export default function DesktopCalendarWorkspace({
   allEvents,
   monthCounts,
   customers,
+  orders = [],
   canContactClient,
   onPrevMonth,
   onNextMonth,
@@ -107,6 +109,26 @@ export default function DesktopCalendarWorkspace({
     });
     return map;
   }, [customers]);
+
+  const orderCustomerIdMap = useMemo(() => {
+    const map = new Map<string, string>();
+    orders.forEach((o) => {
+      if (o?.id && o.customerId) map.set(o.id, o.customerId);
+    });
+    return map;
+  }, [orders]);
+
+  const resolveCustomer = (evt: CalendarEvent): Customer | null => {
+    if (evt.relatedCustomerId) {
+      const direct = customerMap.get(evt.relatedCustomerId);
+      if (direct) return direct;
+    }
+    if (evt.relatedOrderId) {
+      const custId = orderCustomerIdMap.get(evt.relatedOrderId);
+      if (custId) return customerMap.get(custId) || null;
+    }
+    return null;
+  };
 
   // Upgrade 1: Instant Client / Event Search filter
   const normalizedSearch = searchQuery.trim().toLowerCase();
@@ -649,9 +671,7 @@ export default function DesktopCalendarWorkspace({
                         <AgendaCard
                           key={evt.id}
                           event={evt}
-                          customer={
-                            evt.relatedCustomerId ? customerMap.get(evt.relatedCustomerId) : null
-                          }
+                          customer={resolveCustomer(evt)}
                           canContactClient={canContactClient}
                           todayStr={todayStr}
                           onToggleStatus={onToggleEventStatus}
@@ -722,7 +742,7 @@ export default function DesktopCalendarWorkspace({
                   <AgendaCard
                     key={evt.id}
                     event={evt}
-                    customer={evt.relatedCustomerId ? customerMap.get(evt.relatedCustomerId) : null}
+                    customer={resolveCustomer(evt)}
                     canContactClient={canContactClient}
                     todayStr={todayStr}
                     onToggleStatus={onToggleEventStatus}
