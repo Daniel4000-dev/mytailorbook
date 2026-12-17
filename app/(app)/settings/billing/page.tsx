@@ -405,7 +405,39 @@ export default function BillingSettingsPage() {
   }
 
   return (
-    <PageLayout width="narrow" header={<TopBar title="Billing & Subscription" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
+    <PageLayout
+      width={isDesktop ? 'full' : 'narrow'}
+      header={
+        !isDesktop ? (
+          <TopBar
+            title="Billing & Subscription"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        ) : undefined
+      }
+    >
+      {isDesktop && (
+        <header className={styles.desktopHeader}>
+          <div className={styles.desktopHeaderLeft}>
+            <div className={styles.desktopTitleRow}>
+              <h1 className={styles.desktopTitle}>Billing &amp; Subscription</h1>
+              <span className={styles.desktopPlanPill}>
+                {effectivePlanLevel === 'business'
+                  ? 'Bespoke Business'
+                  : effectivePlanLevel === 'pro'
+                    ? billingShop?.subscriptionStatus === 'trialing'
+                      ? 'Bespoke Pro · Trial'
+                      : 'Bespoke Pro'
+                    : 'Free Starter'}
+              </span>
+            </div>
+            <p className={styles.desktopSubtitle}>
+              Compare plans, switch billing intervals, and manage your workshop subscription.
+            </p>
+          </div>
+        </header>
+      )}
       {cancelStep === 'plans' && (
         <>
           {isConfirmingPayment && (
@@ -519,6 +551,7 @@ export default function BillingSettingsPage() {
             })}
           </div> */}
 
+          <div className={styles.plansGrid}>
           {/* Bespoke Pro Plan Card (₦2,699/mo — Up to 3 staff + Owner) */}
           <div className={`${styles.planCard} ${effectivePlanLevel !== 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-pro">
             <div className={styles.planCardHeader}>
@@ -662,6 +695,7 @@ export default function BillingSettingsPage() {
                 <Symbol name="check" size={18} /> Current Plan
               </div>
             )}
+          </div>
           </div>
 
           <p className={styles.hintText}>

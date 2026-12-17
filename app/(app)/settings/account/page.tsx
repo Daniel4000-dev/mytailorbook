@@ -118,9 +118,33 @@ export default function AccountSettingsPage() {
   };
 
   return (
-    <PageLayout width="narrow" header={<TopBar title="Account" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
+    <PageLayout
+      width={isDesktop ? 'full' : 'narrow'}
+      header={
+        !isDesktop ? (
+          <TopBar
+            title="Account"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        ) : undefined
+      }
+    >
       <div className={styles.container}>
-        {/* WhatsApp-Style Identity Group Card */}
+        {isDesktop && (
+          <header className={styles.desktopHeader}>
+            <div>
+              <h1 className={styles.desktopTitle}>Account &amp; Security</h1>
+              <p className={styles.desktopSubtitle}>
+                Manage your personal profile, alerts, data exports, and active session.
+              </p>
+            </div>
+          </header>
+        )}
+
+        <div className={isDesktop ? styles.desktopGrid : undefined}>
+          <div className={isDesktop ? styles.identityCol : undefined}>
+        {/* Identity Group Card */}
         <div className={styles.groupCard}>
           <div className={styles.identityRow}>
             <Avatar name={user?.name || 'Owner'} imageUrl={user?.avatarUrl} size="lg" />
@@ -148,6 +172,22 @@ export default function AccountSettingsPage() {
             </div>
           )}
         </div>
+
+        {isDesktop && (
+          <div className={styles.groupCard}>
+            <button
+              type="button"
+              className={styles.logoutBtn}
+              onClick={() => setShowLogoutConfirm(true)}
+            >
+              <Symbol name="logout" size={18} />
+              <span>Log Out</span>
+            </button>
+          </div>
+        )}
+          </div>
+
+          <div className={isDesktop ? styles.settingsCol : undefined}>
 
         {/* WhatsApp-Style Settings & Tools Card */}
         <div className={styles.groupCard}>
@@ -238,16 +278,19 @@ export default function AccountSettingsPage() {
           </div>
         </div>
 
-        {/* WhatsApp-Style Log Out Card */}
-        <div className={styles.groupCard}>
-          <button
-            type="button"
-            className={styles.logoutBtn}
-            onClick={() => setShowLogoutConfirm(true)}
-          >
-            <Symbol name="logout" size={18} />
-            <span>Log Out</span>
-          </button>
+        {!isDesktop && (
+          <div className={styles.groupCard}>
+            <button
+              type="button"
+              className={styles.logoutBtn}
+              onClick={() => setShowLogoutConfirm(true)}
+            >
+              <Symbol name="logout" size={18} />
+              <span>Log Out</span>
+            </button>
+          </div>
+        )}
+          </div>
         </div>
       </div>
 

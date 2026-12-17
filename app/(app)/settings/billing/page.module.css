@@ -1,3 +1,87 @@
+/* ── Desktop Executive Header & 3-Column Pricing Grid ── */
+.desktopHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 0 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--sf-border-light);
+}
+
+.desktopHeaderLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.desktopTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.desktopTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sf-text-primary);
+}
+
+.desktopSubtitle {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--sf-text-secondary);
+}
+
+.desktopPlanPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4338CA;
+  background: rgba(79, 70, 229, 0.1);
+  border: 1px solid rgba(79, 70, 229, 0.22);
+}
+
+:global([data-theme='dark']) .desktopPlanPill {
+  color: #A5B4FC;
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(129, 140, 248, 0.28);
+}
+
+.plansGrid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sf-space-md);
+}
+
+@media (min-width: 1024px) {
+  .intervalToggle {
+    max-width: 360px;
+    margin: 0 auto var(--sf-space-xl);
+  }
+
+  .plansGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .plansGrid .planCard {
+    margin-bottom: 0;
+    height: 100%;
+    padding: 24px 22px;
+    border-radius: 18px;
+  }
+}
+
 .intervalToggle {
   display: flex;
   gap: 4px;

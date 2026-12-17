@@ -32,6 +32,12 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .header {
+    padding: 12px max(32px, calc((100% - 1040px) / 2));
+  }
+}
+
 .atelierBlock {
   display: flex;
   align-items: center;

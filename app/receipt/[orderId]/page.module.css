@@ -76,6 +76,24 @@
   line-height: 1.5;
 }
 
+@media (min-width: 1024px) {
+  .page {
+    padding: 44px 28px 64px;
+  }
+
+  .actionsBar {
+    max-width: 540px;
+    margin-bottom: 18px;
+  }
+
+  .notFoundCard {
+    max-width: 500px;
+    padding: 40px 32px;
+    background: var(--sf-bg-surface-elevated);
+    border-color: var(--sf-border-light);
+  }
+}
+
 @media (max-width: 480px) {
   .page {
     padding: var(--sf-space-sm);

@@ -1,3 +1,57 @@
+.desktopHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 0 18px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--sf-border-light);
+}
+
+.desktopTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sf-text-primary);
+}
+
+.desktopSubtitle {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: var(--sf-text-secondary);
+}
+
+.desktopGrid {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.identityCol {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 20px;
+}
+
+.settingsCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+@media (max-width: 1023px) {
+  .desktopGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .identityCol {
+    position: static;
+  }
+}
+
 .container {
   display: flex;
   flex-direction: column;

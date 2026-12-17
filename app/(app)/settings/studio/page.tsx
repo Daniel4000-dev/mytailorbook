@@ -307,7 +307,10 @@ export default function StudioSettingsPage() {
 
   if (!isLoaded) {
     return (
-      <PageLayout width="narrow" header={<TopBar title="Profile" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
+      <PageLayout
+        width={isDesktop ? 'full' : 'narrow'}
+        header={!isDesktop ? <TopBar title="Profile" showBack onBack={() => router.push(ROUTES.settings)} /> : undefined}
+      >
         <SettingsSkeleton />
       </PageLayout>
     );
@@ -317,89 +320,140 @@ export default function StudioSettingsPage() {
   const currencyCode = getShopCurrency(currentShop);
   const currencySymbol = getCurrencySymbol(currencyCode);
 
-  return (
-    <PageLayout width="narrow" header={<TopBar title="Profile" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
-      <div className={styles.container}>
-        {/* Centered Shop Logo Hero */}
-        <section className={styles.avatarSection} aria-label="Shop Logo">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={handleUploadLogo}
+  const logoHeroContent = (
+    <>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={handleUploadLogo}
+      />
+      <button
+        type="button"
+        className={`${styles.avatarWrap} ${!currentShop?.logoUrl ? styles.avatarWrapEmpty : ''}`}
+        onClick={(e) => {
+          if (currentShop?.logoUrl) {
+            setLogoLightbox({
+              src: currentShop.logoUrl,
+              rect: e.currentTarget.getBoundingClientRect(),
+            });
+          } else {
+            fileInputRef.current?.click();
+          }
+        }}
+        title={currentShop?.logoUrl ? 'Tap to view full logo' : 'Tap to upload shop logo'}
+      >
+        {currentShop?.logoUrl ? (
+          <Image
+            src={currentShop.logoUrl}
+            alt={currentShop.name || 'Shop Logo'}
+            width={104}
+            height={104}
+            className={styles.avatarImg}
           />
+        ) : (
+          <div className={styles.avatarPlaceholder}>
+            <span className={styles.avatarCrestLetter}>{initial}</span>
+            <span className={styles.avatarLogoTag}>Shop Logo</span>
+          </div>
+        )}
+        <span
+          className={styles.avatarCameraBadge}
+          aria-hidden="true"
+          onClick={(e) => {
+            e.stopPropagation();
+            fileInputRef.current?.click();
+          }}
+          title="Change logo"
+        >
+          <Symbol name="add_a_photo" size={14} />
+        </span>
+      </button>
+      <div className={styles.avatarActions}>
+        <button
+          type="button"
+          className={styles.editPhotoBtn}
+          onClick={() => fileInputRef.current?.click()}
+          disabled={uploadingLogo}
+        >
+          {uploadingLogo
+            ? 'Uploading...'
+            : currentShop?.logoUrl
+            ? 'Change shop logo'
+            : 'Upload shop logo'}
+        </button>
+        {currentShop?.logoUrl && (
           <button
             type="button"
-            className={`${styles.avatarWrap} ${!currentShop?.logoUrl ? styles.avatarWrapEmpty : ''}`}
-            onClick={(e) => {
-              if (currentShop?.logoUrl) {
-                setLogoLightbox({
-                  src: currentShop.logoUrl,
-                  rect: e.currentTarget.getBoundingClientRect(),
-                });
-              } else {
-                fileInputRef.current?.click();
-              }
-            }}
-            title={currentShop?.logoUrl ? 'Tap to view full logo' : 'Tap to upload shop logo'}
+            className={styles.removePhotoBtn}
+            onClick={() => setConfirmRemoveLogo(true)}
           >
-            {currentShop?.logoUrl ? (
-              <Image
-                src={currentShop.logoUrl}
-                alt={currentShop.name || 'Shop Logo'}
-                width={104}
-                height={104}
-                className={styles.avatarImg}
-              />
-            ) : (
-              <div className={styles.avatarPlaceholder}>
-                <span className={styles.avatarCrestLetter}>{initial}</span>
-                <span className={styles.avatarLogoTag}>Shop Logo</span>
-              </div>
-            )}
-            <span
-              className={styles.avatarCameraBadge}
-              aria-hidden="true"
-              onClick={(e) => {
-                e.stopPropagation();
-                fileInputRef.current?.click();
-              }}
-              title="Change logo"
-            >
-              <Symbol name="add_a_photo" size={14} />
-            </span>
+            Remove
           </button>
-          <div className={styles.avatarActions}>
-            <button
-              type="button"
-              className={styles.editPhotoBtn}
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploadingLogo}
-            >
-              {uploadingLogo
-                ? 'Uploading...'
-                : currentShop?.logoUrl
-                ? 'Change shop logo'
-                : 'Upload shop logo'}
-            </button>
-            {currentShop?.logoUrl && (
+        )}
+      </div>
+      <span className={styles.avatarHint}>
+        Shown on your receipts, quotes, and lookbook
+      </span>
+    </>
+  );
+
+  return (
+    <PageLayout
+      width={isDesktop ? 'full' : 'narrow'}
+      header={!isDesktop ? <TopBar title="Profile" showBack onBack={() => router.push(ROUTES.settings)} /> : undefined}
+    >
+      <div className={styles.container}>
+        {isDesktop && (
+          <header className={styles.desktopHeader}>
+            <div className={styles.desktopHeaderLeft}>
+              <h1 className={styles.desktopTitle}>Studio Profile</h1>
+              <p className={styles.desktopSubtitle}>
+                Manage your shop branding, WhatsApp contact, bank details, and production goals.
+              </p>
+            </div>
+            <div className={styles.desktopHeaderActions}>
               <button
                 type="button"
-                className={styles.removePhotoBtn}
-                onClick={() => setConfirmRemoveLogo(true)}
+                className={styles.desktopSecondaryBtn}
+                onClick={() => router.push(ROUTES.portfolio)}
               >
-                Remove
+                <Symbol name="photo_library" size={16} />
+                <span>Storefront Studio</span>
               </button>
-            )}
-          </div>
-          <span className={styles.avatarHint}>
-            Shown on your receipts, quotes, and lookbook
-          </span>
-        </section>
+            </div>
+          </header>
+        )}
 
-        {/* WhatsApp iOS Style Grouped Card 1: Core Studio Profile Info */}
+        <div className={isDesktop ? styles.desktopGrid : undefined}>
+          {isDesktop ? (
+            <aside className={styles.identityRail}>
+              <section className={styles.identityCard} aria-label="Shop Logo">
+                {logoHeroContent}
+                <div className={styles.identityMetaRow}>
+                  <span className={styles.identityChip}>@{currentShop?.slug || 'studio'}</span>
+                  <span className={styles.identityChip}>{currentShop?.country || 'Nigeria'}</span>
+                  <span className={styles.identityChip}>
+                    {currencyCode} ({currencySymbol})
+                  </span>
+                </div>
+              </section>
+            </aside>
+          ) : (
+            <section className={styles.avatarSection} aria-label="Shop Logo">
+              {logoHeroContent}
+            </section>
+          )}
+
+          <div className={styles.mainColumn}>
+        {/* Core Studio Profile Info */}
         <div className={styles.groupCard}>
+          {isDesktop && (
+            <div className={styles.cardHeader}>
+              <h2 className={styles.cardHeaderTitle}>Business Identity &amp; Contact</h2>
+            </div>
+          )}
           <button
             type="button"
             className={styles.rowItem}
@@ -761,6 +815,8 @@ export default function StudioSettingsPage() {
                 Get Freeze (100 XP)
               </Button>
             )}
+          </div>
+        </div>
           </div>
         </div>
       </div>

@@ -431,7 +431,7 @@ export default function StaffSettingsPage() {
 
   return (
     <PageLayout
-      width={isDesktop ? 'wide' : 'narrow'}
+      width={isDesktop ? 'full' : 'narrow'}
       header={
         !isDesktop ? (
           <TopBar

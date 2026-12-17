@@ -131,25 +131,43 @@ export default function SizeChartsPage() {
   if (!isOwner) return <div style={{ padding: '40px' }}>Access Denied</div>;
 
   return (
-    <PageLayout 
-      width="narrow" 
+    <PageLayout
+      width={isDesktop ? 'full' : 'narrow'}
       header={
-        <TopBar 
-          title="Size Charts" 
-          showBack={!isDesktop} 
-          onBack={() => router.push(ROUTES.settings)} 
-          rightAction={
-            <Button variant="primary" onClick={() => openSheet()}><Symbol name="add" size={20} /> New</Button>
-          }
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Size Charts"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+            rightAction={
+              <Button variant="primary" onClick={() => openSheet()}>
+                <Symbol name="add" size={20} /> New
+              </Button>
+            }
+          />
+        ) : undefined
       }
     >
+      {isDesktop && (
+        <header className={styles.desktopHeader}>
+          <div>
+            <h1 className={styles.desktopTitle}>Size Charts</h1>
+            <p className={styles.desktopSubtitle}>
+              Define standardized measurement matrices for repeatable garment grading.
+            </p>
+          </div>
+          <button type="button" className={styles.primaryActionBtn} onClick={() => openSheet()}>
+            <Symbol name="add" size={16} />
+            <span>New Size Chart</span>
+          </button>
+        </header>
+      )}
       {charts.length === 0 ? (
-        <EmptyState 
-          icon="straighten" 
-          title="No size charts yet" 
+        <EmptyState
+          icon={<Symbol name="straighten" size={40} />}
+          title="No size charts yet"
           description="Define standard measurements for your Ready-to-Wear batches (e.g. S, M, L)."
-          action={{ label: 'Create Chart', onClick: () => openSheet() }} 
+          action={{ label: 'Create Chart', onClick: () => openSheet() }}
         />
       ) : (
         <div className={styles.list}>
@@ -172,7 +190,7 @@ export default function SizeChartsPage() {
         </div>
       )}
 
-      <BottomSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)}>
+      <BottomSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} variant="panel">
         <div className={styles.sheetContent}>
           <h2>{editingChart ? 'Edit Size Chart' : 'New Size Chart'}</h2>
           <Input 

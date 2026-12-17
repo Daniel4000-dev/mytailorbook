@@ -138,7 +138,7 @@ export default function MessageTemplatesSettingsPage() {
       ? `${currentShop.bankDetails.bankName} - ${currentShop.bankDetails.accountNumber || '0123456789'}`
       : 'Access Bank - 0123456789';
 
-    return text
+    return (text || '')
       .replace(/\{name\}/g, 'Chief Emeka')
       .replace(/\{shop\}/g, studioName)
       .replace(/\{link\}/g, `${APP_CONFIG.domain}/t/ord_204`)
@@ -152,20 +152,40 @@ export default function MessageTemplatesSettingsPage() {
 
   return (
     <PageLayout
-      width="narrow"
+      width={isDesktop ? 'full' : 'narrow'}
       header={
-        <TopBar
-          title="Order Update Messages"
-          showBack={!isDesktop}
-          onBack={() => router.push(ROUTES.settings)}
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Order Update Messages"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        ) : undefined
       }
     >
-      <p className={styles.intro}>
-        Customize the automated WhatsApp messages sent to clients across each order stage. Untouched stages keep the standard default wording.
-      </p>
+      {isDesktop ? (
+        <header className={styles.desktopHeader}>
+          <div>
+            <h1 className={styles.desktopTitle}>Order Update Messages</h1>
+            <p className={styles.desktopSubtitle}>
+              Customize the automated WhatsApp messages sent to clients across each order stage.
+            </p>
+          </div>
+        </header>
+      ) : (
+        <p className={styles.intro}>
+          Customize the automated WhatsApp messages sent to clients across each order stage. Untouched stages keep the standard default wording.
+        </p>
+      )}
 
+      <div className={isDesktop ? styles.desktopGrid : undefined}>
+        <div className={styles.mainCol}>
       <div className={styles.card}>
+        {isDesktop && (
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardHeaderTitle}>Client Outreach &amp; Photo Requests</h2>
+          </div>
+        )}
         <button type="button" className={styles.row} onClick={openNoteEditor}>
           <span className={styles.subtitle} style={{ flex: 'none', color: 'var(--sf-text-primary)', fontWeight: 'var(--sf-weight-medium)' }}>
             Reach-Out Note Template
@@ -187,32 +207,83 @@ export default function MessageTemplatesSettingsPage() {
         </button>
       </div>
 
-      <div className={styles.card}>
-        <label className={styles.toggleRow}>
-          <span>
-            <span className={styles.toggleLabel}>Include tracking link by default</span>
-            <span className={styles.toggleHint}>
-              New orders start with this setting — each order can still override it individually.
+      {!isDesktop && (
+        <div className={styles.card}>
+          <label className={styles.toggleRow}>
+            <span>
+              <span className={styles.toggleLabel}>Include tracking link by default</span>
+              <span className={styles.toggleHint}>
+                New orders start with this setting — each order can still override it individually.
+              </span>
             </span>
-          </span>
-          <input
-            type="checkbox"
-            checked={currentShop?.defaultTrackingLinkEnabled ?? true}
-            onChange={(e) => handleToggleTrackingDefault(e.target.checked)}
-          />
-        </label>
-      </div>
+            <input
+              type="checkbox"
+              checked={currentShop?.defaultTrackingLinkEnabled ?? true}
+              onChange={(e) => handleToggleTrackingDefault(e.target.checked)}
+            />
+          </label>
+        </div>
+      )}
 
       <div className={styles.card}>
+        {isDesktop && (
+          <div className={styles.cardHeader}>
+            <h2 className={styles.cardHeaderTitle}>Production Stage Templates</h2>
+          </div>
+        )}
         {ORDER_STATUSES.map((stage) => (
           <button key={stage} type="button" className={styles.row} onClick={() => openStageSheet(stage)}>
             <Badge variant={stage.toLowerCase() as Lowercase<OrderStatus>}>{STATUS_CONFIG[stage].label}</Badge>
             <span className={styles.subtitle}>
-              {(templates[stage] || DEFAULT_STAGE_MESSAGES[stage]).slice(0, 40)}...
+              {(templates[stage] || DEFAULT_STAGE_MESSAGES[stage]).slice(0, 64)}...
             </span>
             <Symbol name="chevron_right" size={18} className={styles.chevron} />
           </button>
         ))}
+      </div>
+        </div>
+
+        {isDesktop && (
+          <aside className={styles.sideCol}>
+            <div className={styles.card}>
+              <label className={styles.toggleRow}>
+                <span>
+                  <span className={styles.toggleLabel}>Include tracking link by default</span>
+                  <span className={styles.toggleHint}>
+                    New orders start with this setting — each order can still override it individually.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={currentShop?.defaultTrackingLinkEnabled ?? true}
+                  onChange={(e) => handleToggleTrackingDefault(e.target.checked)}
+                />
+              </label>
+            </div>
+
+            <div className={styles.previewRailCard}>
+              <span className={styles.chatPreviewLabel}>Sample WhatsApp Preview</span>
+              <div className={styles.chatPreviewWrap}>
+                <div className={styles.chatBubble}>
+                  <div>
+                    {getRenderedPreview(
+                      templates[ORDER_STATUSES[ORDER_STATUSES.length - 1]] ||
+                        DEFAULT_STAGE_MESSAGES[ORDER_STATUSES[ORDER_STATUSES.length - 1]] ||
+                        ''
+                    )}
+                  </div>
+                  <div className={styles.chatMeta}>
+                    <span>14:32</span>
+                    <span className={styles.chatTicks}>vv</span>
+                  </div>
+                </div>
+              </div>
+              <p className={styles.hintText}>
+                Click any stage on the left to customize its wording and insert dynamic variables like client name, bank details, or tracking link.
+              </p>
+            </div>
+          </aside>
+        )}
       </div>
 
       {/* Stage Message Editor Sheet */}
@@ -220,7 +291,7 @@ export default function MessageTemplatesSettingsPage() {
         isOpen={!!activeStage}
         onClose={() => setActiveStage(null)}
         title={activeStage ? `${STATUS_CONFIG[activeStage].label} Message` : undefined}
-        variant="modal"
+        variant="panel"
       >
         <div className={styles.sheetBody}>
           {/* Quick variable chips */}
@@ -313,7 +384,7 @@ export default function MessageTemplatesSettingsPage() {
         isOpen={editingNote}
         onClose={() => setEditingNote(false)}
         title="Reach-Out Message"
-        variant="modal"
+        variant="panel"
       >
         <div className={styles.sheetBody}>
           <div className={styles.variableChipsSection}>
@@ -379,7 +450,7 @@ export default function MessageTemplatesSettingsPage() {
         isOpen={editingEventPhoto}
         onClose={() => setEditingEventPhoto(false)}
         title="Event Photo Request Template"
-        variant="modal"
+        variant="panel"
       >
         <div className={styles.sheetBody}>
           <div className={styles.variableChipsSection}>

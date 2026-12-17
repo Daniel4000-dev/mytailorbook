@@ -170,18 +170,24 @@ describe('Staff Management & Front Desk Payment Flow', () => {
     mockStaffMembers = [
       {
         uid: 'owner-1',
+        shopId: 'shop-1',
+        orgId: 'org-1',
         name: 'Master Tailor',
         email: 'owner@gmail.com',
         role: 'OrgAdmin',
         active: true,
+        createdAt: '2026-01-01T00:00:00Z',
       },
       {
         uid: 'staff-1',
+        shopId: 'shop-1',
+        orgId: 'org-1',
         name: 'Chioma Eze',
         email: 'chioma.eze@gmail.com',
         role: 'Staff',
         craftRole: 'general',
         active: true,
+        createdAt: '2026-01-02T00:00:00Z',
       },
     ];
   });

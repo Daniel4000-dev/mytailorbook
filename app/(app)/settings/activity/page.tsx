@@ -65,17 +65,46 @@ export default function ActivityLogPage() {
   }, [currentShop?.id, isBusiness]);
 
   return (
-    <PageLayout width="narrow" header={<TopBar title="Activity Log" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
-      <p className={styles.intro}>Recent account activity — who did what, and when.</p>
+    <PageLayout
+      width={isDesktop ? 'full' : 'narrow'}
+      header={
+        !isDesktop ? (
+          <TopBar
+            title="Activity Log"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        ) : undefined
+      }
+    >
+      {isDesktop ? (
+        <header className={styles.desktopHeader}>
+          <div>
+            <div className={styles.desktopTitleRow}>
+              <h1 className={styles.desktopTitle}>Activity Log</h1>
+              {isBusiness && entries && (
+                <span className={styles.countPill}>{entries.length} events</span>
+              )}
+            </div>
+            <p className={styles.desktopSubtitle}>
+              Recent workshop audit trail — who made each change, and when.
+            </p>
+          </div>
+        </header>
+      ) : (
+        <p className={styles.intro}>Recent account activity — who did what, and when.</p>
+      )}
 
       {!isBusiness ? (
         <div
           data-testid="activity-business-gate"
           style={{
-            background: 'var(--sf-bg-surface)',
-            border: '1px solid var(--sf-border)',
-            borderRadius: 'var(--sf-radius-lg)',
-            padding: '24px 20px',
+            background: 'var(--sf-bg-surface-elevated)',
+            border: '1px solid var(--sf-border-light)',
+            borderRadius: '16px',
+            padding: '32px 24px',
+            maxWidth: isDesktop ? '640px' : undefined,
+            margin: isDesktop ? '12px auto' : undefined,
             display: 'flex',
             flexDirection: 'column',
             gap: '14px',
@@ -102,6 +131,12 @@ export default function ActivityLogPage() {
         <EmptyState icon={<Symbol name="history" size={40} />} title="No activity yet" description="Actions taken on your shop will show up here." />
       ) : (
         <div className={styles.card}>
+          {isDesktop && (
+            <div className={styles.cardHeader}>
+              <span>Event &amp; Team Member</span>
+              <span>Timestamp</span>
+            </div>
+          )}
           {entries.map((entry) => (
             <div key={entry.id} className={styles.row}>
               <div className={styles.rowMain}>
