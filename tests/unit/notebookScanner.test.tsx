@@ -95,7 +95,7 @@ describe('AI Notebook Migration: Swappable Provider & ScanNotebookSheet Suite', 
 
   it('Provider Swappability & Shorthand Normalizer: switches providers via env and parses Nigerian tailor shorthand & fractions', () => {
     expect(resolveNotebookProviderConfig().provider).toBe('gemini');
-    expect(resolveNotebookProviderConfig().model).toBe('gemini-2.5-flash');
+    expect(resolveNotebookProviderConfig().model).toBe('gemini-2.5-flash-lite');
 
     process.env.AI_NOTEBOOK_PROVIDER = 'openai';
     process.env.AI_NOTEBOOK_MODEL = 'gpt-4o-mini';

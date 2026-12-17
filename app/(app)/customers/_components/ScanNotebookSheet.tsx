@@ -219,8 +219,8 @@ export default function ScanNotebookSheet({
 
     try {
       const compressed = await compressImage(rawFile, {
-        maxDimension: 1400,
-        quality: 0.78,
+        maxDimension: 1024,
+        quality: 0.72,
         forceJpeg: true,
       });
       const formData = new FormData();

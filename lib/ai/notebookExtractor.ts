@@ -32,7 +32,7 @@ export interface NotebookProviderConfig {
 }
 
 const DEFAULT_MODELS: Record<AiNotebookProviderId, string> = {
-  gemini: 'gemini-2.5-flash',
+  gemini: 'gemini-2.5-flash-lite',
   openai: 'gpt-4o',
   anthropic: 'claude-sonnet-4-20250514',
 };
@@ -400,7 +400,8 @@ async function callGeminiMultimodalOnce(
   prompt: string,
   base64Data: string,
   mimeType: string,
-  disableThinking = true
+  disableThinking = true,
+  maxOutputTokens = 1400
 ): Promise<Response> {
   const cleanModel = cleanGeminiModelName(model);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -409,6 +410,7 @@ async function callGeminiMultimodalOnce(
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0.1,
+    maxOutputTokens,
     responseMimeType: 'application/json',
   };
   if (disableThinking) {
@@ -440,14 +442,15 @@ async function callGeminiMultimodal(
   mediaKind: 'image' | 'audio'
 ): Promise<{ text: string; tokenUsage?: NotebookExtractionResult['tokenUsage']; usedModel?: string }> {
   let activeModel = cleanGeminiModelName(config.model);
+  const maxOutputTokens = mediaKind === 'audio' ? 512 : 1400;
   const triedModels = new Set<string>([activeModel]);
-  let res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true);
+  let res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true, maxOutputTokens);
 
   // Some older Flash models reject thinkingConfig with HTTP 400; retry once without it.
   if (!res.ok && res.status === 400) {
     const errPreview = await res.clone().text().catch(() => '');
     if (errPreview.toLowerCase().includes('thinking')) {
-      res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false);
+      res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false, maxOutputTokens);
     }
   }
 
@@ -462,15 +465,15 @@ async function callGeminiMultimodal(
         `Gemini model ${activeModel} returned HTTP ${res.status}; retrying with Flash candidate ${candidate}`
       );
       if (res.status >= 500) {
-        await new Promise((r) => setTimeout(r, 600));
+        await new Promise((r) => setTimeout(r, 250));
       }
       activeModel = candidate;
       triedModels.add(activeModel);
-      res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true);
+      res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, true, maxOutputTokens);
       if (!res.ok && res.status === 400) {
         const errPreview = await res.clone().text().catch(() => '');
         if (errPreview.toLowerCase().includes('thinking')) {
-          res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false);
+          res = await callGeminiMultimodalOnce(activeModel, config.apiKey, prompt, base64Data, mimeType, false, maxOutputTokens);
         }
       }
       if (res.ok || (res.status !== 404 && res.status !== 503 && res.status !== 500)) {

@@ -139,10 +139,10 @@ async function computeSmartCaptureQuota(
     .gte('created_at', since24hIso);
 
   const scopedDailyQuery = orgId ? dailyQuery.eq('org_id', orgId) : dailyQuery.eq('shop_id', shopId);
-  const { count: dailyCount } = await scopedDailyQuery;
-  const dailyUsed = dailyCount ?? 0;
 
-  let monthlyUsed = dailyUsed;
+  let dailyUsed = 0;
+  let monthlyUsed = 0;
+
   if (limits.monthlyLimit !== null) {
     const monthlyQuery = admin
       .from('ai_notebook_scans')
@@ -150,8 +150,14 @@ async function computeSmartCaptureQuota(
       .neq('status', 'failed')
       .gte('created_at', monthStartIso);
     const scopedMonthlyQuery = orgId ? monthlyQuery.eq('org_id', orgId) : monthlyQuery.eq('shop_id', shopId);
-    const { count: monthlyCount } = await scopedMonthlyQuery;
-    monthlyUsed = monthlyCount ?? 0;
+
+    const [dailyRes, monthlyRes] = await Promise.all([scopedDailyQuery, scopedMonthlyQuery]);
+    dailyUsed = dailyRes.count ?? 0;
+    monthlyUsed = monthlyRes.count ?? 0;
+  } else {
+    const { count: dailyCount } = await scopedDailyQuery;
+    dailyUsed = dailyCount ?? 0;
+    monthlyUsed = dailyUsed;
   }
 
   const dailyRemaining = Math.max(0, limits.dailyLimit - dailyUsed);
@@ -175,6 +181,38 @@ async function computeSmartCaptureQuota(
     dailyRemaining,
     monthlyUsed,
     monthlyLimit: limits.monthlyLimit,
+    monthlyRemaining,
+    remaining,
+    canCapture: blockedReason === null,
+    blockedReason,
+  };
+}
+
+/**
+ * Computes post-capture quota in memory (0ms) instead of issuing 2 extra
+ * Supabase count round-trips after every AI voice or notebook capture.
+ */
+function incrementQuotaStatus(before: SmartCaptureQuotaStatus): SmartCaptureQuotaStatus {
+  const dailyUsed = before.dailyUsed + 1;
+  const monthlyUsed = before.monthlyUsed + 1;
+  const dailyRemaining = Math.max(0, before.dailyLimit - dailyUsed);
+  const monthlyRemaining =
+    before.monthlyLimit !== null ? Math.max(0, before.monthlyLimit - monthlyUsed) : null;
+  const remaining =
+    monthlyRemaining !== null ? Math.min(monthlyRemaining, dailyRemaining) : dailyRemaining;
+
+  let blockedReason: 'monthly_limit' | 'daily_limit' | null = null;
+  if (monthlyRemaining !== null && monthlyRemaining <= 0) {
+    blockedReason = 'monthly_limit';
+  } else if (dailyRemaining <= 0) {
+    blockedReason = 'daily_limit';
+  }
+
+  return {
+    ...before,
+    dailyUsed,
+    dailyRemaining,
+    monthlyUsed,
     monthlyRemaining,
     remaining,
     canCapture: blockedReason === null,
@@ -344,7 +382,7 @@ export async function scanNotebookPageAction(
         latency_ms: extracted.latencyMs,
       });
 
-      const quotaAfter = await computeSmartCaptureQuota(admin, shopId, orgId, tier);
+      const quotaAfter = incrementQuotaStatus(quotaBefore);
 
       return {
         success: true,
@@ -489,7 +527,7 @@ export async function extractVoiceMeasurementsAction(
         latency_ms: extracted.latencyMs,
       });
 
-      const quotaAfter = await computeSmartCaptureQuota(admin, shopId, orgId, tier);
+      const quotaAfter = incrementQuotaStatus(quotaBefore);
 
       return {
         success: true,
