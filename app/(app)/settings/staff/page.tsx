@@ -38,10 +38,15 @@ import styles from './page.module.css';
 
 type StaffSheetView = 'actions' | 'edit' | 'password' | 'payroll';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const ACCESS_ROLE_HINTS: Record<'Staff' | 'Accountant' | 'BranchManager', string> = {
-  Staff: 'Sees assigned orders, measurements, and cutting slips. Client phone numbers, shop earnings, and payroll stay hidden.',
-  Accountant: 'Records payments, reconciles daily cash, and tracks collections. Cutting specs stay hidden.',
-  BranchManager: 'Full day-to-day shop access across orders, clients, finances, and team operations.',
+  Staff:
+    'Sees assigned orders, measurements, and cutting slips. Front Desk staff can also record order payments. Shop earnings and payroll stay hidden.',
+  Accountant:
+    'Records and reconciles payments, tracks collections, and reviews daily cash. Cutting slips stay hidden.',
+  BranchManager:
+    'Full day-to-day shop access across orders, clients, finances, and team operations.',
 };
 
 const PRO_CRAFT_ROLE_OPTIONS: Array<{ value: AtelierCraftRole; label: string }> = [
@@ -55,7 +60,7 @@ const CRAFT_ROLE_OPTIONS: Array<{ value: AtelierCraftRole; label: string }> = [
   { value: 'tailor', label: 'Tailor (Sewing & Assembly)' },
   { value: 'embroiderer', label: 'Embroiderer (Embroidery, Beading & Stoning)' },
   { value: 'finisher', label: 'Finisher (Ironing, Hemming & Packaging)' },
-  { value: 'front_desk', label: 'Front Desk / Client Coordinator (Intake & Fittings)' },
+  { value: 'front_desk', label: 'Front Desk / Client Coordinator (Intake, Payments & Fittings)' },
   { value: 'storekeeper', label: 'Storekeeper / Inventory (Fabrics & Supplies)' },
   { value: 'apprentice', label: 'Apprentice (Learning & Prep)' },
   { value: 'general', label: 'General Assistant (All Tasks)' },
@@ -87,6 +92,7 @@ export default function StaffSettingsPage() {
   const [editCraftRole, setEditCraftRole] = useState<AtelierCraftRole>('general');
   const [editPayrollType, setEditPayrollType] = useState<User['payrollType']>('none');
   const [editPayrollAmount, setEditPayrollAmount] = useState('');
+  const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDeactivate, setConfirmDeactivate] = useState<User | null>(null);
 
@@ -120,37 +126,88 @@ export default function StaffSettingsPage() {
           setPendingInviteLoaded(true);
         }
       })
-      .catch(() => { });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [currentShop?.id, isOwner, staffMembers.length]);
 
+  const resolveEditableCraftRole = (staff: User): AtelierCraftRole => {
+    const currentCraft = staff.craftRole || 'general';
+    if (availableCraftOptions.some((opt) => opt.value === currentCraft)) {
+      return currentCraft;
+    }
+    return 'general';
+  };
+
+  const openInviteFlow = () => {
+    if (!isPremium) {
+      setUpsellContext('pro');
+      setIsUpsellOpen(true);
+      return;
+    }
+    if (isAtSeatCap) {
+      setUpsellContext('business_seats');
+      setIsUpsellOpen(true);
+      return;
+    }
+    setAddError('');
+    setInvitedStaff(null);
+    setNewStaffRole('Staff');
+    setNewStaffCraftRole(isBusiness ? 'tailor' : 'general');
+    setIsAddSheetOpen(true);
+  };
+
+  const openPayrollFlow = () => {
+    if (!isBusiness) {
+      setUpsellContext('business_payroll');
+      setIsUpsellOpen(true);
+      return;
+    }
+    setIsPayrollSheetOpen(true);
+  };
+
   const openStaffSheet = (staff: User) => {
     setActiveStaff(staff);
     setEditRole(
-      staff.role === 'BranchManager' || staff.role === 'Accountant' ? staff.role : 'Staff'
+      isBusiness && (staff.role === 'BranchManager' || staff.role === 'Accountant')
+        ? staff.role
+        : 'Staff'
     );
-    setEditCraftRole(staff.craftRole || 'general');
+    setEditCraftRole(resolveEditableCraftRole(staff));
     setEditName(staff.name);
+    setEditError('');
     setSheetView('actions');
     setResetEmailSentTo(null);
   };
 
-  const closeStaffSheet = () => setActiveStaff(null);
+  const closeStaffSheet = () => {
+    setActiveStaff(null);
+    setEditError('');
+  };
 
   const handleSavePayroll = async () => {
     if (!activeStaff) return;
     setSavingEdit(true);
+    setEditError('');
     try {
+      const parsedAmount = Number(editPayrollAmount) || 0;
+      const safeAmount =
+        editPayrollType === 'none'
+          ? 0
+          : editPayrollType === 'percentage'
+            ? Math.min(100, Math.max(0, parsedAmount))
+            : Math.max(0, parsedAmount);
       await updateStaff(activeStaff.uid, {
         payrollType: editPayrollType,
-        payrollAmount: editPayrollType === 'none' ? 0 : Number(editPayrollAmount) || 0
+        payrollAmount: safeAmount,
       });
       setSheetView('actions');
       showToast('Payroll structure updated', 'success');
-    } catch {
-      showToast('Could not save payroll structure', 'error');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save payroll structure';
+      setEditError(msg);
+      showToast(msg, 'error');
     } finally {
       setSavingEdit(false);
     }
@@ -158,20 +215,31 @@ export default function StaffSettingsPage() {
 
   const handleSaveEdit = async () => {
     if (!activeStaff) return;
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
+      setEditError('Full name is required.');
+      return;
+    }
     setSavingEdit(true);
+    setEditError('');
     try {
+      const effectiveRole: 'Staff' | 'BranchManager' | 'Accountant' = isBusiness ? editRole : 'Staff';
+      const resolvedCraft: AtelierCraftRole =
+        effectiveRole === 'Accountant' ? 'general' : editCraftRole;
       const updates: Partial<User> = {
-        name: editName,
-        craftRole: editRole === 'Accountant' ? 'general' : editCraftRole,
+        name: trimmedName,
+        craftRole: resolvedCraft,
       };
       if (activeStaff.role !== 'OrgAdmin') {
-        updates.role = editRole;
+        updates.role = effectiveRole;
       }
       await updateStaff(activeStaff.uid, updates);
       showToast('Staff member updated', 'success');
       closeStaffSheet();
-    } catch {
-      showToast('Could not update staff member', 'error');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not update staff member';
+      setEditError(msg);
+      showToast(msg, 'error');
     } finally {
       setSavingEdit(false);
     }
@@ -202,8 +270,8 @@ export default function StaffSettingsPage() {
       await updateStaff(staff.uid, { active: !currentlyActive });
       showToast(currentlyActive ? 'Staff member deactivated' : 'Staff member reactivated', 'success');
       closeStaffSheet();
-    } catch {
-      showToast('Could not update staff status', 'error');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update staff status', 'error');
     }
   };
 
@@ -226,15 +294,34 @@ export default function StaffSettingsPage() {
 
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !email.trim()) return;
+    const trimmedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!trimmedName) {
+      setAddError("Please enter the team member's full name.");
+      return;
+    }
+    if (!EMAIL_PATTERN.test(normalizedEmail)) {
+      setAddError('Please enter a valid email address (e.g. chioma.eze@gmail.com).');
+      return;
+    }
+    const duplicate = staffMembers.find(
+      (s) => s.email && s.email.trim().toLowerCase() === normalizedEmail
+    );
+    if (duplicate) {
+      setAddError(`${duplicate.name} (${normalizedEmail}) is already on your team.`);
+      return;
+    }
+
     setAddLoading(true);
     setAddError('');
     try {
-      const trimmedName = name.trim();
-      const normalizedEmail = email.trim().toLowerCase();
+      const effectiveRole: 'Staff' | 'BranchManager' | 'Accountant' = isBusiness
+        ? newStaffRole
+        : 'Staff';
       const resolvedCraftRole: AtelierCraftRole =
-        newStaffRole === 'Accountant' ? 'general' : newStaffCraftRole;
-      await addStaff(trimmedName, normalizedEmail, undefined, newStaffRole, resolvedCraftRole);
+        effectiveRole === 'Accountant' ? 'general' : newStaffCraftRole;
+      await addStaff(trimmedName, normalizedEmail, undefined, effectiveRole, resolvedCraftRole);
       setInvitedStaff({ name: trimmedName, email: normalizedEmail });
       setName('');
       setEmail('');
@@ -249,6 +336,12 @@ export default function StaffSettingsPage() {
       setAddLoading(false);
     }
   };
+
+  const isOwnerAccount = Boolean(
+    activeStaff && (activeStaff.role === 'OrgAdmin' || activeStaff.uid === user?.uid)
+  );
+  const seatPercent =
+    seatLimit && seatLimit > 0 ? Math.min(100, Math.round((activeNonOwnerCount / seatLimit) * 100)) : 0;
 
   // Role Gate: Inclusive Permission Screen for Authorized Workshop Staff
   if (user && !isOwner) {
@@ -272,181 +365,307 @@ export default function StaffSettingsPage() {
     );
   }
 
+  const rosterCard = (
+    <div className={styles.card}>
+      <div className={styles.cardHeader}>
+        <h2 className={styles.cardHeaderTitle}>Workshop Team</h2>
+        <span className={styles.cardHeaderMeta}>
+          {staffMembers.length} {staffMembers.length === 1 ? 'member' : 'members'}
+        </span>
+      </div>
+      {staffMembers.map((staff) => {
+        const isActive = staff.active !== false;
+        const craftLabel = getStaffDisplayRole(staff);
+        return (
+          <button
+            key={staff.uid}
+            type="button"
+            className={styles.row}
+            onClick={() => openStaffSheet(staff)}
+          >
+            <Avatar name={staff.name} imageUrl={staff.avatarUrl} size="sm" />
+            <span className={styles.textCol}>
+              <span className={styles.label}>
+                {staff.name}
+                <span
+                  className={`${styles.craftBadge} ${
+                    staff.role === 'OrgAdmin'
+                      ? styles.craftBadgeOwner
+                      : staff.role === 'BranchManager'
+                        ? styles.craftBadgeManager
+                        : staff.craftRole === 'apprentice'
+                          ? styles.craftBadgeApprentice
+                          : ''
+                  }`}
+                >
+                  {craftLabel}
+                </span>
+                {pendingInviteIds.includes(staff.uid) && (
+                  <span className={styles.pendingBadge}>Pending Invite</span>
+                )}
+                {!isActive && <span className={styles.inactiveBadge}>Inactive</span>}
+              </span>
+              <span className={styles.subtitle}>
+                {staff.payrollType === 'piece_rate' && staff.payrollAmount
+                  ? `${formatCurrency(staff.payrollAmount, currentShop?.currency)} / piece`
+                  : staff.payrollType === 'salary' && staff.payrollAmount
+                    ? `${formatCurrency(staff.payrollAmount, currentShop?.currency)} / wk`
+                    : staff.role === 'OrgAdmin'
+                      ? 'Workshop Owner'
+                      : staff.role === 'BranchManager'
+                        ? 'Branch Manager'
+                        : staff.role === 'Accountant'
+                          ? 'Accountant'
+                          : staff.craftRole === 'apprentice'
+                            ? 'Apprentice Stipend'
+                            : 'Workshop Staff'}{' '}
+                · {staff.email}
+              </span>
+            </span>
+            <Symbol name="chevron_right" size={18} className={styles.chevron} />
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <PageLayout width="narrow"
+    <PageLayout
+      width={isDesktop ? 'wide' : 'narrow'}
       header={
-        <TopBar
-          title="Staff & Tailors"
-          showBack={!isDesktop}
-          onBack={() => router.push(ROUTES.settings)}
-          rightAction={
-            <CircleIconButton
-              icon={<Symbol name="person_add" size={18} />}
-              onClick={() => {
-                if (!isPremium) {
-                  setUpsellContext('pro');
-                  setIsUpsellOpen(true);
-                  return;
-                }
-                if (isAtSeatCap) {
-                  setUpsellContext('business_seats');
-                  setIsUpsellOpen(true);
-                  return;
-                }
-                setNewStaffRole('Staff');
-                setNewStaffCraftRole(isBusiness ? 'tailor' : 'general');
-                setIsAddSheetOpen(true);
-              }}
-              ariaLabel="Register employee"
-            />
-          }
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Staff & Tailors"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+            rightAction={
+              <CircleIconButton
+                icon={<Symbol name="person_add" size={18} />}
+                onClick={openInviteFlow}
+                ariaLabel="Register employee"
+              />
+            }
+          />
+        ) : undefined
       }
     >
-      {!isLoaded ? (
-        <div className={styles.card}>
-          <Skeleton height={64} />
-          <Skeleton height={64} />
-        </div>
-      ) : staffMembers.length === 0 ? (
-        <EmptyState
-          icon={<Symbol name="group" size={40} />}
-          title="No staff yet"
-          description={
-            isPremium
-              ? 'Add your first cutter, tailor, or apprentice to get started.'
-              : 'Staff accounts are a Premium feature — upgrade to add your first team member.'
-          }
-        />
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {effectivePlanLevel === 'pro' && seatLimit !== null && (
-            <div className={styles.guideBanner} data-testid="pro-seat-counter">
-              <div className={styles.guideBannerLeft}>
-                <Symbol name="group" size={20} className={styles.guideIcon} />
-                <div>
-                  <h3 className={styles.guideTitle}>
-                    {activeNonOwnerCount} / {seatLimit} staff seats used (+ Owner)
-                  </h3>
+      <div className={styles.pageStack}>
+        {isDesktop && (
+          <header className={styles.desktopHeader}>
+            <div className={styles.desktopHeaderLeft}>
+              <div className={styles.desktopTitleRow}>
+                <h1 className={styles.desktopTitle}>Staff &amp; Tailors</h1>
+                <span
+                  className={`${styles.planPill} ${isBusiness ? styles.planPillBusiness : ''}`}
+                >
+                  {isBusiness
+                    ? 'Business · Unlimited seats'
+                    : effectivePlanLevel === 'pro' && seatLimit !== null
+                      ? `Pro · ${activeNonOwnerCount}/${seatLimit} staff seats`
+                      : 'Free Plan'}
+                </span>
+              </div>
+              <p className={styles.desktopSubtitle}>
+                Invite team members, assign workshop floor roles, and update permissions anytime.
+              </p>
+            </div>
+            <div className={styles.desktopActions}>
+              <button
+                type="button"
+                className={styles.secondaryActionBtn}
+                onClick={() => setIsGuideOpen(true)}
+              >
+                <Symbol name="info" size={16} />
+                <span>Roles Guide</span>
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryActionBtn}
+                onClick={openPayrollFlow}
+              >
+                <Symbol name="payments" size={16} />
+                <span>{isBusiness ? 'Run Weekly Payroll' : 'Run Weekly Payroll · Business'}</span>
+              </button>
+              <button
+                type="button"
+                className={styles.primaryActionBtn}
+                onClick={openInviteFlow}
+                aria-label="Register employee"
+              >
+                <Symbol name="person_add" size={16} />
+                <span>Invite Team Member</span>
+              </button>
+            </div>
+          </header>
+        )}
+
+        {!isLoaded ? (
+          <div className={styles.card}>
+            <Skeleton height={64} />
+            <Skeleton height={64} />
+          </div>
+        ) : staffMembers.length === 0 ? (
+          <EmptyState
+            icon={<Symbol name="group" size={40} />}
+            title="No staff yet"
+            description={
+              isPremium
+                ? 'Invite your first front desk assistant, cutter, tailor, or apprentice to get started.'
+                : 'Staff accounts start on Bespoke Pro — upgrade to add your first team member.'
+            }
+            action={{
+              label: isPremium ? 'Invite Team Member' : 'View Plans',
+              onClick: openInviteFlow,
+            }}
+          />
+        ) : isDesktop ? (
+          <div className={styles.desktopGrid}>
+            <div className={styles.mainColumn}>{rosterCard}</div>
+
+            <aside className={styles.sideColumn}>
+              {effectivePlanLevel === 'pro' && seatLimit !== null && (
+                <div className={styles.railCard} data-testid="pro-seat-counter">
+                  <div className={styles.railCardHeader}>
+                    <h3 className={styles.railCardTitle}>
+                      {activeNonOwnerCount} / {seatLimit} staff seats used (+ Owner)
+                    </h3>
+                    <button
+                      type="button"
+                      className={styles.guideBtn}
+                      onClick={() => router.push(ROUTES.settingsBilling)}
+                    >
+                      Business
+                    </button>
+                  </div>
+                  <div className={styles.seatMeterTrack}>
+                    <div
+                      className={`${styles.seatMeterFill} ${isAtSeatCap ? styles.seatMeterFillFull : ''}`}
+                      style={{ width: `${seatPercent}%` }}
+                    />
+                  </div>
                   <p className={styles.guideSubtitle}>
-                    Need unlimited staff, Branch Manager &amp; Accountant roles, or piece-rate payroll? Upgrade to Business.
+                    Upgrade to Business for unlimited staff, Branch Manager &amp; Accountant roles, and automated piece-rate payroll.
+                  </p>
+                </div>
+              )}
+
+              <div className={styles.railCard}>
+                <div className={styles.railCardHeader}>
+                  <h3 className={styles.railCardTitle}>Roles &amp; Permissions</h3>
+                  <button
+                    type="button"
+                    className={styles.guideBtn}
+                    onClick={() => setIsGuideOpen(true)}
+                  >
+                    View Guide
+                  </button>
+                </div>
+                <ul className={styles.railFeatureList}>
+                  <li className={styles.railFeatureItem}>
+                    <Symbol name="check_circle" size={15} className={styles.railFeatureIcon} />
+                    <span>
+                      <strong>Front Desk</strong> can record order payments anytime on Pro and Business; voiding stays locked to Owners and Accountants.
+                    </span>
+                  </li>
+                  <li className={styles.railFeatureItem}>
+                    <Symbol name="check_circle" size={15} className={styles.railFeatureIcon} />
+                    <span>
+                      Roles are flexible — click any team member to update their specialty or access level anytime.
+                    </span>
+                  </li>
+                </ul>
+              </div>
+            </aside>
+          </div>
+        ) : (
+          <div className={styles.pageStack}>
+            {effectivePlanLevel === 'pro' && seatLimit !== null && (
+              <div className={styles.guideBanner} data-testid="pro-seat-counter">
+                <div className={styles.guideBannerLeft}>
+                  <div className={styles.guideIconWrap}>
+                    <Symbol name="group" size={18} />
+                  </div>
+                  <div>
+                    <h3 className={styles.guideTitle}>
+                      {activeNonOwnerCount} / {seatLimit} staff seats used (+ Owner)
+                    </h3>
+                    <p className={styles.guideSubtitle}>
+                      Need unlimited staff, Branch Manager &amp; Accountant roles, or piece-rate payroll? Upgrade to Business.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={styles.guideBtn}
+                  onClick={() => router.push(ROUTES.settingsBilling)}
+                >
+                  Business
+                </button>
+              </div>
+            )}
+
+            <div className={styles.guideBanner}>
+              <div className={styles.guideBannerLeft}>
+                <div className={styles.guideIconWrap}>
+                  <Symbol name="info" size={18} />
+                </div>
+                <div>
+                  <h3 className={styles.guideTitle}>Roles &amp; Access Levels Guide</h3>
+                  <p className={styles.guideSubtitle}>
+                    Compare Pro vs. Business permissions and workshop floor roles.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 className={styles.guideBtn}
-                onClick={() => router.push(ROUTES.settingsBilling)}
+                onClick={() => setIsGuideOpen(true)}
               >
-                Business
+                View Guide
               </button>
             </div>
-          )}
 
-          {/* Educative Roles & Access Level Guide Banner */}
-          <div className={styles.guideBanner}>
-            <div className={styles.guideBannerLeft}>
-              <Symbol name="info" size={20} className={styles.guideIcon} />
-              <div>
-                <h3 className={styles.guideTitle}>Roles &amp; Access Levels Guide</h3>
-                <p className={styles.guideSubtitle}>Learn about app login permissions and workshop floor specialties.</p>
-              </div>
+            {rosterCard}
+
+            <div className={styles.mobilePayrollWrap}>
+              <Button variant="secondary" onClick={openPayrollFlow} fullWidth>
+                <Symbol name="payments" size={18} />{' '}
+                {isBusiness ? 'Run Weekly Payroll' : 'Run Weekly Payroll · Business'}
+              </Button>
             </div>
-            <button
-              type="button"
-              className={styles.guideBtn}
-              onClick={() => setIsGuideOpen(true)}
-            >
-              View Guide
-            </button>
           </div>
+        )}
+      </div>
 
-          <div className={styles.card}>
-            {staffMembers.map((staff) => {
-              const isActive = staff.active !== false;
-              const craftLabel = getStaffDisplayRole(staff);
-              return (
-                <button
-                  key={staff.uid}
-                  type="button"
-                  className={styles.row}
-                  onClick={() => openStaffSheet(staff)}
-                >
-                  <Avatar name={staff.name} imageUrl={staff.avatarUrl} size="sm" />
-                  <span className={styles.textCol}>
-                    <span className={styles.label}>
-                      {staff.name}
-                      <span
-                        className={`${styles.craftBadge} ${staff.role === 'OrgAdmin'
-                            ? styles.craftBadgeOwner
-                            : staff.role === 'BranchManager'
-                              ? styles.craftBadgeManager
-                              : staff.craftRole === 'apprentice'
-                                ? styles.craftBadgeApprentice
-                                : ''
-                          }`}
-                      >
-                        {craftLabel}
-                      </span>
-                      {pendingInviteIds.includes(staff.uid) && (
-                        <span className={styles.pendingBadge}>Pending Invite</span>
-                      )}
-                      {!isActive && <span className={styles.inactiveBadge}>Inactive</span>}
-                    </span>
-                    <span className={styles.subtitle}>
-                      {staff.payrollType === 'piece_rate' && staff.payrollAmount
-                        ? `${formatCurrency(staff.payrollAmount, currentShop?.currency)} / piece`
-                        : staff.payrollType === 'salary' && staff.payrollAmount
-                          ? `${formatCurrency(staff.payrollAmount, currentShop?.currency)} / wk`
-                          : staff.role === 'OrgAdmin'
-                            ? 'Workshop Owner'
-                            : staff.role === 'BranchManager'
-                              ? 'Branch Manager'
-                              : staff.role === 'Accountant'
-                                ? 'Accountant'
-                                : staff.craftRole === 'apprentice'
-                                  ? 'Apprentice Stipend'
-                                  : 'Workshop Staff'} · {staff.email}
-                    </span>
-                  </span>
-                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
-                </button>
-              );
-            })}
-          </div>
-
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if (!isBusiness) {
-                setUpsellContext('business_payroll');
-                setIsUpsellOpen(true);
-                return;
-              }
-              setIsPayrollSheetOpen(true);
-            }}
-            fullWidth
-          >
-            <Symbol name="payments" size={18} />{' '}
-            {isBusiness ? 'Run Weekly Payroll' : 'Run Weekly Payroll · Business'}
-          </Button>
-        </div>
-      )}
-
-      <BottomSheet isOpen={!!activeStaff} onClose={closeStaffSheet} title={activeStaff?.name}>
+      <BottomSheet
+        isOpen={!!activeStaff}
+        onClose={closeStaffSheet}
+        title={activeStaff?.name}
+        variant="panel"
+      >
         {activeStaff && sheetView === 'actions' && (
           <div className={styles.actionList}>
+            <div className={styles.staffSummaryCard}>
+              <Avatar name={activeStaff.name} imageUrl={activeStaff.avatarUrl} size="sm" />
+              <div className={styles.staffSummaryMeta}>
+                <span className={styles.staffSummaryName}>{getStaffDisplayRole(activeStaff)}</span>
+                <span className={styles.staffSummaryEmail}>{activeStaff.email}</span>
+              </div>
+            </div>
+
             <button
               type="button"
               className={styles.actionRow}
               onClick={() => {
                 setEditName(activeStaff.name);
                 setEditRole(
-                  activeStaff.role === 'BranchManager' || activeStaff.role === 'Accountant'
+                  isBusiness &&
+                    (activeStaff.role === 'BranchManager' || activeStaff.role === 'Accountant')
                     ? activeStaff.role
                     : 'Staff'
                 );
-                setEditCraftRole(activeStaff.craftRole || 'general');
+                setEditCraftRole(resolveEditableCraftRole(activeStaff));
+                setEditError('');
                 setSheetView('edit');
               }}
             >
@@ -465,6 +684,7 @@ export default function StaffSettingsPage() {
                 }
                 setEditPayrollType(activeStaff.payrollType || 'none');
                 setEditPayrollAmount(activeStaff.payrollAmount ? String(activeStaff.payrollAmount) : '');
+                setEditError('');
                 setSheetView('payroll');
               }}
             >
@@ -482,7 +702,7 @@ export default function StaffSettingsPage() {
               <Symbol name="lock_reset" size={20} className={styles.actionIcon} />
               <span>Send Password Reset Email</span>
             </button>
-            {(!pendingInviteLoaded || pendingInviteIds.includes(activeStaff.uid)) && (
+            {!isOwnerAccount && (!pendingInviteLoaded || pendingInviteIds.includes(activeStaff.uid)) && (
               <button
                 type="button"
                 className={styles.actionRow}
@@ -493,50 +713,69 @@ export default function StaffSettingsPage() {
                 <span>{resendingInvite ? 'Sending Invite...' : 'Resend Invite Email'}</span>
               </button>
             )}
-            <button
-              type="button"
-              className={styles.actionRow}
-              onClick={() => setConfirmDeactivate(activeStaff)}
-            >
-              <Symbol
-                name={activeStaff.active !== false ? 'person_off' : 'person'}
-                size={20}
-                className={`${styles.actionIcon} ${activeStaff.active !== false ? styles.actionIconDanger : ''}`}
-              />
-              <span className={activeStaff.active !== false ? styles.actionLabelDanger : ''}>
-                {activeStaff.active !== false ? 'Deactivate' : 'Reactivate'}
-              </span>
-            </button>
+            {!isOwnerAccount && (
+              <button
+                type="button"
+                className={styles.actionRow}
+                onClick={() => setConfirmDeactivate(activeStaff)}
+              >
+                <Symbol
+                  name={activeStaff.active !== false ? 'person_off' : 'person'}
+                  size={20}
+                  className={`${styles.actionIcon} ${activeStaff.active !== false ? styles.actionIconDanger : ''}`}
+                />
+                <span className={activeStaff.active !== false ? styles.actionLabelDanger : ''}>
+                  {activeStaff.active !== false ? 'Deactivate' : 'Reactivate'}
+                </span>
+              </button>
+            )}
           </div>
         )}
 
         {activeStaff && sheetView === 'edit' && (
           <div className={styles.sheetBody}>
-            <Input label="Full Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
-            {activeStaff.role !== 'OrgAdmin' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '14px' }}>
-                <label htmlFor="edit-staff-role" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--sf-text-secondary)' }}>
-                  App Access Level
-                </label>
-                <select
-                  id="edit-staff-role"
-                  value={editRole}
-                  onChange={(e) => setEditRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
-                  className={styles.selectInput}
-                >
-                  <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
-                  <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
-                  <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
-                </select>
-                <p className={styles.hintText} style={{ marginTop: '2px' }}>
-                  {ACCESS_ROLE_HINTS[editRole]}
-                </p>
-              </div>
-            )}
-            {editRole !== 'Accountant' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '14px' }}>
-                <label htmlFor="edit-staff-specialty" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--sf-text-secondary)' }}>
-                  Workshop Specialty
+            <Input
+              label="Full Name"
+              value={editName}
+              onChange={(e) => {
+                setEditName(e.target.value);
+                if (editError) setEditError('');
+              }}
+            />
+
+            {activeStaff.role !== 'OrgAdmin' &&
+              (isBusiness ? (
+                <div className={styles.fieldGroup}>
+                  <label htmlFor="edit-staff-role" className={styles.fieldLabel}>
+                    App Access Level
+                  </label>
+                  <select
+                    id="edit-staff-role"
+                    value={editRole}
+                    onChange={(e) =>
+                      setEditRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')
+                    }
+                    className={styles.selectInput}
+                  >
+                    <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
+                    <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
+                    <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
+                  </select>
+                  <p className={styles.hintText}>{ACCESS_ROLE_HINTS[editRole]}</p>
+                </div>
+              ) : (
+                <div className={styles.planNoteCard}>
+                  <p className={styles.planNoteTitle}>App Access Level: Workshop Staff (Pro)</p>
+                  <p className={styles.planNoteText}>
+                    Revenue totals stay private. Assign <strong>Front Desk</strong> below if this team member needs to record order payments. Accountant and Branch Manager roles unlock on Business.
+                  </p>
+                </div>
+              ))}
+
+            {(!isBusiness || editRole !== 'Accountant') && (
+              <div className={styles.fieldGroup}>
+                <label htmlFor="edit-staff-specialty" className={styles.fieldLabel}>
+                  {isBusiness ? 'Workshop Specialty' : 'Workshop Floor Role'}
                 </label>
                 <select
                   id="edit-staff-specialty"
@@ -545,69 +784,93 @@ export default function StaffSettingsPage() {
                   className={styles.selectInput}
                 >
                   {availableCraftOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
                   ))}
                 </select>
+                {!isBusiness && (
+                  <p className={styles.hintText}>
+                    You can switch between Workshop Assistant, Front Desk, and Apprentice anytime.
+                  </p>
+                )}
               </div>
             )}
+
             <button
               type="button"
               className={styles.learnMoreLink}
-              style={{ marginTop: '10px' }}
               onClick={() => setIsGuideOpen(true)}
             >
               <Symbol name="info" size={14} />
               <span>Learn about roles &amp; access levels</span>
             </button>
-            <div className={styles.sheetActions} style={{ marginTop: '20px' }}>
-              <Button variant="ghost" onClick={() => setSheetView('actions')}>Back</Button>
-              <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>Save</Button>
+
+            {editError && (
+              <p className={styles.errorBox} role="alert">
+                {editError}
+              </p>
+            )}
+
+            <div className={styles.sheetActions}>
+              <Button variant="ghost" onClick={() => setSheetView('actions')}>
+                Back
+              </Button>
+              <Button variant="primary" loading={savingEdit} onClick={handleSaveEdit}>
+                Save
+              </Button>
             </div>
           </div>
         )}
 
         {activeStaff && sheetView === 'payroll' && (
           <div className={styles.sheetBody}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <label style={{ fontSize: '12px', fontWeight: 500, color: 'var(--sf-text-secondary)' }}>Payment Structure</label>
-                <select
-                  value={editPayrollType}
-                  onChange={(e) => setEditPayrollType(e.target.value as User['payrollType'])}
-                  style={{
-                    padding: '12px',
-                    borderRadius: 'var(--sf-radius-md)',
-                    border: '1px solid var(--sf-border-color)',
-                    background: 'var(--sf-bg-surface)',
-                    color: 'var(--sf-text-primary)',
-                    fontSize: '15px'
-                  }}
-                >
-                  <option value="none">None (Unpaid / Volunteer)</option>
-                  <option value="salary">Fixed Weekly Salary</option>
-                  <option value="piece_rate">Flat Rate Per Garment</option>
-                  <option value="percentage">Percentage of Labor Cost</option>
-                </select>
-              </div>
-
-              {editPayrollType !== 'none' && (
-                <Input
-                  label={
-                    editPayrollType === 'salary' ? 'Weekly Amount' :
-                      editPayrollType === 'piece_rate' ? 'Amount Per Garment' :
-                        'Percentage (%)'
-                  }
-                  type="number"
-                  placeholder={editPayrollType === 'percentage' ? 'e.g. 15' : 'e.g. 5000'}
-                  value={editPayrollAmount}
-                  onChange={(e) => setEditPayrollAmount(e.target.value)}
-                />
-              )}
+            <div className={styles.fieldGroup}>
+              <label htmlFor="edit-payroll-type" className={styles.fieldLabel}>
+                Payment Structure
+              </label>
+              <select
+                id="edit-payroll-type"
+                value={editPayrollType}
+                onChange={(e) => setEditPayrollType(e.target.value as User['payrollType'])}
+                className={styles.selectInput}
+              >
+                <option value="none">None (Unpaid / Volunteer)</option>
+                <option value="salary">Fixed Weekly Salary</option>
+                <option value="piece_rate">Flat Rate Per Garment</option>
+                <option value="percentage">Percentage of Labor Cost</option>
+              </select>
             </div>
 
-            <div className={styles.sheetActions} style={{ marginTop: '24px' }}>
-              <Button variant="ghost" onClick={() => setSheetView('actions')}>Back</Button>
-              <Button variant="primary" loading={savingEdit} onClick={handleSavePayroll}>Save</Button>
+            {editPayrollType !== 'none' && (
+              <Input
+                label={
+                  editPayrollType === 'salary'
+                    ? 'Weekly Amount'
+                    : editPayrollType === 'piece_rate'
+                      ? 'Amount Per Garment'
+                      : 'Percentage (%)'
+                }
+                type="number"
+                placeholder={editPayrollType === 'percentage' ? 'e.g. 15' : 'e.g. 5000'}
+                value={editPayrollAmount}
+                onChange={(e) => setEditPayrollAmount(e.target.value)}
+              />
+            )}
+
+            {editError && (
+              <p className={styles.errorBox} role="alert">
+                {editError}
+              </p>
+            )}
+
+            <div className={styles.sheetActions}>
+              <Button variant="ghost" onClick={() => setSheetView('actions')}>
+                Back
+              </Button>
+              <Button variant="primary" loading={savingEdit} onClick={handleSavePayroll}>
+                Save
+              </Button>
             </div>
           </div>
         )}
@@ -616,18 +879,30 @@ export default function StaffSettingsPage() {
           <div className={styles.sheetBody} data-testid="staff-reset-password-sheet">
             {resetEmailSentTo ? (
               <>
-                <p className={styles.hintText}>
-                  We sent a password reset link to <strong>{resetEmailSentTo}</strong>. Once {activeStaff.name} clicks the link, they can choose a new password right away.
-                </p>
-                <Button variant="primary" onClick={closeStaffSheet}>Done</Button>
+                <div className={styles.inviteSuccessCard}>
+                  <h4 className={styles.inviteSuccessTitle}>
+                    <Symbol name="check_circle" size={18} />
+                    <span>Reset Link Sent</span>
+                  </h4>
+                  <p className={styles.hintText}>
+                    We sent a password reset link to <strong>{resetEmailSentTo}</strong>. Once{' '}
+                    {activeStaff.name} clicks the link, they can choose a new password right away.
+                  </p>
+                </div>
+                <Button variant="primary" onClick={closeStaffSheet}>
+                  Done
+                </Button>
               </>
             ) : (
               <>
                 <p className={styles.hintText}>
-                  We&apos;ll email a secure password reset link to <strong>{activeStaff.email}</strong> so {activeStaff.name} can set a new password directly.
+                  We&apos;ll email a secure password reset link to <strong>{activeStaff.email}</strong>{' '}
+                  so {activeStaff.name} can set a new password directly.
                 </p>
                 <div className={styles.sheetActions}>
-                  <Button variant="ghost" onClick={() => setSheetView('actions')}>Back</Button>
+                  <Button variant="ghost" onClick={() => setSheetView('actions')}>
+                    Back
+                  </Button>
                   <Button variant="primary" loading={resettingPassword} onClick={handleResetPassword}>
                     Send Reset Email
                   </Button>
@@ -664,15 +939,23 @@ export default function StaffSettingsPage() {
           setAddError('');
         }}
         title={invitedStaff ? 'Invitation Sent' : 'Invite Team Member'}
+        variant="panel"
       >
         {invitedStaff ? (
           <div className={styles.sheetBody} data-testid="staff-invited-confirmation">
-            <p className={styles.hintText}>
-              We sent a verification invite email to <strong>{invitedStaff.email}</strong> for <strong>{invitedStaff.name}</strong>.
-            </p>
-            <p className={styles.hintText}>
-              Once they click the link in their inbox, their email will be verified and they will choose their own password to join {currentShop?.name || APP_CONFIG.name}.
-            </p>
+            <div className={styles.inviteSuccessCard}>
+              <h4 className={styles.inviteSuccessTitle}>
+                <Symbol name="check_circle" size={18} />
+                <span>Invite Dispatched</span>
+              </h4>
+              <p className={styles.hintText}>
+                We sent a verification invite email to <strong>{invitedStaff.email}</strong> for{' '}
+                <strong>{invitedStaff.name}</strong>.
+              </p>
+              <p className={styles.hintText}>
+                Once they click the link in their inbox, their email will be verified and they will choose their own password to join {currentShop?.name || APP_CONFIG.name}.
+              </p>
+            </div>
             <div className={styles.sheetActions}>
               <Button
                 variant="secondary"
@@ -697,37 +980,63 @@ export default function StaffSettingsPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleAddStaff} className={styles.sheetBody}>
-            <Input label="Full Name" placeholder="e.g. Chioma Eze" value={name} onChange={(e) => setName(e.target.value)} required />
-            <Input label="Email Address" type="email" placeholder={`e.g. chioma@${APP_CONFIG.domain}`} value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <p className={styles.hintText} style={{ marginTop: '-4px' }}>
+          <form onSubmit={handleAddStaff} className={styles.sheetBody} noValidate>
+            <Input
+              label="Full Name"
+              placeholder="e.g. Chioma Eze"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (addError) setAddError('');
+              }}
+              required
+            />
+            <Input
+              label="Email Address"
+              type="email"
+              placeholder="e.g. chioma.eze@gmail.com"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (addError) setAddError('');
+              }}
+              required
+            />
+            <p className={styles.hintText}>
               We&apos;ll email them a secure verification link so they can set their own password.
             </p>
+
             {isBusiness ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className={styles.label} htmlFor="new-staff-role">App Access Level</label>
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="new-staff-role">
+                  App Access Level
+                </label>
                 <select
                   id="new-staff-role"
                   value={newStaffRole}
-                  onChange={(e) => setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')}
+                  onChange={(e) =>
+                    setNewStaffRole(e.target.value as 'Staff' | 'BranchManager' | 'Accountant')
+                  }
                   className={styles.selectInput}
                 >
                   <option value="Staff">Workshop Staff (Orders &amp; Production)</option>
                   <option value="Accountant">Accountant (Payments &amp; Reconciliation)</option>
                   <option value="BranchManager">Workshop Manager (Full Shop Access)</option>
                 </select>
-                <p className={styles.hintText} style={{ marginTop: '2px' }}>
-                  {ACCESS_ROLE_HINTS[newStaffRole]}
-                </p>
+                <p className={styles.hintText}>{ACCESS_ROLE_HINTS[newStaffRole]}</p>
               </div>
             ) : (
-              <p className={styles.hintText} style={{ marginTop: '2px' }}>
-                Pro includes flexible Workshop Staff access (revenue &amp; profit stay private). Upgrade to Business for Accountant &amp; Branch Manager roles.
-              </p>
+              <div className={styles.planNoteCard}>
+                <p className={styles.planNoteTitle}>Pro Access: Workshop Staff</p>
+                <p className={styles.planNoteText}>
+                  Revenue and profit stay private. Choose <strong>Front Desk</strong> below if they should record order payments. Upgrade to Business for Accountant and Branch Manager roles.
+                </p>
+              </div>
             )}
-            {newStaffRole !== 'Accountant' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <label className={styles.label} htmlFor="new-staff-specialty">
+
+            {(!isBusiness || newStaffRole !== 'Accountant') && (
+              <div className={styles.fieldGroup}>
+                <label className={styles.fieldLabel} htmlFor="new-staff-specialty">
                   {isBusiness ? 'Workshop Specialty' : 'Role'}
                 </label>
                 <select
@@ -737,16 +1046,19 @@ export default function StaffSettingsPage() {
                   className={styles.selectInput}
                 >
                   {availableCraftOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
                   ))}
                 </select>
                 {!isBusiness && (
-                  <p className={styles.hintText} style={{ marginTop: '2px' }}>
-                    Specialized craft roles (Cutter, Tailor, Embroiderer, Finisher, Storekeeper) unlock on Business.
+                  <p className={styles.hintText}>
+                    Specialized craft roles (Cutter, Tailor, Embroiderer, Finisher, Storekeeper) unlock on Business. You can change any role later.
                   </p>
                 )}
               </div>
             )}
+
             <button
               type="button"
               className={styles.learnMoreLink}
@@ -755,8 +1067,16 @@ export default function StaffSettingsPage() {
               <Symbol name="info" size={14} />
               <span>Learn about roles &amp; access levels</span>
             </button>
-            {addError && <p className={styles.errorText}>{addError}</p>}
-            <Button type="submit" variant="primary" loading={addLoading}>Send Invite Email</Button>
+
+            {addError && (
+              <p className={styles.errorBox} role="alert">
+                {addError}
+              </p>
+            )}
+
+            <Button type="submit" variant="primary" loading={addLoading}>
+              Send Invite Email
+            </Button>
           </form>
         )}
       </BottomSheet>
@@ -804,6 +1124,7 @@ export default function StaffSettingsPage() {
       <StaffRolesGuideModal
         isOpen={isGuideOpen}
         onClose={() => setIsGuideOpen(false)}
+        isBusiness={isBusiness}
       />
     </PageLayout>
   );

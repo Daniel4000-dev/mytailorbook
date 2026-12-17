@@ -62,6 +62,9 @@ export default function OrderDetailPage() {
   const { user } = useAuth();
   const userRole = user?.role || 'Staff';
   const isOwnerView = isOwnerLikeRole(userRole);
+  const canRecordOrderPayments =
+    isOwnerView || userRole === 'Accountant' || user?.craftRole === 'front_desk';
+  const canVoidOrderPayments = isOwnerView || userRole === 'Accountant';
   const { orders, customers, staffMembers, currentShop, shops, isLoaded, updateOrderStatus, updateOrder, deleteOrder, exceptions, logException, resolveException } = useData();
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
@@ -1946,8 +1949,8 @@ export default function OrderDetailPage() {
               {/* ── PILLAR 3: LEDGER & COSTS ── */}
               {activeTab === 'ledger' && (
                 <div className={styles.tabContentGroup}>
-                  {/* Payment summary (owner view) */}
-                  {isOwnerView && !order.isInternalBatch && order.customerId && (
+                  {/* Payment summary (Owner, Manager, Accountant, and Front Desk can log payments) */}
+                  {canRecordOrderPayments && !order.isInternalBatch && order.customerId && (
                     <OrderPayments
                       orderId={order.id}
                       customerId={order.customerId}
@@ -1957,6 +1960,7 @@ export default function OrderDetailPage() {
                       currency={currentShop?.currency}
                       initialMuteBalance={Boolean(order.metadata?.mute_balance_reminders)}
                       defaultOpen={true}
+                      canVoidPayments={canVoidOrderPayments}
                       onPaymentAdded={(newTotal) => {
                         updateOrder(order.id, { depositPaid: newTotal });
                       }}
@@ -1968,8 +1972,8 @@ export default function OrderDetailPage() {
                     />
                   )}
 
-                  {/* Staff Handover payment summary */}
-                  {!isOwnerView && !order.isInternalBatch && order.customerId && (
+                  {/* Read-only Staff Handover payment summary (for non-Front-Desk floor staff) */}
+                  {!canRecordOrderPayments && !order.isInternalBatch && order.customerId && (
                     <section className={`${styles.card} ${styles.gaPayment}`}>
                       <div className={styles.staffPayHeader}>
                         <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Money In</h3>

@@ -22,6 +22,7 @@ interface OrderPaymentsProps {
   currency?: string;
   initialMuteBalance?: boolean;
   defaultOpen?: boolean;
+  canVoidPayments?: boolean;
   onPaymentAdded: (newTotalPaid: number) => void;
   onMuteToggled?: (muted: boolean) => void;
 }
@@ -35,6 +36,7 @@ export default function OrderPayments({
   currency,
   initialMuteBalance,
   defaultOpen = false,
+  canVoidPayments = true,
   onPaymentAdded,
   onMuteToggled,
 }: OrderPaymentsProps) {
@@ -364,7 +366,7 @@ export default function OrderPayments({
                     <span className={styles.payHistoryAmount} style={{ color: 'var(--sf-success)' }}>
                       +{formatCurrency(p.amount, currency)}
                     </span>
-                    {confirmVoidId === p.id ? (
+                    {canVoidPayments && (confirmVoidId === p.id ? (
                       <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                         <button
                           type="button"
@@ -420,7 +422,7 @@ export default function OrderPayments({
                       >
                         Void
                       </button>
-                    )}
+                    ))}
                   </div>
                 </div>
               ))
