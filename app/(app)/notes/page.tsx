@@ -9,6 +9,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import { useToast } from '@/contexts/ToastContext';
+import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { getTelLink } from '@/lib/formatters';
 import { APP_CONFIG } from '@/lib/config';
 import styles from './page.module.css';
@@ -119,6 +120,7 @@ const PHONE_REGEX = /(\+?[0-9]{1,4}[\s-]?)?(\(?\d{3,4}\)?[\s-]?)?[\d\s-]{7,11}/g
 export default function WorkshopNotesPage() {
   const router = useRouter();
   const { showToast } = useToast();
+  const isDesktop = useIsDesktop();
   const inlineInputRef = useRef<HTMLInputElement>(null);
 
   const [notes, setNotes] = useState<WorkshopNote[]>(() => {
@@ -449,65 +451,106 @@ export default function WorkshopNotesPage() {
 
   return (
     <PageLayout
-      width="narrow"
-      padding="none"
+      width={isDesktop ? 'full' : 'narrow'}
+      padding={isDesktop ? 'default' : 'none'}
       header={
-        <TopBar
-          title="Workshop Notes"
-          subtitle="Haberdashery shopping, craft reminders & client callbacks"
-          showBack
-          onBack={handleBack}
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Workshop Notes"
+            subtitle="Haberdashery shopping, craft reminders & client callbacks"
+            showBack
+            onBack={handleBack}
+          />
+        ) : undefined
       }
     >
       <div className={styles.container}>
-        {/* ── 1. COCKPIT HEADER ── */}
-        <section className={styles.cockpitCard}>
-          <div className={styles.cockpitTop}>
-            <div className={styles.cockpitHeaderRow}>
-              <div className={styles.cockpitTitleWrap}>
-                <div className={styles.noteIconWrap}>
-                  <Symbol name="notes" size={18} />
+        {isDesktop ? (
+          <header className={styles.desktopHeader}>
+            <div>
+              <div className={styles.desktopTitleRow}>
+                <h1 className={styles.desktopTitle}>Workshop Notes</h1>
+                <span className={styles.statusBadge}>{totalPending} Pending</span>
+              </div>
+              <p className={styles.desktopSubtitle}>
+                Haberdashery market lists, machinist reminders, and client callbacks.
+              </p>
+            </div>
+            <div className={styles.desktopHeaderActions}>
+              <button
+                type="button"
+                className={styles.actionPillBtn}
+                onClick={handleShareWhatsApp}
+                title="Send pending list via WhatsApp"
+                aria-label="Send pending list via WhatsApp"
+              >
+                <Symbol name="chat" size={14} />
+                <span>WhatsApp</span>
+              </button>
+              <button
+                type="button"
+                className={styles.actionPillBtn}
+                onClick={handleCopyList}
+                title="Copy pending items to clipboard"
+                aria-label="Copy pending items to clipboard"
+              >
+                <Symbol name="content_copy" size={14} />
+                <span>Copy</span>
+              </button>
+            </div>
+          </header>
+        ) : (
+          /* ── 1. COCKPIT HEADER (Mobile) ── */
+          <section className={styles.cockpitCard}>
+            <div className={styles.cockpitTop}>
+              <div className={styles.cockpitHeaderRow}>
+                <div className={styles.cockpitTitleWrap}>
+                  <div className={styles.noteIconWrap}>
+                    <Symbol name="notes" size={18} />
+                  </div>
+                  <span className={styles.cockpitEyebrow}>Workshop Action Items</span>
                 </div>
-                <span className={styles.cockpitEyebrow}>Workshop Action Items</span>
-              </div>
-              <span className={styles.statusBadge}>
-                {totalPending} Pending
-              </span>
-            </div>
-
-            <div className={styles.cockpitStatsRow}>
-              <div className={styles.mainCountBlock}>
-                <span className={styles.mainCountNumeral}>{totalPending}</span>
-                <span className={styles.mainCountLabel}>items to do</span>
+                <span className={styles.statusBadge}>
+                  {totalPending} Pending
+                </span>
               </div>
 
-              {/* Fast Action Buttons: WhatsApp & Copy */}
-              <div className={styles.cockpitActions}>
-                <button
-                  type="button"
-                  className={styles.actionPillBtn}
-                  onClick={handleShareWhatsApp}
-                  title="Send pending list via WhatsApp"
-                  aria-label="Send pending list via WhatsApp"
-                >
-                  <Symbol name="chat" size={14} />
-                  <span>WhatsApp</span>
-                </button>
-                <button
-                  type="button"
-                  className={styles.actionPillBtn}
-                  onClick={handleCopyList}
-                  title="Copy pending items to clipboard"
-                  aria-label="Copy pending items to clipboard"
-                >
-                  <Symbol name="content_copy" size={14} />
-                  <span>Copy</span>
-                </button>
+              <div className={styles.cockpitStatsRow}>
+                <div className={styles.mainCountBlock}>
+                  <span className={styles.mainCountNumeral}>{totalPending}</span>
+                  <span className={styles.mainCountLabel}>items to do</span>
+                </div>
+
+                {/* Fast Action Buttons: WhatsApp & Copy */}
+                <div className={styles.cockpitActions}>
+                  <button
+                    type="button"
+                    className={styles.actionPillBtn}
+                    onClick={handleShareWhatsApp}
+                    title="Send pending list via WhatsApp"
+                    aria-label="Send pending list via WhatsApp"
+                  >
+                    <Symbol name="chat" size={14} />
+                    <span>WhatsApp</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.actionPillBtn}
+                    onClick={handleCopyList}
+                    title="Copy pending items to clipboard"
+                    aria-label="Copy pending items to clipboard"
+                  >
+                    <Symbol name="content_copy" size={14} />
+                    <span>Copy</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
+
+        <div className={isDesktop ? styles.desktopGrid : undefined}>
+          <div className={styles.mainCol}>
 
         {/* ── 2. SINGLE STREAMLINED CATEGORY FILTER ── */}
         <div className={styles.segmentedWrap} role="tablist" aria-label="Filter Notes">
@@ -761,6 +804,39 @@ export default function WorkshopNotesPage() {
             )}
           </section>
         )}
+          </div>
+
+          {isDesktop && (
+            <aside className={styles.sideRail}>
+              <div className={styles.railCard}>
+                <h3 className={styles.railTitle}>Quick-Add Workshop Presets</h3>
+                <div className={styles.railPresetList}>
+                  {QUICK_PRESETS.slice(0, 6).map((preset, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      className={styles.railPresetItem}
+                      onClick={() => {
+                        const newNote: WorkshopNote = {
+                          id: `note-${Date.now()}-${idx}`,
+                          text: preset.text,
+                          category: preset.category,
+                          completed: false,
+                          createdAt: new Date().toISOString(),
+                        };
+                        setNotes((prev) => [newNote, ...prev]);
+                        showToast('Added preset to workshop notes', 'success');
+                      }}
+                    >
+                      <span>{preset.text}</span>
+                      <Symbol name="add" size={16} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          )}
+        </div>
       </div>
 
       {/* ── 6. TAILOR PRESETS & EDIT BOTTOMSHEET ── */}

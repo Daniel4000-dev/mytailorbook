@@ -4,6 +4,7 @@ import { useState, useMemo, useDeferredValue } from 'react';
 import { useRouter } from 'next/navigation';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { triggerHaptic } from '@/lib/haptics';
 import { ROUTES } from '@/lib/routes';
 import { hasActiveProAccess, PREMIUM_MONTHLY_PRICE_NGN } from '@/lib/subscription';
@@ -31,6 +32,7 @@ export default function InventoryPage() {
   const router = useRouter();
   const { inventory: activeItems, isLoaded, updateInventoryItem, shops, currentShop } = useData();
   const { showToast } = useToast();
+  const isDesktop = useIsDesktop();
   const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
   const isPro = hasActiveProAccess(billingShop);
 
@@ -134,17 +136,43 @@ export default function InventoryPage() {
 
   return (
     <PageLayout
+      width={isDesktop ? 'full' : undefined}
       header={
-        <TopBar
-          title="Inventory"
-          subtitle="Materials, lining, threads & workshop stock"
-          showBack
-          onBack={handleBack}
-          rightAction={<NotificationBell />}
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Inventory"
+            subtitle="Materials, lining, threads & workshop stock"
+            showBack
+            onBack={handleBack}
+            rightAction={<NotificationBell />}
+          />
+        ) : undefined
       }
     >
       <div className={styles.container}>
+        {isDesktop && (
+          <header className={styles.desktopHeader}>
+            <div>
+              <div className={styles.desktopTitleRow}>
+                <h1 className={styles.desktopTitle}>Materials Stockroom</h1>
+                {lowStockCount > 0 && (
+                  <span className={styles.alertPill}>{lowStockCount} Low Stock</span>
+                )}
+              </div>
+              <p className={styles.desktopSubtitle}>
+                Track cloth bolts, linings, canvas, thread cones, zippers, and restock alerts.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={styles.desktopPrimaryBtn}
+              onClick={() => setSelectedItem('new')}
+            >
+              <Symbol name="add" size={16} />
+              <span>Add Material</span>
+            </button>
+          </header>
+        )}
         {/* 1. Executive Material Health Overview Card */}
         {activeItems.length > 0 && (
           <div className={styles.heroCard}>

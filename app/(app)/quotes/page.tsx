@@ -12,6 +12,7 @@ import { formatCurrency, getWhatsAppLink, getShopCurrency } from '@/lib/formatte
 import { resolveCanonicalStyleName } from '@/lib/constants';
 import type { Customer } from '@/lib/types';
 import { useToast } from '@/contexts/ToastContext';
+import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import styles from './page.module.css';
 
 interface SavedQuote {
@@ -82,6 +83,7 @@ export default function QuoteEstimatorPage() {
   const router = useRouter();
   const { currentShop, customers, updateCustomerProfile } = useData();
   const { showToast } = useToast();
+  const isDesktop = useIsDesktop();
 
   const currency = getShopCurrency(currentShop);
   const shopName = currentShop?.name || 'Tailor Shop';
@@ -405,16 +407,40 @@ ${shopName}`;
 
   return (
     <>
-      <div className="noPrint">
-        <TopBar
-          title="Quick Quote"
-          subtitle="Build clean estimates and send to clients in seconds"
-          showBack
-          onBack={() => router.back()}
-        />
-      </div>
+      {!isDesktop && (
+        <div className="noPrint">
+          <TopBar
+            title="Quick Quote"
+            subtitle="Build clean estimates and send to clients in seconds"
+            showBack
+            onBack={() => router.back()}
+          />
+        </div>
+      )}
 
       <div className={styles.container}>
+        {isDesktop && (
+          <div className={`${styles.desktopHeaderWrap} noPrint`}>
+            <header className={styles.desktopHeader}>
+              <div>
+                <h1 className={styles.desktopTitle}>Quick Quote Estimator</h1>
+                <p className={styles.desktopSubtitle}>
+                  Build tailored estimates, share via WhatsApp, or convert straight into a workshop order.
+                </p>
+              </div>
+              <div className={styles.desktopHeaderActions}>
+                <button type="button" className={styles.desktopResetBtn} onClick={handleReset}>
+                  <Symbol name="sync" size={15} />
+                  <span>Reset</span>
+                </button>
+                <button type="button" className={styles.desktopConvertBtn} onClick={handleConvertToOrder}>
+                  <Symbol name="add" size={16} />
+                  <span>Convert to Order</span>
+                </button>
+              </div>
+            </header>
+          </div>
+        )}
         {/* --- PRINT ONLY INVOICE --- */}
         <div className={styles.printOnly}>
           <div className={styles.printHeader}>

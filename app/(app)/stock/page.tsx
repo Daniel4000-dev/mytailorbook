@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/contexts/DataContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { ROUTES, getCanonicalPublicUrl } from '@/lib/routes';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
@@ -64,6 +65,7 @@ function StockContent() {
   const { currentShop, customers, staffMembers, refreshShop, isLoaded: dataLoaded } = useData();
   const { user, loading: authLoading } = useAuth();
   const { showToast } = useToast();
+  const isDesktop = useIsDesktop();
 
   useEffect(() => {
     if (dataLoaded && (currentShop?.businessMode || 'bespoke') === 'bespoke') {
@@ -579,32 +581,63 @@ function StockContent() {
 
   return (
     <PageLayout
+      width={isDesktop ? 'full' : undefined}
       header={
-        <TopBar
-          title="Showroom & Stock"
-          rightAction={
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleShareShowroom}
-                icon={<Symbol name="share" size={16} />}
-              >
-                Share Rack
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setAddGarmentOpen(true)}
-                icon={<Symbol name="add" size={16} />}
-              >
-                Add Garment
-              </Button>
-            </div>
-          }
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Showroom & Stock"
+            rightAction={
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleShareShowroom}
+                  icon={<Symbol name="share" size={16} />}
+                >
+                  Share Rack
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => setAddGarmentOpen(true)}
+                  icon={<Symbol name="add" size={16} />}
+                >
+                  Add Garment
+                </Button>
+              </div>
+            }
+          />
+        ) : undefined
       }
     >
+      {isDesktop && (
+        <header className={styles.desktopHeader}>
+          <div>
+            <h1 className={styles.desktopTitle}>Showroom &amp; Stock</h1>
+            <p className={styles.desktopSubtitle}>
+              Manage ready-to-wear racks, quick restocks, and walk-in showroom sales.
+            </p>
+          </div>
+          <div className={styles.desktopHeaderActions}>
+            <button
+              type="button"
+              className={styles.desktopSecondaryBtn}
+              onClick={handleShareShowroom}
+            >
+              <Symbol name="share" size={16} />
+              <span>Share Rack</span>
+            </button>
+            <button
+              type="button"
+              className={styles.desktopPrimaryBtn}
+              onClick={() => setAddGarmentOpen(true)}
+            >
+              <Symbol name="add" size={16} />
+              <span>Add Garment</span>
+            </button>
+          </div>
+        </header>
+      )}
       <div className={styles.layout}>
         {/* Main Stock Area */}
         <div className={styles.stockArea}>

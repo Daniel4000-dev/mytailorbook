@@ -1,4 +1,4 @@
-/* ── Elevated Atelier Workshop Notes (Apple Inset Luxury Aesthetic) ── */
+/* ── Elevated Workshop Notes ── */
 
 .container {
   padding: 12px 16px 88px;
@@ -15,6 +15,127 @@
   .container {
     padding: 22px 20px 96px;
     gap: 16px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container {
+    max-width: 100%;
+    padding: 0 0 64px;
+    gap: 20px;
+  }
+}
+
+.desktopHeader {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--sf-border-light);
+}
+
+.desktopTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.desktopTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--sf-text-primary);
+}
+
+.desktopSubtitle {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: var(--sf-text-secondary);
+}
+
+.desktopHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.desktopGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 24px;
+  align-items: start;
+}
+
+.mainCol {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sideRail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  position: sticky;
+  top: 20px;
+}
+
+.railCard {
+  background: var(--sf-bg-surface-elevated);
+  border: 1px solid var(--sf-border-light);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.railTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+}
+
+.railPresetList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.railPresetItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sf-border-light);
+  background: var(--sf-bg-surface);
+  color: var(--sf-text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.railPresetItem:hover {
+  background: var(--sf-bg-surface-hover);
+  border-color: var(--sf-brand-indigo, #4338CA);
+}
+
+@media (max-width: 1023px) {
+  .desktopGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .sideRail {
+    position: static;
   }
 }
 
