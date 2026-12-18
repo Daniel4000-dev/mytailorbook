@@ -233,8 +233,8 @@ describe('Desktop FabricsPage (Option C Master-Detail Cutting Bench)', () => {
         'owner-1',
         'Chief Cutter'
       );
+      expect(screen.getByTestId('cutting-slip-modal').textContent).toContain('Chidi Okafor');
     });
-    expect(screen.getByTestId('cutting-slip-modal').textContent).toContain('Chidi Okafor');
   });
 
   it('renders cleanly with Sparse / Minimal data (no photos, no measurements, unassigned)', () => {

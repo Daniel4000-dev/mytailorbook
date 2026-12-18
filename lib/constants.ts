@@ -803,6 +803,7 @@ export const NAV_ITEMS: NavItem[] = [
   // { label: 'Tailor Circle', href: '/circle', icon: 'groups', ownerOnly: true, tourId: 'circle', hideFromBottomNav: true, bespokeOnly: true },
   { label: 'Fabrics', href: '/fabrics', icon: 'texture', tourId: 'fabrics', hideFromBottomNav: true },
   { label: 'Customers', href: '/customers', icon: 'group', ownerOnly: true, tourId: 'customers' },
+  { label: 'Shop Health', href: '/health', icon: 'monitoring', ownerOnly: true, requiresHealthData: true, tourId: 'health' },
   { label: 'Collections', href: '/collections', icon: 'account_balance_wallet', ownerOnly: true, hideFromBottomNav: true },
   { label: 'Reconciliation', href: '/reconciliation', icon: 'point_of_sale', ownerOnly: true, hideFromBottomNav: true },
   { label: 'Settings', href: '/settings', icon: 'settings', ownerOnly: true, tourId: 'settings', hideFromBottomNav: true },

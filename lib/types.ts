@@ -649,6 +649,8 @@ export interface NavItem {
   rtwOnly?: boolean;
   /** Only show in Bespoke or Hybrid mode */
   bespokeOnly?: boolean;
+  /** Only show once the shop has enough orders & clients for Shop Health diagnostics */
+  requiresHealthData?: boolean;
   /** Rendered as this item's `data-tour-id` on both BottomNav and
    *  SidebarMenu's matching link, so AppTour (components/system/AppTour)
    *  can find and spotlight the real on-screen element regardless of

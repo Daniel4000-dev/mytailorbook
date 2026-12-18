@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { ROUTES } from '@/lib/routes';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
+import { hasEnoughShopHealthData } from '@/lib/shopHealth';
 import { getStaffDisplayRole } from '@/lib/types';
 import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import SeasonalLogoWrap from '@/components/ui/SeasonalLogoWrap/SeasonalLogoWrap';
@@ -15,7 +16,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import CustomNavIcon from '@/components/ui/CustomNavIcon/CustomNavIcon';
 import styles from './DesktopTopNav.module.css';
 
-type TopSectionKey = 'overview' | 'production' | 'customers' | 'finance' | 'storefront' | 'settings';
+type TopSectionKey = 'overview' | 'production' | 'customers' | 'finance' | 'health' | 'storefront' | 'settings';
 
 interface TopTab {
   key: TopSectionKey;
@@ -32,7 +33,8 @@ export default function DesktopTopNav() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isOwner, logout, loading: authLoading } = useAuth();
-  const { currentShop, shops, activeBranchId, setActiveBranchId, isLoaded } = useData();
+  const { currentShop, shops, activeBranchId, setActiveBranchId, isLoaded, orders, customers } = useData();
+  const healthUnlocked = isOwner && hasEnoughShopHealthData(orders, customers);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -70,6 +72,7 @@ export default function DesktopTopNav() {
     if (matchesPath(ROUTES.collections) || matchesPath(ROUTES.reconciliation) || matchesPath(ROUTES.reports) || matchesPath(ROUTES.quotes)) {
       return 'finance';
     }
+    if (matchesPath(ROUTES.health)) return 'health';
     if (matchesPath(ROUTES.portfolio) || matchesPath(ROUTES.catalogues) || matchesPath(ROUTES.inventory) || matchesPath(ROUTES.styles)) {
       return 'storefront';
     }
@@ -89,6 +92,9 @@ export default function DesktopTopNav() {
       : []),
     ...(canSeeFinance
       ? [{ key: 'finance' as const, label: 'Finance', href: ROUTES.collections }]
+      : []),
+    ...(healthUnlocked
+      ? [{ key: 'health' as const, label: 'Shop Health', href: ROUTES.health }]
       : []),
     ...(isOwner
       ? [{ key: 'storefront' as const, label: 'Storefront', href: ROUTES.portfolio }]

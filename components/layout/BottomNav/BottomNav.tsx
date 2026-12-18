@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { NAV_ITEMS } from '@/lib/constants';
+import { computeShopHealth } from '@/lib/shopHealth';
 import CustomNavIcon from "@/components/ui/CustomNavIcon/CustomNavIcon";
 import Avatar from '@/components/ui/Avatar/Avatar';
 import styles from './BottomNav.module.css';
@@ -72,12 +73,17 @@ function NavItemContent({
 export default function BottomNav() {
   const pathname = usePathname();
   const { user, isOwner, loading } = useAuth();
-  const { currentShop, isLoaded } = useData();
+  const { currentShop, isLoaded, orders, customers } = useData();
   const [isCompact, setIsCompact] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [optimisticPath, setOptimisticPath] = useState<string | null>(null);
   const isCompactRef = useRef(false);
   const lastScrollY = useRef(0);
+
+  const healthSummary = useMemo(
+    () => (isOwner ? computeShopHealth(orders, customers) : null),
+    [isOwner, orders, customers]
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -160,6 +166,7 @@ export default function BottomNav() {
     if (item.hideFromBottomNav) return false;
     if (item.hideFromBottomNavModes?.includes(mode)) return false;
     if (item.ownerOnly && !isOwner) return false;
+    if (item.requiresHealthData && !healthSummary?.unlocked) return false;
     if (mode === 'bespoke' && item.rtwOnly) return false;
     if (mode === 'rtw' && item.bespokeOnly) return false;
     return true;
@@ -214,7 +221,10 @@ export default function BottomNav() {
               label={item.label}
               isActive={isActive}
               tourId={item.tourId}
-              hasActivity={item.label === "Production"}
+              hasActivity={
+                item.label === 'Production' ||
+                (item.href === '/health' && Boolean(healthSummary?.hasUrgentLeak))
+              }
               isProfile={isProfile}
               userAvatarUrl={user?.avatarUrl}
               userName={user?.name}

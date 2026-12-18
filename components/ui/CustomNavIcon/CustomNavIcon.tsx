@@ -103,6 +103,14 @@ export default function CustomNavIcon({ name, size = 24, fill = false, style, cl
         </>
       );
       break;
+    case 'monitoring':
+      content = (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="3" stroke={strokeColor} strokeWidth={strokeWidth} fill={fill ? activeColor : "none"} />
+          <path d="M6.5 13H9L10.8 9.5L13.2 14.8L15 12H17.5" stroke={fill ? "#fff" : strokeColor} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </>
+      );
+      break;
     case 'settings':
       content = (
         <>
