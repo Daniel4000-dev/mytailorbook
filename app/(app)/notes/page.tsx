@@ -452,7 +452,7 @@ export default function WorkshopNotesPage() {
   return (
     <PageLayout
       width={isDesktop ? 'full' : 'narrow'}
-      padding={isDesktop ? 'default' : 'none'}
+      padding={isDesktop ? 'normal' : 'none'}
       header={
         !isDesktop ? (
           <TopBar
