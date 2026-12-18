@@ -3,6 +3,9 @@
 import { useState, useEffect, useTransition, useMemo } from 'react';
 import Link from 'next/link';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
+import { getWhatsAppLink } from '@/lib/formatters';
+import UserHealthPanel from './UserHealthPanel';
 import type {
   EngagementTelemetry,
   AtRiskShop,
@@ -30,7 +33,7 @@ interface EngagementClientProps {
   initialData: EngagementTelemetry;
 }
 
-type TabType = 'live' | 'features' | 'power' | 'streak' | 'circle' | 'xp' | 'atRisk';
+type TabType = 'live' | 'health' | 'features' | 'power' | 'streak' | 'circle' | 'xp' | 'atRisk';
 type RefreshInterval = 15 | 30 | 0; // 0 = paused
 
 const QUICK_NUDGE_TEMPLATES = [
@@ -622,6 +625,27 @@ export default function EngagementClient({ initialData }: EngagementClientProps)
 
         <button
           type="button"
+          onClick={() => setActiveTab('health')}
+          className={`${styles.tabBtn} ${activeTab === 'health' ? styles.tabBtnActive : ''}`}
+        >
+          <Symbol name="group" size={16} />
+          <span>User Health &amp; Onboarding</span>
+          <span
+            className={`${styles.tabCount} ${
+              (data.userHealth?.newUsersSummary.stuckCount || 0) +
+                (data.userHealth?.establishedSummary.coolingDownCount || 0) >
+              0
+                ? styles.tabCountAlert
+                : ''
+            }`}
+          >
+            {(data.userHealth?.newUsersSummary.stuckCount || 0) +
+              (data.userHealth?.establishedSummary.coolingDownCount || 0)}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setActiveTab('features')}
           className={`${styles.tabBtn} ${activeTab === 'features' ? styles.tabBtnActive : ''}`}
         >
@@ -688,6 +712,19 @@ export default function EngagementClient({ initialData }: EngagementClientProps)
 
       {/* ── Main Tab Content ── */}
       <div className={styles.tabContent}>
+        {/* TAB 0: USER HEALTH & ONBOARDING */}
+        {activeTab === 'health' && (
+          <UserHealthPanel
+            userHealth={data.userHealth}
+            searchQuery={searchQuery}
+            onTriggerNudge={({ shopId, shopName, title, message }) => {
+              setNudgeTarget({ shopId, shopName });
+              setNudgeTitle(title);
+              setNudgeMessage(message);
+            }}
+          />
+        )}
+
         {/* TAB 1: LIVE CRAFT STREAM */}
         {activeTab === 'live' && (
           <div>
@@ -831,6 +868,31 @@ export default function EngagementClient({ initialData }: EngagementClientProps)
                         </td>
                         <td>
                           <div className={styles.actionBtnRow}>
+                            <a
+                              href={
+                                shop.shopPhone
+                                  ? getWhatsAppLink(
+                                      shop.shopPhone,
+                                      `Hello ${shop.shopName}! Checking in from MyStitchBook — noticed your shop has been quiet for ${shop.daysInactive} days. Need any help with your orders or the app?`
+                                    )
+                                  : `https://wa.me/?text=${encodeURIComponent(
+                                      `Hello ${shop.shopName}! Checking in from MyStitchBook — noticed your shop has been quiet for ${shop.daysInactive} days. Need any help with your orders or the app?`
+                                    )}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.nudgeBtn}
+                              style={{
+                                background: 'rgba(37, 211, 102, 0.14)',
+                                color: '#0f7a3e',
+                                borderColor: 'rgba(37, 211, 102, 0.35)',
+                                textDecoration: 'none',
+                              }}
+                              title={shop.shopPhone ? `WhatsApp ${shop.shopName}` : 'Share check-in via WhatsApp'}
+                            >
+                              <WhatsappIcon size={13} />
+                              <span>WhatsApp</span>
+                            </a>
                             <button
                               type="button"
                               onClick={() => {

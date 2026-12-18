@@ -33,6 +33,7 @@ export interface AtRiskShop {
   businessMode: 'bespoke' | 'rtw' | 'hybrid';
   ownerName: string;
   ownerEmail: string | null;
+  shopPhone?: string | null;
   subscriptionStatus: string;
   lastActiveAt: string | null;
   daysInactive: number;
@@ -145,6 +146,76 @@ export interface FeatureUsageTelemetry {
   isTopFeature: boolean;
 }
 
+export type NewUserActivationStage =
+  | 'stuck_no_customers'
+  | 'stuck_no_orders'
+  | 'stuck_no_progress'
+  | 'activated';
+
+export interface NewUserOnboardingItem {
+  shopId: string;
+  shopName: string;
+  orgId: string;
+  businessMode: 'bespoke' | 'rtw' | 'hybrid';
+  shopPhone: string | null;
+  subscriptionStatus: string;
+  createdAt: string;
+  daysSinceSignup: number;
+  hasCustomers: boolean;
+  hasOrders: boolean;
+  hasProgressedOrder: boolean;
+  hasPayments: boolean;
+  customersCount: number;
+  ordersCount: number;
+  paymentsCount: number;
+  activationStage: NewUserActivationStage;
+  stuckSummary: string;
+  suggestedWhatsAppText: string;
+}
+
+export type EstablishedHealthStatus = 'growing' | 'steady' | 'cooling_down' | 'dormant';
+
+export interface EstablishedUserHealthItem {
+  shopId: string;
+  shopName: string;
+  orgId: string;
+  businessMode: 'bespoke' | 'rtw' | 'hybrid';
+  shopPhone: string | null;
+  subscriptionStatus: string;
+  createdAt: string;
+  tenureDays: number;
+  totalCustomers: number;
+  totalOrders: number;
+  deliveredOrders: number;
+  totalPayments: number;
+  actionsLast7d: number;
+  actionsPrev7d: number;
+  lastActiveAt: string | null;
+  healthStatus: EstablishedHealthStatus;
+  healthNote: string;
+  suggestedWhatsAppText: string;
+}
+
+export interface UserHealthTelemetry {
+  newUsersSummary: {
+    totalNew30d: number;
+    withCustomers: number;
+    withOrders: number;
+    activated: number;
+    stuckCount: number;
+    activationRatePct: number;
+  };
+  newUsers: NewUserOnboardingItem[];
+  establishedSummary: {
+    totalEstablished: number;
+    growingCount: number;
+    steadyCount: number;
+    coolingDownCount: number;
+    dormantCount: number;
+  };
+  establishedUsers: EstablishedUserHealthItem[];
+}
+
 export interface EngagementTelemetry {
   stickinessRatio: number; // DAU/MAU %
   onlineNow: number;       // active in last 15m
@@ -162,6 +233,7 @@ export interface EngagementTelemetry {
   circleTelemetry: CircleTelemetry;
   xpTelemetry: XpTelemetry;
   featureTelemetry: FeatureUsageTelemetry[];
+  userHealth?: UserHealthTelemetry;
   isXpSystemPluggedIn: boolean;
   allShopsList: AdminShopLookup[];
   lastRefreshedAt: string;
