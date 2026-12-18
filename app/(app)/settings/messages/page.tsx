@@ -180,67 +180,67 @@ export default function MessageTemplatesSettingsPage() {
 
       <div className={isDesktop ? styles.desktopGrid : undefined}>
         <div className={styles.mainCol}>
-      <div className={styles.card}>
-        {isDesktop && (
-          <div className={styles.cardHeader}>
-            <h2 className={styles.cardHeaderTitle}>Client Outreach &amp; Photo Requests</h2>
-          </div>
-        )}
-        <button type="button" className={styles.row} onClick={openNoteEditor}>
-          <span className={styles.subtitle} style={{ flex: 'none', color: 'var(--sf-text-primary)', fontWeight: 'var(--sf-weight-medium)' }}>
-            Reach-Out Note Template
-          </span>
-          <span className={styles.subtitle}>
-            {(currentShop?.outreachTemplate || 'Using default').slice(0, 36)}
-          </span>
-          <Symbol name="chevron_right" size={18} className={styles.chevron} />
-        </button>
-
-        <button type="button" className={styles.row} onClick={openEventPhotoEditor}>
-          <span className={styles.subtitle} style={{ flex: 'none', color: 'var(--sf-text-primary)', fontWeight: 'var(--sf-weight-medium)' }}>
-            Event Photo Request Template
-          </span>
-          <span className={styles.subtitle}>
-            {(currentShop?.eventPhotoTemplate || 'Using default').slice(0, 36)}
-          </span>
-          <Symbol name="chevron_right" size={18} className={styles.chevron} />
-        </button>
-      </div>
-
-      {!isDesktop && (
-        <div className={styles.card}>
-          <label className={styles.toggleRow}>
-            <span>
-              <span className={styles.toggleLabel}>Include tracking link by default</span>
-              <span className={styles.toggleHint}>
-                New orders start with this setting — each order can still override it individually.
+          <div className={styles.card}>
+            {isDesktop && (
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardHeaderTitle}>Client Outreach &amp; Photo Requests</h2>
+              </div>
+            )}
+            <button type="button" className={styles.row} onClick={openNoteEditor}>
+              <span className={styles.subtitle} style={{ flex: 'none', color: 'var(--sf-text-primary)', fontWeight: 'var(--sf-weight-medium)' }}>
+                Reach-Out Note Template
               </span>
-            </span>
-            <input
-              type="checkbox"
-              checked={currentShop?.defaultTrackingLinkEnabled ?? true}
-              onChange={(e) => handleToggleTrackingDefault(e.target.checked)}
-            />
-          </label>
-        </div>
-      )}
+              <span className={styles.subtitle}>
+                {(currentShop?.outreachTemplate || 'Using default').slice(0, 36)}
+              </span>
+              <Symbol name="chevron_right" size={18} className={styles.chevron} />
+            </button>
 
-      <div className={styles.card}>
-        {isDesktop && (
-          <div className={styles.cardHeader}>
-            <h2 className={styles.cardHeaderTitle}>Production Stage Templates</h2>
+            <button type="button" className={styles.row} onClick={openEventPhotoEditor}>
+              <span className={styles.subtitle} style={{ flex: 'none', color: 'var(--sf-text-primary)', fontWeight: 'var(--sf-weight-medium)' }}>
+                Event Photo Request Template
+              </span>
+              <span className={styles.subtitle}>
+                {(currentShop?.eventPhotoTemplate || 'Using default').slice(0, 36)}
+              </span>
+              <Symbol name="chevron_right" size={18} className={styles.chevron} />
+            </button>
           </div>
-        )}
-        {ORDER_STATUSES.map((stage) => (
-          <button key={stage} type="button" className={styles.row} onClick={() => openStageSheet(stage)}>
-            <Badge variant={stage.toLowerCase() as Lowercase<OrderStatus>}>{STATUS_CONFIG[stage].label}</Badge>
-            <span className={styles.subtitle}>
-              {(templates[stage] || DEFAULT_STAGE_MESSAGES[stage]).slice(0, 64)}...
-            </span>
-            <Symbol name="chevron_right" size={18} className={styles.chevron} />
-          </button>
-        ))}
-      </div>
+
+          {!isDesktop && (
+            <div className={styles.card}>
+              <label className={styles.toggleRow}>
+                <span>
+                  <span className={styles.toggleLabel}>Include tracking link by default</span>
+                  <span className={styles.toggleHint}>
+                    New orders start with this setting — each order can still override it individually.
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={currentShop?.defaultTrackingLinkEnabled ?? true}
+                  onChange={(e) => handleToggleTrackingDefault(e.target.checked)}
+                />
+              </label>
+            </div>
+          )}
+
+          <div className={styles.card}>
+            {isDesktop && (
+              <div className={styles.cardHeader}>
+                <h2 className={styles.cardHeaderTitle}>Production Stage Templates</h2>
+              </div>
+            )}
+            {ORDER_STATUSES.map((stage) => (
+              <button key={stage} type="button" className={styles.row} onClick={() => openStageSheet(stage)}>
+                <Badge variant={stage.toLowerCase() as Lowercase<OrderStatus>}>{STATUS_CONFIG[stage].label}</Badge>
+                <span className={styles.subtitle}>
+                  {(templates[stage] || DEFAULT_STAGE_MESSAGES[stage]).slice(0, 64)}...
+                </span>
+                <Symbol name="chevron_right" size={18} className={styles.chevron} />
+              </button>
+            ))}
+          </div>
         </div>
 
         {isDesktop && (
@@ -268,8 +268,8 @@ export default function MessageTemplatesSettingsPage() {
                   <div>
                     {getRenderedPreview(
                       templates[ORDER_STATUSES[ORDER_STATUSES.length - 1]] ||
-                        DEFAULT_STAGE_MESSAGES[ORDER_STATUSES[ORDER_STATUSES.length - 1]] ||
-                        ''
+                      DEFAULT_STAGE_MESSAGES[ORDER_STATUSES[ORDER_STATUSES.length - 1]] ||
+                      ''
                     )}
                   </div>
                   <div className={styles.chatMeta}>

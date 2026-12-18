@@ -22,13 +22,13 @@ let mockCustomStyles: Array<{
   gender?: 'male' | 'female';
   measurementFields?: { id: string; label: string }[];
 }> = [
-  {
-    name: 'Senator Suit',
-    basePrice: 45000,
-    gender: 'male',
-    measurementFields: [{ id: 'chest', label: 'Chest' }],
-  },
-];
+    {
+      name: 'Senator Suit',
+      basePrice: 45000,
+      gender: 'male',
+      measurementFields: [{ id: 'chest', label: 'Chest' }],
+    },
+  ];
 
 let stableShop: Record<string, unknown> = {};
 let stableShops: Record<string, unknown>[] = [];
@@ -278,4 +278,3 @@ describe('Desktop Settings Sub-Pages Elevation', () => {
     expect(screen.getByTestId('page-layout').getAttribute('data-width')).toBe('narrow');
   });
 });
-

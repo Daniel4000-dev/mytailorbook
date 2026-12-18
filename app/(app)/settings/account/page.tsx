@@ -144,152 +144,152 @@ export default function AccountSettingsPage() {
 
         <div className={isDesktop ? styles.desktopGrid : undefined}>
           <div className={isDesktop ? styles.identityCol : undefined}>
-        {/* Identity Group Card */}
-        <div className={styles.groupCard}>
-          <div className={styles.identityRow}>
-            <Avatar name={user?.name || 'Owner'} imageUrl={user?.avatarUrl} size="lg" />
-            <div className={styles.identityText}>
-              <div className={styles.nameRow}>
-                <span className={styles.identityName}>{user?.name}</span>
-                <span className={styles.identityRole}>{getStaffDisplayRole(user || {})}</span>
+            {/* Identity Group Card */}
+            <div className={styles.groupCard}>
+              <div className={styles.identityRow}>
+                <Avatar name={user?.name || 'Owner'} imageUrl={user?.avatarUrl} size="lg" />
+                <div className={styles.identityText}>
+                  <div className={styles.nameRow}>
+                    <span className={styles.identityName}>{user?.name}</span>
+                    <span className={styles.identityRole}>{getStaffDisplayRole(user || {})}</span>
+                  </div>
+                  <span className={styles.identityEmail}>{user?.email}</span>
+                </div>
               </div>
-              <span className={styles.identityEmail}>{user?.email}</span>
-            </div>
-          </div>
 
-          {FEATURE_FLAGS.profilePictures && (
-            <div className={styles.avatarActionsRow}>
-              <label className={styles.editPhotoAction}>
-                <input type="file" accept="image/*" hidden onChange={handleUploadAvatar} />
-                <Symbol name={uploadingAvatar ? 'progress_activity' : 'photo_camera'} size={18} />
-                <span>{uploadingAvatar ? 'Uploading…' : user?.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
-              </label>
-              {user?.avatarUrl && (
-                <button type="button" className={styles.removePhotoAction} onClick={() => setConfirmRemoveAvatar(true)}>
-                  Remove
-                </button>
+              {FEATURE_FLAGS.profilePictures && (
+                <div className={styles.avatarActionsRow}>
+                  <label className={styles.editPhotoAction}>
+                    <input type="file" accept="image/*" hidden onChange={handleUploadAvatar} />
+                    <Symbol name={uploadingAvatar ? 'progress_activity' : 'photo_camera'} size={18} />
+                    <span>{uploadingAvatar ? 'Uploading…' : user?.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                  </label>
+                  {user?.avatarUrl && (
+                    <button type="button" className={styles.removePhotoAction} onClick={() => setConfirmRemoveAvatar(true)}>
+                      Remove
+                    </button>
+                  )}
+                </div>
               )}
             </div>
-          )}
-        </div>
 
-        {isDesktop && (
-          <div className={styles.groupCard}>
-            <button
-              type="button"
-              className={styles.logoutBtn}
-              onClick={() => setShowLogoutConfirm(true)}
-            >
-              <Symbol name="logout" size={18} />
-              <span>Log Out</span>
-            </button>
-          </div>
-        )}
+            {isDesktop && (
+              <div className={styles.groupCard}>
+                <button
+                  type="button"
+                  className={styles.logoutBtn}
+                  onClick={() => setShowLogoutConfirm(true)}
+                >
+                  <Symbol name="logout" size={18} />
+                  <span>Log Out</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className={isDesktop ? styles.settingsCol : undefined}>
 
-        {/* WhatsApp-Style Settings & Tools Card */}
-        <div className={styles.groupCard}>
-          <div className={styles.rowItemWrap}>
-            <PushNotificationToggle />
-          </div>
-          {FEATURE_FLAGS.dataExport && (
-            <div className={styles.rowItemWrap}>
-              <ExportDataButton shopName={currentShop?.name || 'shop'} />
-            </div>
-          )}
-        </div>
-
-        {/* Noise & Automated Reminder Control */}
-        <div className={styles.groupCard}>
-          <NotificationPreferencesCard />
-        </div>
-
-        {/* Email Updates & Marketing Consent Control */}
-        <div className={styles.groupCard} data-testid="marketing-email-preferences-card">
-          <label
-            htmlFor="account-marketing-opt-in"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '14px',
-              padding: '16px',
-              cursor: savingMarketing ? 'not-allowed' : 'pointer',
-              opacity: savingMarketing ? 0.7 : 1,
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '14px', color: 'var(--sf-text-primary)' }}>
-                <Symbol name="mail" size={18} />
-                <span>Product Updates &amp; Tailoring Tips</span>
+            {/* WhatsApp-Style Settings & Tools Card */}
+            <div className={styles.groupCard}>
+              <div className={styles.rowItemWrap}>
+                <PushNotificationToggle />
               </div>
-              <span style={{ fontSize: '12px', color: 'var(--sf-text-secondary)', lineHeight: 1.45 }}>
-                Receive occasional product updates, tailoring tips, and offers from MyStitchBook by email. Unsubscribe anytime.
-              </span>
+              {FEATURE_FLAGS.dataExport && (
+                <div className={styles.rowItemWrap}>
+                  <ExportDataButton shopName={currentShop?.name || 'shop'} />
+                </div>
+              )}
             </div>
-            <input
-              id="account-marketing-opt-in"
-              type="checkbox"
-              checked={marketingOptIn}
-              disabled={savingMarketing}
-              onChange={handleToggleMarketingConsent}
-              aria-label="Receive product updates and tailoring tips by email"
-              style={{
-                width: '20px',
-                height: '20px',
-                flexShrink: 0,
-                accentColor: 'var(--sf-brand-primary)',
-                cursor: savingMarketing ? 'not-allowed' : 'pointer',
-              }}
-            />
-          </label>
-        </div>
 
-        {/* Non-Owner Team Member Graduation Card */}
-        {user && !isOrgAdmin && (
-          <div className={styles.groupCard}>
-            <div className={styles.rowItemWrap} style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '15px', color: 'var(--sf-text-primary)' }}>
-                <Symbol name="storefront" size={18} />
-                <span>Start Your Own Workshop</span>
+            {/* Noise & Automated Reminder Control */}
+            <div className={styles.groupCard}>
+              <NotificationPreferencesCard />
+            </div>
+
+            {/* Email Updates & Marketing Consent Control */}
+            <div className={styles.groupCard} data-testid="marketing-email-preferences-card">
+              <label
+                htmlFor="account-marketing-opt-in"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '14px',
+                  padding: '16px',
+                  cursor: savingMarketing ? 'not-allowed' : 'pointer',
+                  opacity: savingMarketing ? 0.7 : 1,
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '14px', color: 'var(--sf-text-primary)' }}>
+                    <Symbol name="mail" size={18} />
+                    <span>Product Updates &amp; Tailoring Tips</span>
+                  </div>
+                  <span style={{ fontSize: '12px', color: 'var(--sf-text-secondary)', lineHeight: 1.45 }}>
+                    Receive occasional product updates, tailoring tips, and offers from MyStitchBook by email. Unsubscribe anytime.
+                  </span>
+                </div>
+                <input
+                  id="account-marketing-opt-in"
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  disabled={savingMarketing}
+                  onChange={handleToggleMarketingConsent}
+                  aria-label="Receive product updates and tailoring tips by email"
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    flexShrink: 0,
+                    accentColor: 'var(--sf-brand-primary)',
+                    cursor: savingMarketing ? 'not-allowed' : 'pointer',
+                  }}
+                />
+              </label>
+            </div>
+
+            {/* Non-Owner Team Member Graduation Card */}
+            {user && !isOrgAdmin && (
+              <div className={styles.groupCard}>
+                <div className={styles.rowItemWrap} style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '16px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600, fontSize: '15px', color: 'var(--sf-text-primary)' }}>
+                    <Symbol name="storefront" size={18} />
+                    <span>Start Your Own Workshop</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '13px', color: 'var(--sf-text-secondary)', lineHeight: 1.5 }}>
+                    Ready to run your own tailoring business? Leave {currentShop?.name || 'this workshop'} and open your own shop as an admin using your same email and password.
+                  </p>
+                  <div>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setShowStartOwnShopConfirm(true)}
+                      loading={leavingWorkshop}
+                    >
+                      Leave Workshop &amp; Open My Own Shop
+                    </Button>
+                  </div>
+                </div>
               </div>
-              <p style={{ margin: 0, fontSize: '13px', color: 'var(--sf-text-secondary)', lineHeight: 1.5 }}>
-                Ready to run your own tailoring business? Leave {currentShop?.name || 'this workshop'} and open your own shop as an admin using your same email and password.
-              </p>
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => setShowStartOwnShopConfirm(true)}
-                  loading={leavingWorkshop}
+            )}
+
+            {/* WhatsApp-Style Account Management / Danger Zone Card */}
+            <div className={styles.groupCard}>
+              <div className={styles.rowItemWrap}>
+                <AccountDangerZone isOwner={isOrgAdmin} onClosingProfile={() => router.push(ROUTES.settings)} />
+              </div>
+            </div>
+
+            {!isDesktop && (
+              <div className={styles.groupCard}>
+                <button
+                  type="button"
+                  className={styles.logoutBtn}
+                  onClick={() => setShowLogoutConfirm(true)}
                 >
-                  Leave Workshop &amp; Open My Own Shop
-                </Button>
+                  <Symbol name="logout" size={18} />
+                  <span>Log Out</span>
+                </button>
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* WhatsApp-Style Account Management / Danger Zone Card */}
-        <div className={styles.groupCard}>
-          <div className={styles.rowItemWrap}>
-            <AccountDangerZone isOwner={isOrgAdmin} onClosingProfile={() => router.push(ROUTES.settings)} />
-          </div>
-        </div>
-
-        {!isDesktop && (
-          <div className={styles.groupCard}>
-            <button
-              type="button"
-              className={styles.logoutBtn}
-              onClick={() => setShowLogoutConfirm(true)}
-            >
-              <Symbol name="logout" size={18} />
-              <span>Log Out</span>
-            </button>
-          </div>
-        )}
+            )}
           </div>
         </div>
       </div>

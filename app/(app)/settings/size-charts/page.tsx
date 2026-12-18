@@ -28,7 +28,7 @@ export default function SizeChartsPage() {
 
   const [charts, setCharts] = useState<SizeChart[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingChart, setEditingChart] = useState<SizeChart | null>(null);
   const [name, setName] = useState('');
@@ -104,7 +104,7 @@ export default function SizeChartsPage() {
       const res = await createSizeChartAction(currentShop.id, name, measurements);
       err = res.error;
     }
-    
+
     if (err) {
       showToast(err, 'error');
     } else {
@@ -193,15 +193,15 @@ export default function SizeChartsPage() {
       <BottomSheet isOpen={sheetOpen} onClose={() => setSheetOpen(false)} variant="panel">
         <div className={styles.sheetContent}>
           <h2>{editingChart ? 'Edit Size Chart' : 'New Size Chart'}</h2>
-          <Input 
-            label="Chart Name" 
-            placeholder="e.g. Men's Casual Shirts" 
-            value={name} 
-            onChange={e => setName(e.target.value)} 
+          <Input
+            label="Chart Name"
+            placeholder="e.g. Men's Casual Shirts"
+            value={name}
+            onChange={e => setName(e.target.value)}
           />
           <div className={styles.textareaWrap}>
             <label>Measurements (One per line, format: "Size: Measurements")</label>
-            <textarea 
+            <textarea
               placeholder="S: Chest 40, Length 30&#10;M: Chest 42, Length 31"
               value={measurementsText}
               onChange={e => setMeasurementsText(e.target.value)}
@@ -213,7 +213,7 @@ export default function SizeChartsPage() {
         </div>
       </BottomSheet>
 
-      <ConfirmDialog 
+      <ConfirmDialog
         isOpen={!!confirmDelete}
         onClose={() => setConfirmDelete(null)}
         onConfirm={() => confirmDelete && handleDelete(confirmDelete)}

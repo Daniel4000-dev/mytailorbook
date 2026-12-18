@@ -120,10 +120,10 @@ export default function BillingSettingsPage() {
   const downgradeDateLabel =
     downgradeScheduled && billingShop?.currentPeriodEnd
       ? new Date(billingShop.currentPeriodEnd).toLocaleDateString('en-NG', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
       : null;
 
   useEffect(() => {
@@ -552,150 +552,150 @@ export default function BillingSettingsPage() {
           </div> */}
 
           <div className={styles.plansGrid}>
-          {/* Bespoke Pro Plan Card (₦2,699/mo — Up to 3 staff + Owner) */}
-          <div className={`${styles.planCard} ${effectivePlanLevel !== 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-pro">
-            <div className={styles.planCardHeader}>
-              <div>
-                <span className={styles.planName}>Bespoke {bespokeProPlan.name}</span>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
-                  {bespokeProPlan.tagline}
-                </p>
+            {/* Bespoke Pro Plan Card (₦2,699/mo — Up to 3 staff + Owner) */}
+            <div className={`${styles.planCard} ${effectivePlanLevel !== 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-pro">
+              <div className={styles.planCardHeader}>
+                <div>
+                  <span className={styles.planName}>Bespoke {bespokeProPlan.name}</span>
+                  <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
+                    {bespokeProPlan.tagline}
+                  </p>
+                </div>
+                <span className={styles.planBadge}>{bespokeProPlan.staffLimitLabel}</span>
               </div>
-              <span className={styles.planBadge}>{bespokeProPlan.staffLimitLabel}</span>
+
+              {billingInterval === 'monthly' ? (
+                <span className={styles.planPrice}>
+                  ₦{PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}
+                  <span className={styles.planPriceUnit}>/month</span>
+                </span>
+              ) : (
+                <span className={styles.planPrice}>
+                  ₦{PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}
+                  <span className={styles.planPriceUnit}>/year</span>
+                </span>
+              )}
+              {billingInterval === 'yearly' && (
+                <span className={styles.priceSubtext}>
+                  Pay for 10 months, get 12 — vs. ₦{(PREMIUM_MONTHLY_PRICE_NGN * 12).toLocaleString()}/year billed monthly.
+                </span>
+              )}
+
+              <ul className={styles.planFeatures}>
+                {bespokeProPlan.features.map((feat, idx) => (
+                  <li key={idx}><strong>{feat}</strong></li>
+                ))}
+              </ul>
+              {effectivePlanLevel === 'pro' ? (
+                <div className={styles.currentPlanBadge}>
+                  <Symbol name="check" size={18} /> {billingShop?.subscriptionStatus === 'trialing' ? 'Free Trial Active' : 'Current Plan'}
+                </div>
+              ) : effectivePlanLevel === 'business' ? (
+                downgradeScheduled ? (
+                  <div className={styles.currentPlanBadge}>
+                    <Symbol name="schedule" size={18} />{' '}
+                    {downgradeDateLabel ? `Scheduled for ${downgradeDateLabel}` : 'Switch to Pro Scheduled'}
+                  </div>
+                ) : (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setDowngradeOpen(true)}
+                    fullWidth
+                  >
+                    {billingInterval === 'monthly'
+                      ? `Switch to Pro — ₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
+                      : `Switch to Pro — ₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
+                  </Button>
+                )
+              ) : trialEligible ? (
+                <Button variant="primary" loading={upgrading} onClick={() => handleStartTrial(billingInterval)} fullWidth>
+                  Try Pro free for 30 days
+                </Button>
+              ) : (
+                <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval, 'pro')} fullWidth>
+                  {billingInterval === 'monthly'
+                    ? `Upgrade to Pro — ₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
+                    : `Upgrade to Pro — ₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
+                </Button>
+              )}
+              {trialEligible && effectivePlanLevel === 'free' && (
+                <p className={styles.priceSubtext}>
+                  We place a small ₦{TRIAL_VERIFICATION_AMOUNT_NGN} card-verification charge, refunded within a few business days — it&apos;s not a fee. Free for 30 days, then ₦{(billingInterval === 'monthly' ? PREMIUM_MONTHLY_PRICE_NGN : PREMIUM_YEARLY_PRICE_NGN).toLocaleString()}/{billingInterval === 'monthly' ? 'month' : 'year'} unless you cancel anytime right from this page.
+                </p>
+              )}
             </div>
 
-            {billingInterval === 'monthly' ? (
-              <span className={styles.planPrice}>
-                ₦{PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}
-                <span className={styles.planPriceUnit}>/month</span>
-              </span>
-            ) : (
-              <span className={styles.planPrice}>
-                ₦{PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}
-                <span className={styles.planPriceUnit}>/year</span>
-              </span>
-            )}
-            {billingInterval === 'yearly' && (
-              <span className={styles.priceSubtext}>
-                Pay for 10 months, get 12 — vs. ₦{(PREMIUM_MONTHLY_PRICE_NGN * 12).toLocaleString()}/year billed monthly.
-              </span>
-            )}
-
-            <ul className={styles.planFeatures}>
-              {bespokeProPlan.features.map((feat, idx) => (
-                <li key={idx}><strong>{feat}</strong></li>
-              ))}
-            </ul>
-            {effectivePlanLevel === 'pro' ? (
-              <div className={styles.currentPlanBadge}>
-                <Symbol name="check" size={18} /> {billingShop?.subscriptionStatus === 'trialing' ? 'Free Trial Active' : 'Current Plan'}
+            {/* Bespoke Business Plan Card (₦5,000/mo — Unlimited staff, Payroll, Audit Log, Multi-Branch) */}
+            <div className={`${styles.planCard} ${effectivePlanLevel === 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-business">
+              <div className={styles.planCardHeader}>
+                <div>
+                  <span className={styles.planName}>Bespoke {bespokeBusinessPlan.name}</span>
+                  <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
+                    {bespokeBusinessPlan.tagline}
+                  </p>
+                </div>
+                <span className={styles.planBadge}>{bespokeBusinessPlan.staffLimitLabel}</span>
               </div>
-            ) : effectivePlanLevel === 'business' ? (
-              downgradeScheduled ? (
+
+              {billingInterval === 'monthly' ? (
+                <span className={styles.planPrice}>
+                  ₦{BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}
+                  <span className={styles.planPriceUnit}>/month</span>
+                </span>
+              ) : (
+                <span className={styles.planPrice}>
+                  ₦{BUSINESS_YEARLY_PRICE_NGN.toLocaleString()}
+                  <span className={styles.planPriceUnit}>/year</span>
+                </span>
+              )}
+              {billingInterval === 'yearly' && (
+                <span className={styles.priceSubtext}>
+                  Pay for 10 months, get 12 — vs. ₦{(BUSINESS_MONTHLY_PRICE_NGN * 12).toLocaleString()}/year billed monthly.
+                </span>
+              )}
+
+              <ul className={styles.planFeatures}>
+                {bespokeBusinessPlan.features.map((feat, idx) => (
+                  <li key={idx}><strong>{feat}</strong></li>
+                ))}
+              </ul>
+              {effectivePlanLevel === 'business' ? (
                 <div className={styles.currentPlanBadge}>
-                  <Symbol name="schedule" size={18} />{' '}
-                  {downgradeDateLabel ? `Scheduled for ${downgradeDateLabel}` : 'Switch to Pro Scheduled'}
+                  <Symbol name="check" size={18} /> Current Plan
                 </div>
               ) : (
-                <Button
-                  variant="secondary"
-                  onClick={() => setDowngradeOpen(true)}
-                  fullWidth
-                >
+                <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval, 'business')} fullWidth>
                   {billingInterval === 'monthly'
-                    ? `Switch to Pro — ₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
-                    : `Switch to Pro — ₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
+                    ? `Upgrade to Business — ₦${BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
+                    : `Upgrade to Business — ₦${BUSINESS_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
                 </Button>
-              )
-            ) : trialEligible ? (
-              <Button variant="primary" loading={upgrading} onClick={() => handleStartTrial(billingInterval)} fullWidth>
-                Try Pro free for 30 days
-              </Button>
-            ) : (
-              <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval, 'pro')} fullWidth>
-                {billingInterval === 'monthly'
-                  ? `Upgrade to Pro — ₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
-                  : `Upgrade to Pro — ₦${PREMIUM_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
-              </Button>
-            )}
-            {trialEligible && effectivePlanLevel === 'free' && (
-              <p className={styles.priceSubtext}>
-                We place a small ₦{TRIAL_VERIFICATION_AMOUNT_NGN} card-verification charge, refunded within a few business days — it&apos;s not a fee. Free for 30 days, then ₦{(billingInterval === 'monthly' ? PREMIUM_MONTHLY_PRICE_NGN : PREMIUM_YEARLY_PRICE_NGN).toLocaleString()}/{billingInterval === 'monthly' ? 'month' : 'year'} unless you cancel anytime right from this page.
-              </p>
-            )}
-          </div>
-
-          {/* Bespoke Business Plan Card (₦5,000/mo — Unlimited staff, Payroll, Audit Log, Multi-Branch) */}
-          <div className={`${styles.planCard} ${effectivePlanLevel === 'business' ? styles.planCardHighlight : ''}`} data-testid="plan-card-business">
-            <div className={styles.planCardHeader}>
-              <div>
-                <span className={styles.planName}>Bespoke {bespokeBusinessPlan.name}</span>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
-                  {bespokeBusinessPlan.tagline}
-                </p>
-              </div>
-              <span className={styles.planBadge}>{bespokeBusinessPlan.staffLimitLabel}</span>
+              )}
             </div>
 
-            {billingInterval === 'monthly' ? (
-              <span className={styles.planPrice}>
-                ₦{BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}
-                <span className={styles.planPriceUnit}>/month</span>
-              </span>
-            ) : (
-              <span className={styles.planPrice}>
-                ₦{BUSINESS_YEARLY_PRICE_NGN.toLocaleString()}
-                <span className={styles.planPriceUnit}>/year</span>
-              </span>
-            )}
-            {billingInterval === 'yearly' && (
-              <span className={styles.priceSubtext}>
-                Pay for 10 months, get 12 — vs. ₦{(BUSINESS_MONTHLY_PRICE_NGN * 12).toLocaleString()}/year billed monthly.
-              </span>
-            )}
-
-            <ul className={styles.planFeatures}>
-              {bespokeBusinessPlan.features.map((feat, idx) => (
-                <li key={idx}><strong>{feat}</strong></li>
-              ))}
-            </ul>
-            {effectivePlanLevel === 'business' ? (
-              <div className={styles.currentPlanBadge}>
-                <Symbol name="check" size={18} /> Current Plan
+            {/* Free Starter Plan Card */}
+            <div className={styles.planCard} data-testid="plan-card-free">
+              <div className={styles.planCardHeader}>
+                <div>
+                  <span className={styles.planName}>{bespokeFreePlan.name}</span>
+                  <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
+                    {bespokeFreePlan.tagline}
+                  </p>
+                </div>
+                <span className={styles.planPrice}>₦0</span>
               </div>
-            ) : (
-              <Button variant="primary" loading={upgrading} onClick={() => handleUpgrade(billingInterval, 'business')} fullWidth>
-                {billingInterval === 'monthly'
-                  ? `Upgrade to Business — ₦${BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo`
-                  : `Upgrade to Business — ₦${BUSINESS_YEARLY_PRICE_NGN.toLocaleString()}/yr`}
-              </Button>
-            )}
-          </div>
-
-          {/* Free Starter Plan Card */}
-          <div className={styles.planCard} data-testid="plan-card-free">
-            <div className={styles.planCardHeader}>
-              <div>
-                <span className={styles.planName}>{bespokeFreePlan.name}</span>
-                <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--sf-text-secondary)' }}>
-                  {bespokeFreePlan.tagline}
-                </p>
-              </div>
-              <span className={styles.planPrice}>₦0</span>
+              <ul className={styles.planFeatures}>
+                {bespokeFreePlan.features.map((feat, idx) => (
+                  <li key={idx}>{feat}</li>
+                ))}
+                <li className={styles.planFeatureMuted}>&quot;Powered by MyStitchBook&quot; badge shown</li>
+                <li className={styles.planFeatureMuted}>{bespokeFreePlan.staffLimitLabel}</li>
+              </ul>
+              {effectivePlanLevel === 'free' && (
+                <div className={styles.currentPlanBadge}>
+                  <Symbol name="check" size={18} /> Current Plan
+                </div>
+              )}
             </div>
-            <ul className={styles.planFeatures}>
-              {bespokeFreePlan.features.map((feat, idx) => (
-                <li key={idx}>{feat}</li>
-              ))}
-              <li className={styles.planFeatureMuted}>&quot;Powered by MyStitchBook&quot; badge shown</li>
-              <li className={styles.planFeatureMuted}>{bespokeFreePlan.staffLimitLabel}</li>
-            </ul>
-            {effectivePlanLevel === 'free' && (
-              <div className={styles.currentPlanBadge}>
-                <Symbol name="check" size={18} /> Current Plan
-              </div>
-            )}
-          </div>
           </div>
 
           <p className={styles.hintText}>

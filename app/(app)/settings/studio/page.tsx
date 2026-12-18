@@ -380,8 +380,8 @@ export default function StudioSettingsPage() {
           {uploadingLogo
             ? 'Uploading...'
             : currentShop?.logoUrl
-            ? 'Change shop logo'
-            : 'Upload shop logo'}
+              ? 'Change shop logo'
+              : 'Upload shop logo'}
         </button>
         {currentShop?.logoUrl && (
           <button
@@ -447,75 +447,75 @@ export default function StudioSettingsPage() {
           )}
 
           <div className={styles.mainColumn}>
-        {/* Core Studio Profile Info */}
-        <div className={styles.groupCard}>
-          {isDesktop && (
-            <div className={styles.cardHeader}>
-              <h2 className={styles.cardHeaderTitle}>Business Identity &amp; Contact</h2>
-            </div>
-          )}
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('name')}
-          >
-            <span className={styles.rowLabel}>Name</span>
-            <div className={styles.rowValueWrap}>
-              <span className={styles.rowValue}>{currentShop?.name || 'Set Studio Name'}</span>
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
-
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('about')}
-          >
-            <span className={styles.rowLabel}>About</span>
-            <div className={styles.rowValueWrap}>
-              {currentShop?.portfolioSettings?.tagline ? (
-                <span className={styles.rowValue}>{currentShop.portfolioSettings.tagline}</span>
-              ) : (
-                <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
-                  Share shop specialty
-                </span>
+            {/* Core Studio Profile Info */}
+            <div className={styles.groupCard}>
+              {isDesktop && (
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardHeaderTitle}>Business Identity &amp; Contact</h2>
+                </div>
               )}
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('name')}
+              >
+                <span className={styles.rowLabel}>Name</span>
+                <div className={styles.rowValueWrap}>
+                  <span className={styles.rowValue}>{currentShop?.name || 'Set Studio Name'}</span>
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
 
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('username')}
-          >
-            <span className={styles.rowLabel}>Username / Handle</span>
-            <div className={styles.rowValueWrap}>
-              <span className={styles.rowValue}>@{currentShop?.slug || 'studio'}</span>
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('about')}
+              >
+                <span className={styles.rowLabel}>About</span>
+                <div className={styles.rowValueWrap}>
+                  {currentShop?.portfolioSettings?.tagline ? (
+                    <span className={styles.rowValue}>{currentShop.portfolioSettings.tagline}</span>
+                  ) : (
+                    <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
+                      Share shop specialty
+                    </span>
+                  )}
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
 
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('phone')}
-          >
-            <span className={styles.rowLabel}>Phone number</span>
-            <div className={styles.rowValueWrap}>
-              {currentShop?.phone ? (
-                <span className={styles.rowValue}>{currentShop.phone}</span>
-              ) : (
-                <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
-                  Add WhatsApp number
-                </span>
-              )}
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('username')}
+              >
+                <span className={styles.rowLabel}>Username / Handle</span>
+                <div className={styles.rowValueWrap}>
+                  <span className={styles.rowValue}>@{currentShop?.slug || 'studio'}</span>
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
 
-          {/* Social links row commented out per user request */}
-          {/* <button
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('phone')}
+              >
+                <span className={styles.rowLabel}>Phone number</span>
+                <div className={styles.rowValueWrap}>
+                  {currentShop?.phone ? (
+                    <span className={styles.rowValue}>{currentShop.phone}</span>
+                  ) : (
+                    <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
+                      Add WhatsApp number
+                    </span>
+                  )}
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
+
+              {/* Social links row commented out per user request */}
+              {/* <button
             type="button"
             className={styles.rowItem}
             onClick={openLinksEditor}
@@ -535,75 +535,75 @@ export default function StudioSettingsPage() {
             </div>
           </button> */}
 
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={openBankEditor}
-          >
-            <span className={styles.rowLabel}>Bank Details</span>
-            <div className={styles.rowValueWrap}>
-              {currentShop?.bankDetails?.bankName ? (
-                <span className={styles.rowValue}>
-                  {currentShop.bankDetails.bankName} · {currentShop.bankDetails.accountNumber}
-                </span>
-              ) : (
-                <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
-                  Add bank account for transfers
-                </span>
-              )}
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={openBankEditor}
+              >
+                <span className={styles.rowLabel}>Bank Details</span>
+                <div className={styles.rowValueWrap}>
+                  {currentShop?.bankDetails?.bankName ? (
+                    <span className={styles.rowValue}>
+                      {currentShop.bankDetails.bankName} · {currentShop.bankDetails.accountNumber}
+                    </span>
+                  ) : (
+                    <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
+                      Add bank account for transfers
+                    </span>
+                  )}
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
 
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('address')}
-          >
-            <span className={styles.rowLabel}>Address</span>
-            <div className={styles.rowValueWrap}>
-              {currentShop?.address ? (
-                <span className={styles.rowValue}>{currentShop.address}</span>
-              ) : (
-                <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
-                  Add shop address
-                </span>
-              )}
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('address')}
+              >
+                <span className={styles.rowLabel}>Address</span>
+                <div className={styles.rowValueWrap}>
+                  {currentShop?.address ? (
+                    <span className={styles.rowValue}>{currentShop.address}</span>
+                  ) : (
+                    <span className={`${styles.rowValue} ${styles.rowValuePlaceholder}`}>
+                      Add shop address
+                    </span>
+                  )}
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
 
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('country')}
-          >
-            <span className={styles.rowLabel}>Country</span>
-            <div className={styles.rowValueWrap}>
-              <span className={styles.rowValue}>
-                {currentShop?.country || 'Nigeria'}
-              </span>
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
-            </div>
-          </button>
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('country')}
+              >
+                <span className={styles.rowLabel}>Country</span>
+                <div className={styles.rowValueWrap}>
+                  <span className={styles.rowValue}>
+                    {currentShop?.country || 'Nigeria'}
+                  </span>
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
 
-          <button
-            type="button"
-            className={styles.rowItem}
-            onClick={() => handleOpenEditor('currency')}
-          >
-            <span className={styles.rowLabel}>Currency</span>
-            <div className={styles.rowValueWrap}>
-              <span className={styles.rowValue}>
-                {currencyCode} ({currencySymbol})
-              </span>
-              <Symbol name="chevron_right" size={18} className={styles.chevron} />
+              <button
+                type="button"
+                className={styles.rowItem}
+                onClick={() => handleOpenEditor('currency')}
+              >
+                <span className={styles.rowLabel}>Currency</span>
+                <div className={styles.rowValueWrap}>
+                  <span className={styles.rowValue}>
+                    {currencyCode} ({currencySymbol})
+                  </span>
+                  <Symbol name="chevron_right" size={18} className={styles.chevron} />
+                </div>
+              </button>
             </div>
-          </button>
-        </div>
 
-        {/* Group 2: Business Model Specification (Commented out: defaulting to Bespoke) */}
-        {/* <div className={styles.groupCard}>
+            {/* Group 2: Business Model Specification (Commented out: defaulting to Bespoke) */}
+            {/* <div className={styles.groupCard}>
           <div className={styles.modeGrid}>
             <button
               type="button"
@@ -661,162 +661,162 @@ export default function StudioSettingsPage() {
           </div>
         </div> */}
 
-        {/* Group 3: Capacity & Benchmarks */}
-        <div className={`${styles.groupCard} ${styles.benchmarkCard}`}>
-          <div>
-            <label className={styles.capacityLabel}>
-              Monthly Revenue Goal ({currencySymbol})
-            </label>
-            <Input
-              value={String(targetRevenue)}
-              onChange={(e) => setTargetRevenue(Number(e.target.value.replace(/[^0-9]/g, '')))}
-              placeholder="1000000"
-            />
-            <div className={styles.benchmarkPills}>
-              {REVENUE_BENCHMARKS.map((bm) => (
-                <button
-                  key={bm.value}
-                  type="button"
-                  className={`${styles.benchmarkChip} ${targetRevenue === bm.value ? styles.benchmarkChipActive : ''}`}
-                  onClick={() => {
-                    setTargetRevenue(bm.value);
-                    handleSaveBenchmarks(bm.value, weeklyCap, dailyCap);
-                  }}
-                >
-                  {currencySymbol}{bm.label}
-                </button>
-              ))}
-            </div>
-          </div>
+            {/* Group 3: Capacity & Benchmarks */}
+            <div className={`${styles.groupCard} ${styles.benchmarkCard}`}>
+              <div>
+                <label className={styles.capacityLabel}>
+                  Monthly Revenue Goal ({currencySymbol})
+                </label>
+                <Input
+                  value={String(targetRevenue)}
+                  onChange={(e) => setTargetRevenue(Number(e.target.value.replace(/[^0-9]/g, '')))}
+                  placeholder="1000000"
+                />
+                <div className={styles.benchmarkPills}>
+                  {REVENUE_BENCHMARKS.map((bm) => (
+                    <button
+                      key={bm.value}
+                      type="button"
+                      className={`${styles.benchmarkChip} ${targetRevenue === bm.value ? styles.benchmarkChipActive : ''}`}
+                      onClick={() => {
+                        setTargetRevenue(bm.value);
+                        handleSaveBenchmarks(bm.value, weeklyCap, dailyCap);
+                      }}
+                    >
+                      {currencySymbol}{bm.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-          <div className={styles.capacityGrid}>
-            <div className={styles.capacityCol}>
-              <span className={styles.capacityLabel}>Weekly Garment Cap</span>
-              <div className={styles.stepperRow}>
-                <button
-                  type="button"
-                  className={styles.stepperBtn}
-                  onClick={() => {
-                    const next = Math.max(1, weeklyCap - 1);
-                    setWeeklyCap(next);
-                    handleSaveBenchmarks(targetRevenue, next, dailyCap);
-                  }}
+              <div className={styles.capacityGrid}>
+                <div className={styles.capacityCol}>
+                  <span className={styles.capacityLabel}>Weekly Garment Cap</span>
+                  <div className={styles.stepperRow}>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => {
+                        const next = Math.max(1, weeklyCap - 1);
+                        setWeeklyCap(next);
+                        handleSaveBenchmarks(targetRevenue, next, dailyCap);
+                      }}
+                    >
+                      -
+                    </button>
+                    <span className={styles.stepperVal}>{weeklyCap} / wk</span>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => {
+                        const next = weeklyCap + 1;
+                        setWeeklyCap(next);
+                        handleSaveBenchmarks(targetRevenue, next, dailyCap);
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div className={styles.capacityCol}>
+                  <span className={styles.capacityLabel}>Daily Cutting Cap</span>
+                  <div className={styles.stepperRow}>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => {
+                        const next = Math.max(1, dailyCap - 1);
+                        setDailyCap(next);
+                        handleSaveBenchmarks(targetRevenue, weeklyCap, next);
+                      }}
+                    >
+                      -
+                    </button>
+                    <span className={styles.stepperVal}>{dailyCap} / day</span>
+                    <button
+                      type="button"
+                      className={styles.stepperBtn}
+                      onClick={() => {
+                        const next = dailyCap + 1;
+                        setDailyCap(next);
+                        handleSaveBenchmarks(targetRevenue, weeklyCap, next);
+                      }}
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                <Button
+                  variant="primary"
+                  loading={savingCapacity}
+                  onClick={() => handleSaveBenchmarks(targetRevenue, weeklyCap, dailyCap)}
                 >
-                  -
-                </button>
-                <span className={styles.stepperVal}>{weeklyCap} / wk</span>
-                <button
-                  type="button"
-                  className={styles.stepperBtn}
-                  onClick={() => {
-                    const next = weeklyCap + 1;
-                    setWeeklyCap(next);
-                    handleSaveBenchmarks(targetRevenue, next, dailyCap);
-                  }}
-                >
-                  +
-                </button>
+                  Save Benchmarks
+                </Button>
               </div>
             </div>
 
-            <div className={styles.capacityCol}>
-              <span className={styles.capacityLabel}>Daily Cutting Cap</span>
-              <div className={styles.stepperRow}>
-                <button
-                  type="button"
-                  className={styles.stepperBtn}
-                  onClick={() => {
-                    const next = Math.max(1, dailyCap - 1);
-                    setDailyCap(next);
-                    handleSaveBenchmarks(targetRevenue, weeklyCap, next);
-                  }}
-                >
-                  -
-                </button>
-                <span className={styles.stepperVal}>{dailyCap} / day</span>
-                <button
-                  type="button"
-                  className={styles.stepperBtn}
-                  onClick={() => {
-                    const next = dailyCap + 1;
-                    setDailyCap(next);
-                    handleSaveBenchmarks(targetRevenue, weeklyCap, next);
-                  }}
-                >
-                  +
-                </button>
+            {/* Group 4: Heartbeat & Streaks */}
+            <div className={styles.groupCard}>
+              <div className={styles.toggleRow}>
+                <div className={styles.toggleText}>
+                  <span className={styles.toggleTitle}>Vacation Mode</span>
+                  <p className={styles.toggleHint}>
+                    Pause your daily streak while your shop is closed for holidays or rest.
+                  </p>
+                </div>
+                <label className="toggleSwitch">
+                  <input
+                    type="checkbox"
+                    checked={currentShop?.vacationMode || false}
+                    onChange={async (e) => {
+                      try {
+                        await updateShop({ vacationMode: e.target.checked });
+                        showToast(e.target.checked ? 'Vacation Mode enabled' : 'Vacation Mode disabled');
+                      } catch {
+                        showToast('Failed to update Vacation Mode', 'error');
+                      }
+                    }}
+                  />
+                  <span className="toggleSlider"></span>
+                </label>
+              </div>
+
+              <div className={styles.freezeRow}>
+                <div className={styles.toggleText}>
+                  <span className={styles.toggleTitle}>
+                    Emergency Streak Freezes: {currentShop?.streakFreezes || 0}
+                  </span>
+                  <p className={styles.toggleHint}>
+                    Shields your streak on unplanned workshop disruptions. You also get 2 weekly studio rest days.
+                  </p>
+                </div>
+                {isXpSystemEnabled(currentShop?.businessMode) && (
+                  <Button
+                    variant="secondary"
+                    onClick={async () => {
+                      const xp = currentShop?.xp || 0;
+                      if (xp >= 100) {
+                        try {
+                          await updateShop({ xp: xp - 100, streakFreezes: (currentShop?.streakFreezes || 0) + 1 });
+                          showToast('Acquired 1 emergency Streak Freeze!');
+                        } catch {
+                          showToast('Failed to update streak freezes', 'error');
+                        }
+                      } else {
+                        showToast('You need at least 100 XP to acquire an emergency freeze.', 'error');
+                      }
+                    }}
+                  >
+                    Get Freeze (100 XP)
+                  </Button>
+                )}
               </div>
             </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-            <Button
-              variant="primary"
-              loading={savingCapacity}
-              onClick={() => handleSaveBenchmarks(targetRevenue, weeklyCap, dailyCap)}
-            >
-              Save Benchmarks
-            </Button>
-          </div>
-        </div>
-
-        {/* Group 4: Heartbeat & Streaks */}
-        <div className={styles.groupCard}>
-          <div className={styles.toggleRow}>
-            <div className={styles.toggleText}>
-              <span className={styles.toggleTitle}>Vacation Mode</span>
-              <p className={styles.toggleHint}>
-                Pause your daily streak while your shop is closed for holidays or rest.
-              </p>
-            </div>
-            <label className="toggleSwitch">
-              <input
-                type="checkbox"
-                checked={currentShop?.vacationMode || false}
-                onChange={async (e) => {
-                  try {
-                    await updateShop({ vacationMode: e.target.checked });
-                    showToast(e.target.checked ? 'Vacation Mode enabled' : 'Vacation Mode disabled');
-                  } catch {
-                    showToast('Failed to update Vacation Mode', 'error');
-                  }
-                }}
-              />
-              <span className="toggleSlider"></span>
-            </label>
-          </div>
-
-          <div className={styles.freezeRow}>
-            <div className={styles.toggleText}>
-              <span className={styles.toggleTitle}>
-                Emergency Streak Freezes: {currentShop?.streakFreezes || 0}
-              </span>
-              <p className={styles.toggleHint}>
-                Shields your streak on unplanned workshop disruptions. You also get 2 weekly studio rest days.
-              </p>
-            </div>
-            {isXpSystemEnabled(currentShop?.businessMode) && (
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  const xp = currentShop?.xp || 0;
-                  if (xp >= 100) {
-                    try {
-                      await updateShop({ xp: xp - 100, streakFreezes: (currentShop?.streakFreezes || 0) + 1 });
-                      showToast('Acquired 1 emergency Streak Freeze!');
-                    } catch {
-                      showToast('Failed to update streak freezes', 'error');
-                    }
-                  } else {
-                    showToast('You need at least 100 XP to acquire an emergency freeze.', 'error');
-                  }
-                }}
-              >
-                Get Freeze (100 XP)
-              </Button>
-            )}
-          </div>
-        </div>
           </div>
         </div>
       </div>
@@ -829,16 +829,16 @@ export default function StudioSettingsPage() {
           activeField === 'name'
             ? 'Shop Name'
             : activeField === 'about'
-            ? 'Shop Specialty (About)'
-            : activeField === 'phone'
-            ? 'WhatsApp Business Number'
-            : activeField === 'address'
-            ? 'Shop Address'
-            : activeField === 'country'
-            ? 'Country of Operation'
-            : activeField === 'currency'
-            ? 'Currency'
-            : undefined
+              ? 'Shop Specialty (About)'
+              : activeField === 'phone'
+                ? 'WhatsApp Business Number'
+                : activeField === 'address'
+                  ? 'Shop Address'
+                  : activeField === 'country'
+                    ? 'Country of Operation'
+                    : activeField === 'currency'
+                      ? 'Currency'
+                      : undefined
         }
         variant="modal"
       >
@@ -884,10 +884,10 @@ export default function StudioSettingsPage() {
                 activeField === 'name'
                   ? 'Studio Name'
                   : activeField === 'username'
-                  ? 'Workshop Username / Handle (@)'
-                  : activeField === 'about'
-                  ? 'Specialty / Tagline'
-                  : 'Physical Workshop Address'
+                    ? 'Workshop Username / Handle (@)'
+                    : activeField === 'about'
+                      ? 'Specialty / Tagline'
+                      : 'Physical Workshop Address'
               }
               value={draftValue}
               onChange={(e) => setDraftValue(e.target.value)}
@@ -895,10 +895,10 @@ export default function StudioSettingsPage() {
                 activeField === 'username'
                   ? 'e.g. crownstitches'
                   : activeField === 'about'
-                  ? 'e.g. Master Bespoke Agbada & Senator Tailors'
-                  : activeField === 'address'
-                  ? 'Suite 4, Victoria Island, Lagos'
-                  : 'Studio Name'
+                    ? 'e.g. Master Bespoke Agbada & Senator Tailors'
+                    : activeField === 'address'
+                      ? 'Suite 4, Victoria Island, Lagos'
+                      : 'Studio Name'
               }
               autoFocus
             />
