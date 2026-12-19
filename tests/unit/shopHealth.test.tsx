@@ -128,7 +128,7 @@ function makeRichOrders(): Order[] {
         { status: 'Documented', timestamp: '2026-03-10T10:00:00Z' },
         { status: 'Sewing', timestamp: '2026-03-12T10:00:00Z' },
         { status: 'Ready', timestamp: '2026-03-20T10:00:00Z' },
-        { status: 'Sewing', timestamp: '2026-03-21T10:00:00Z', note: 'Fitting alteration needed' },
+        { status: 'Sewing', timestamp: '2026-03-21T10:00:00Z' },
         { status: 'Delivered', timestamp: '2026-03-25T10:00:00Z' },
       ],
     },

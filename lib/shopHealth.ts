@@ -245,7 +245,8 @@ export function computeShopHealth(
     let highestStageSeen = -1;
 
     for (const entry of history) {
-      const rank = STAGE_ORDER[entry.status];
+      const stageKey = (entry.to ?? (entry as { status?: OrderStatus }).status) as OrderStatus | undefined;
+      const rank = stageKey ? STAGE_ORDER[stageKey] : undefined;
       if (typeof rank === 'number') {
         if (highestStageSeen >= STAGE_ORDER.Ready && rank < STAGE_ORDER.Ready) {
           hadRework = true;
@@ -255,7 +256,8 @@ export function computeShopHealth(
           highestStageSeen = rank;
         }
       }
-      if (entry.note && REWORK_NOTE_REGEX.test(entry.note)) {
+      const entryNote = (entry as { note?: string }).note;
+      if (typeof entryNote === 'string' && REWORK_NOTE_REGEX.test(entryNote)) {
         hadRework = true;
         break;
       }
@@ -518,3 +520,4 @@ export function computeShopHealth(
     },
   };
 }
+
