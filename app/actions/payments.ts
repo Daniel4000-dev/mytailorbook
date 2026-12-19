@@ -18,8 +18,11 @@ import {
   inferIntervalFromAmountKobo,
   isDowngradeToProScheduled,
   normalizePlanTier,
+  normalizeUpgradeSource,
   type PaidTierLevel,
+  type UpgradeTriggerSource,
 } from '@/lib/subscription';
+import { recordSubscriptionEvent } from '@/lib/subscriptionEvents';
 import { validateBillingEnvironment, getBillingEnv } from '@/lib/billing/environment';
 import {
   computeNextPeriodEnd,
@@ -73,8 +76,10 @@ async function resolveOrgBillingShop(admin: ReturnType<typeof createAdminClient>
 export async function initializeSubscription(
   interval: 'monthly' | 'yearly' = 'monthly',
   returnPath: string = '/settings/billing?payment=success',
-  tierLevel: PaidTierLevel = 'pro'
+  tierLevel: PaidTierLevel = 'pro',
+  upgradeSource?: UpgradeTriggerSource | string
 ): Promise<{ authorizationUrl: string; accessCode: string; reference: string; error?: string }> {
+  const normalizedSource = normalizeUpgradeSource(upgradeSource);
   try {
     const supabase = await createClient();
     validateBillingEnvironment();
@@ -159,6 +164,7 @@ export async function initializeSubscription(
         interval,
         business_mode: businessMode,
         tier_level: effectiveTierLevel,
+        upgrade_source: normalizedSource,
       },
     });
 
@@ -204,6 +210,13 @@ export async function initializeSubscription(
         error: data.message || 'Payment initialization failed',
       };
     }
+
+    // Best-effort intent attribution (tracks which paywall gate prompted checkout)
+    await recordSubscriptionEvent(admin, {
+      shopId: billingShop.id,
+      eventType: `upgrade.intent:${normalizedSource}`,
+      status: 'active',
+    });
 
     return {
       authorizationUrl: data.data.authorization_url as string,
@@ -417,6 +430,19 @@ export async function confirmSubscriptionPayment(
       throw new Error(`Could not activate your subscription in our database: ${activateError.message}`);
     }
 
+    // Best-effort upgrade trigger attribution for Admin "Upgrade Drivers" telemetry
+    const convertedSource = normalizeUpgradeSource(
+      typeof verifyData.data.metadata?.upgrade_source === 'string'
+        ? verifyData.data.metadata.upgrade_source
+        : undefined
+    );
+    await recordSubscriptionEvent(admin, {
+      shopId: billingShop.id,
+      eventType: `upgrade.converted:${convertedSource}`,
+      status: 'active',
+      amountKobo: typeof verifyData.data.amount === 'number' ? verifyData.data.amount : undefined,
+    });
+
     // Best-effort clear of migration 0073 tracking column
     await admin
       .from('shops')
@@ -445,8 +471,10 @@ export async function confirmSubscriptionPayment(
  *  subscription for trial_ends_at. Rejects invalid plan placeholders upfront. */
 export async function startFreeTrial(
   interval: 'monthly' | 'yearly' = 'monthly',
-  returnPath: string = '/settings/billing?trial=success'
+  returnPath: string = '/settings/billing?trial=success',
+  upgradeSource?: UpgradeTriggerSource | string
 ): Promise<{ authorizationUrl: string; accessCode: string; reference: string; error?: string }> {
+  const normalizedSource = normalizeUpgradeSource(upgradeSource);
   try {
     const supabase = await createClient();
     validateBillingEnvironment();
@@ -530,6 +558,7 @@ export async function startFreeTrial(
           trial_plan_code: planCode,
           interval,
           business_mode: businessMode,
+          upgrade_source: normalizedSource,
         },
       }),
     });
@@ -544,6 +573,13 @@ export async function startFreeTrial(
         error: data.message || 'Trial initialization failed',
       };
     }
+
+    // Best-effort trial intent attribution
+    await recordSubscriptionEvent(admin, {
+      shopId: billingShop.id,
+      eventType: `upgrade.intent:${normalizedSource}`,
+      status: 'trialing',
+    });
 
     return {
       authorizationUrl: data.data.authorization_url as string,
@@ -655,7 +691,12 @@ export async function confirmFreeTrial(reference: string): Promise<{
       const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
       const businessMode = normalizePlanTier(billingShop.business_mode);
 
-      return await activateTrialFromVerifiedTransaction({
+      const trialSource = normalizeUpgradeSource(
+        typeof verifyData.data.metadata?.upgrade_source === 'string'
+          ? verifyData.data.metadata.upgrade_source
+          : undefined
+      );
+      const trialResult = await activateTrialFromVerifiedTransaction({
         admin,
         shopIdsToUpdate,
         primaryShopId: billingShop.id,
@@ -668,6 +709,16 @@ export async function confirmFreeTrial(reference: string): Promise<{
         interval: verifyData.data.metadata?.interval === 'yearly' ? 'yearly' : 'monthly',
         businessMode,
       });
+
+      if (trialResult.success) {
+        await recordSubscriptionEvent(admin, {
+          shopId: billingShop.id,
+          eventType: `upgrade.converted:${trialSource}`,
+          status: 'trialing',
+          amountKobo: Number(verifyData.data.amount || 0),
+        });
+      }
+      return trialResult;
     } catch (err) {
       await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
       throw err;

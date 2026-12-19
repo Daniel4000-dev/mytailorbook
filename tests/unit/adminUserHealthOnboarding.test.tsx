@@ -3,6 +3,8 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import UserHealthPanel from '@/app/(admin)/admin/active-users/UserHealthPanel';
+import { MAX_SHOP_NAME_LENGTH, onboardingSchema } from '@/lib/validations';
+import { normalizeUpgradeSource } from '@/lib/subscription';
 import type { UserHealthTelemetry } from '@/lib/admin/engagementTypes';
 
 const richHealth: UserHealthTelemetry = {
@@ -105,6 +107,27 @@ const richHealth: UserHealthTelemetry = {
       suggestedWhatsAppText: 'Hello Ikeja Master Tailors!',
     },
   ],
+  upgradeDrivers: [
+    {
+      source: 'ai_notebook_scan',
+      label: 'AI Notebook Scanner Quota',
+      intents: 10,
+      conversions: 6,
+      conversionRatePct: 60,
+    },
+  ],
+  recentUpgrades: [
+    {
+      id: 'ev-1',
+      shopId: 'shop-upgrade-1',
+      shopName: 'Victoria Island Bespoke',
+      orgId: 'org-upgrade-1',
+      source: 'ai_notebook_scan',
+      label: 'AI Notebook Scanner Quota',
+      status: 'trialing',
+      createdAt: '2026-12-18T12:00:00Z',
+    },
+  ],
 };
 
 describe('Admin UserHealthPanel (New User Activation + Established Health)', () => {
@@ -142,7 +165,7 @@ describe('Admin UserHealthPanel (New User Activation + Established Health)', () 
 
     // Switch to Activated & Healthy tabs
     fireEvent.click(screen.getByRole('tab', { name: /Activated/i }));
-    expect(screen.getByText('Lekki Bespoke House')).toBeTruthy();
+    expect(screen.getAllByText('Lekki Bespoke House').length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('tab', { name: /Healthy/i }));
     expect(screen.getByText('Ikeja Master Tailors')).toBeTruthy();
@@ -165,10 +188,33 @@ describe('Admin UserHealthPanel (New User Activation + Established Health)', () 
     );
 
     fireEvent.click(screen.getByRole('tab', { name: /All New/i }));
-    expect(screen.getByText('Lekki Bespoke House')).toBeTruthy();
+    expect(screen.getAllByText('Lekki Bespoke House').length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText('Kano Royal Cuts')).toBeNull();
 
     const waLink = screen.getByRole('link', { name: /WhatsApp/i });
     expect(waLink.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  });
+
+  it('Upgrade Drivers & 60-char Shop Name cap: renders upgrade attribution and rejects >60 char shop names', () => {
+    render(<UserHealthPanel userHealth={richHealth} onTriggerNudge={vi.fn()} />);
+
+    expect(screen.getByText('Upgrade Drivers (What Nudged Users to Pro)')).toBeTruthy();
+    expect(screen.getAllByText('AI Notebook Scanner Quota').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('60%')).toBeTruthy();
+
+    expect(normalizeUpgradeSource('order_limit')).toBe('order_limit');
+    expect(normalizeUpgradeSource('unknown_garbage')).toBe('billing_page');
+
+    const valid = onboardingSchema.safeParse({
+      shopName: 'A'.repeat(MAX_SHOP_NAME_LENGTH),
+      businessMode: 'bespoke',
+    });
+    expect(valid.success).toBe(true);
+
+    const tooLong = onboardingSchema.safeParse({
+      shopName: 'A'.repeat(MAX_SHOP_NAME_LENGTH + 1),
+      businessMode: 'bespoke',
+    });
+    expect(tooLong.success).toBe(false);
   });
 });

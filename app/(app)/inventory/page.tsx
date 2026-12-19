@@ -126,7 +126,7 @@ export default function InventoryPage() {
             description={`Track fabric bolts, satin linings, thread cones, and low-stock restock alerts on Bespoke Pro (₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo).`}
             action={{
               label: 'View Pro Plans',
-              onClick: () => router.push(ROUTES.settingsBilling),
+              onClick: () => router.push(`${ROUTES.settingsBilling}?from=inventory_stockroom`),
             }}
           />
         </div>

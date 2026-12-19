@@ -214,7 +214,8 @@ describe('Bespoke 3-Tier Gating (Free / Pro ₦2,699 / Business ₦5,000)', () =
         expect(mockInitializeSubscription).toHaveBeenCalledWith(
           'monthly',
           '/settings/billing?payment=success',
-          'business'
+          'business',
+          'billing_page'
         );
       });
     });

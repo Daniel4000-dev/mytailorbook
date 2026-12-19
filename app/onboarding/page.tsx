@@ -13,7 +13,7 @@ import { completeOnboarding } from '@/app/auth-actions';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
-import { onboardingSchema, type OnboardingInput } from '@/lib/validations';
+import { MAX_SHOP_NAME_LENGTH, onboardingSchema, type OnboardingInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import Symbol from '@/components/ui/Symbol/Symbol';
@@ -400,6 +400,7 @@ export default function OnboardingPage() {
                       type="text"
                       label="Shop / Brand Name"
                       placeholder="e.g. Savile Row Tailors"
+                      maxLength={MAX_SHOP_NAME_LENGTH}
                       autoFocus
                       {...register('shopName')}
                       onKeyDown={(e) => {
@@ -409,6 +410,24 @@ export default function OnboardingPage() {
                         }
                       }}
                     />
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginTop: '4px',
+                        fontSize: '11.5px',
+                        color:
+                          watchedShopName.length >= MAX_SHOP_NAME_LENGTH
+                            ? '#b45309'
+                            : 'var(--sf-text-tertiary, #64748b)',
+                      }}
+                    >
+                      <span>Shown on receipts and your public storefront</span>
+                      <span>
+                        {watchedShopName.length}/{MAX_SHOP_NAME_LENGTH}
+                      </span>
+                    </div>
                     {errors.shopName && <div className={styles.errorText}>{errors.shopName.message}</div>}
                   </div>
                 </div>

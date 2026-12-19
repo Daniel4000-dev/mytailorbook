@@ -12,6 +12,7 @@ import {
 } from '@/lib/subscription';
 import { isOwnerLikeRole, type AtelierCraftRole } from '@/lib/types';
 import { isXpSystemEnabled, recordServerXpLedger } from '@/lib/xp';
+import { MAX_SHOP_NAME_LENGTH } from '@/lib/validations';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import { APP_CONFIG } from '@/lib/config';
 import { ROUTES } from '@/lib/routes';
@@ -102,10 +103,18 @@ export async function completeOnboarding(
     }
   }
 
+  const cleanShopName = (shopName || '').trim();
+  if (cleanShopName.length < 2) {
+    return { error: 'Shop name is too short' };
+  }
+  if (cleanShopName.length > MAX_SHOP_NAME_LENGTH) {
+    return { error: `Shop name must be ${MAX_SHOP_NAME_LENGTH} characters or less` };
+  }
+
   const isBespoke = (businessMode || 'bespoke') === 'bespoke';
 
   const shopPayload: Record<string, unknown> = {
-    name: shopName,
+    name: cleanShopName,
     onboarding_goal: goal || null,
     business_mode: businessMode || 'bespoke',
     weekly_capacity: weeklyCapacity ? parseInt(weeklyCapacity, 10) : null,

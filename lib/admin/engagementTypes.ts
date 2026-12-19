@@ -196,6 +196,25 @@ export interface EstablishedUserHealthItem {
   suggestedWhatsAppText: string;
 }
 
+export interface UpgradeDriverStat {
+  source: string;
+  label: string;
+  intents: number;
+  conversions: number;
+  conversionRatePct: number;
+}
+
+export interface RecentUpgradeAttribution {
+  id: string;
+  shopId: string;
+  shopName: string;
+  orgId: string;
+  source: string;
+  label: string;
+  status: string;
+  createdAt: string;
+}
+
 export interface UserHealthTelemetry {
   newUsersSummary: {
     totalNew30d: number;
@@ -214,6 +233,8 @@ export interface UserHealthTelemetry {
     dormantCount: number;
   };
   establishedUsers: EstablishedUserHealthItem[];
+  upgradeDrivers?: UpgradeDriverStat[];
+  recentUpgrades?: RecentUpgradeAttribution[];
 }
 
 export interface EngagementTelemetry {

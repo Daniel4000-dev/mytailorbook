@@ -141,7 +141,7 @@ export default function ReportsPage() {
 
   const shiftMonth = (delta: number) => {
     if (!isPro && delta < 0) {
-      router.push(ROUTES.settingsBilling);
+      router.push(`${ROUTES.settingsBilling}?from=reports_history`);
       return;
     }
     setSelectedMonthDate((prev) => {
@@ -348,7 +348,7 @@ export default function ReportsPage() {
                       }`}
                       onClick={() => {
                         if (isLockedForFree) {
-                          router.push(ROUTES.settingsBilling);
+                          router.push(`${ROUTES.settingsBilling}?from=reports_history`);
                           return;
                         }
                         setRange(key);

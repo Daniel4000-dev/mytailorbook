@@ -43,7 +43,7 @@ export default function MessageTemplatesSettingsPage() {
 
   const openNoteEditor = () => {
     if (!isPro) {
-      router.push(ROUTES.settingsBilling);
+      router.push(`${ROUTES.settingsBilling}?from=whatsapp_templates`);
       return;
     }
     setNoteDraft(currentShop?.outreachTemplate || `Hi {name}, thought you'd love this style!`);
@@ -64,7 +64,7 @@ export default function MessageTemplatesSettingsPage() {
 
   const openEventPhotoEditor = () => {
     if (!isPro) {
-      router.push(ROUTES.settingsBilling);
+      router.push(`${ROUTES.settingsBilling}?from=whatsapp_templates`);
       return;
     }
     setEventPhotoDraft(currentShop?.eventPhotoTemplate || DEFAULT_EVENT_PHOTO_MESSAGE);
@@ -85,7 +85,7 @@ export default function MessageTemplatesSettingsPage() {
 
   const openStageSheet = (stage: OrderStatus) => {
     if (!isPro) {
-      router.push(ROUTES.settingsBilling);
+      router.push(`${ROUTES.settingsBilling}?from=whatsapp_templates`);
       return;
     }
     setActiveStage(stage);

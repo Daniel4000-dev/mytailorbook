@@ -61,8 +61,14 @@ export const customerSchema = z.object({
 
 export type CustomerInput = z.infer<typeof customerSchema>;
 
+export const MAX_SHOP_NAME_LENGTH = 60;
+
 export const onboardingSchema = z.object({
-  shopName: z.string().min(2, "Shop name is too short"),
+  shopName: z
+    .string()
+    .trim()
+    .min(2, 'Shop name is too short')
+    .max(MAX_SHOP_NAME_LENGTH, `Shop name must be ${MAX_SHOP_NAME_LENGTH} characters or less`),
   name: z.string().optional(),
   goal: z.string().optional(),
   businessMode: z.enum(['bespoke', 'rtw', 'hybrid']),

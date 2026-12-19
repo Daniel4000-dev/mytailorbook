@@ -532,7 +532,7 @@ export default function StaffSettingsPage() {
                     <button
                       type="button"
                       className={styles.guideBtn}
-                      onClick={() => router.push(ROUTES.settingsBilling)}
+                      onClick={() => router.push(`${ROUTES.settingsBilling}?from=staff_seats`)}
                     >
                       Business
                     </button>
@@ -597,7 +597,7 @@ export default function StaffSettingsPage() {
                 <button
                   type="button"
                   className={styles.guideBtn}
-                  onClick={() => router.push(ROUTES.settingsBilling)}
+                  onClick={() => router.push(`${ROUTES.settingsBilling}?from=staff_seats`)}
                 >
                   Business
                 </button>
@@ -1105,7 +1105,7 @@ export default function StaffSettingsPage() {
             variant="primary"
             onClick={() => {
               setIsUpsellOpen(false);
-              router.push(ROUTES.settingsBilling);
+              router.push(`${ROUTES.settingsBilling}?from=staff_seats`);
             }}
           >
             View Plans

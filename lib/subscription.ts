@@ -725,3 +725,39 @@ export async function isOrgPremiumByOrgId(supabase: AnySupabaseClient, orgId: st
 
   return hasActiveProAccess(anyShop);
 }
+
+/**
+ * Canonical attribution sources explaining which feature gate or limit
+ * nudged a workshop to start a Pro/Business trial or checkout.
+ */
+export type UpgradeTriggerSource =
+  | 'order_limit'
+  | 'ai_notebook_scan'
+  | 'ai_voice_capture'
+  | 'reports_history'
+  | 'inventory_stockroom'
+  | 'whatsapp_templates'
+  | 'staff_seats'
+  | 'billing_page';
+
+export const UPGRADE_TRIGGER_LABELS: Record<UpgradeTriggerSource, string> = {
+  order_limit: 'Monthly Order Limit',
+  ai_notebook_scan: 'AI Notebook Scanner Quota',
+  ai_voice_capture: 'AI Voice Measurements Quota',
+  reports_history: 'Reports & History Gate',
+  inventory_stockroom: 'Materials Stockroom Gate',
+  whatsapp_templates: 'Custom WhatsApp Templates',
+  staff_seats: 'Staff Seats Limit',
+  billing_page: 'Direct Billing Page',
+};
+
+const VALID_UPGRADE_SOURCES = new Set<string>(Object.keys(UPGRADE_TRIGGER_LABELS));
+
+export function normalizeUpgradeSource(raw?: string | null): UpgradeTriggerSource {
+  const cleaned = (raw || '').trim().toLowerCase();
+  if (VALID_UPGRADE_SOURCES.has(cleaned)) {
+    return cleaned as UpgradeTriggerSource;
+  }
+  return 'billing_page';
+}
+

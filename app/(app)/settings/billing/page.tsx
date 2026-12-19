@@ -218,12 +218,14 @@ export default function BillingSettingsPage() {
     }
   };
 
+  const upgradeSource = searchParams.get('from') || 'billing_page';
+
   const handleUpgrade = (
     interval: 'monthly' | 'yearly' = 'monthly',
     tierLevel: PaidTierLevel = 'pro'
   ) => {
     setUpgrading(true);
-    initializeSubscription(interval, '/settings/billing?payment=success', tierLevel)
+    initializeSubscription(interval, '/settings/billing?payment=success', tierLevel, upgradeSource)
       .then((res) => {
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Upgrade failed', 'error');
@@ -240,7 +242,7 @@ export default function BillingSettingsPage() {
 
   const handleStartTrial = (interval: 'monthly' | 'yearly' = 'monthly') => {
     setUpgrading(true);
-    startFreeTrial(interval)
+    startFreeTrial(interval, '/settings/billing?trial=success', upgradeSource)
       .then((res) => {
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Could not start trial', 'error');

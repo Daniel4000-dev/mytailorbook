@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPlatformSettings } from './platformSettings';
+import { UPGRADE_TRIGGER_LABELS, normalizeUpgradeSource } from '@/lib/subscription';
 import type {
   EngagementTelemetry,
   LiveCraftAction,
@@ -17,6 +18,8 @@ import type {
   FeatureUsageTelemetry,
   NewUserOnboardingItem,
   EstablishedUserHealthItem,
+  UpgradeDriverStat,
+  RecentUpgradeAttribution,
   UserHealthTelemetry,
 } from './engagementTypes';
 
@@ -162,6 +165,7 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       { data: allCataloguesMeta },
       recentAiScansRes,
       allStaffProfilesRes,
+      upgradeEventsRes,
     ] = await Promise.all([
       admin
         .from('audit_log')
@@ -274,10 +278,24 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
           return [];
         }
       })(),
+      (async () => {
+        try {
+          const res = await admin
+            .from('subscription_events')
+            .select('id, shop_id, org_id, event_type, status, created_at')
+            .like('event_type', 'upgrade.%')
+            .order('created_at', { ascending: false })
+            .limit(400);
+          return res.data || [];
+        } catch {
+          return [];
+        }
+      })(),
     ]);
 
     const recentAiScans = Array.isArray(recentAiScansRes) ? recentAiScansRes : [];
     const allStaffProfiles = Array.isArray(allStaffProfilesRes) ? allStaffProfilesRes : [];
+    const upgradeEvents = Array.isArray(upgradeEventsRes) ? upgradeEventsRes : [];
 
     // Count non-owner active staff per org so general Live Craft shows "Solo" vs "N staff"
     const staffCountByOrg = new Map<string, number>();
@@ -1100,6 +1118,51 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
         b.totalOrders - a.totalOrders
     );
 
+    const driverBuckets = new Map<string, { intents: number; conversions: number }>();
+    const recentUpgrades: RecentUpgradeAttribution[] = [];
+
+    for (const ev of upgradeEvents) {
+      const rawType = String(ev.event_type || '');
+      const isIntent = rawType.startsWith('upgrade.intent:');
+      const isConverted = rawType.startsWith('upgrade.converted:');
+      if (!isIntent && !isConverted) continue;
+      const rawSource = rawType.split(':')[1] || 'billing_page';
+      const source = normalizeUpgradeSource(rawSource);
+      const bucket = driverBuckets.get(source) || { intents: 0, conversions: 0 };
+      if (isIntent) bucket.intents += 1;
+      if (isConverted) {
+        bucket.conversions += 1;
+        const matchedShop = shopMap.get(ev.shop_id);
+        if (recentUpgrades.length < 15) {
+          recentUpgrades.push({
+            id: ev.id,
+            shopId: ev.shop_id,
+            shopName: matchedShop?.name || 'Tailor Workshop',
+            orgId: ev.org_id || matchedShop?.org_id || ev.shop_id,
+            source,
+            label: UPGRADE_TRIGGER_LABELS[source],
+            status: ev.status || 'active',
+            createdAt: ev.created_at,
+          });
+        }
+      }
+      driverBuckets.set(source, bucket);
+    }
+
+    const upgradeDrivers: UpgradeDriverStat[] = Array.from(driverBuckets.entries())
+      .map(([source, counts]) => {
+        const key = normalizeUpgradeSource(source);
+        const denom = Math.max(counts.intents, counts.conversions);
+        return {
+          source: key,
+          label: UPGRADE_TRIGGER_LABELS[key],
+          intents: counts.intents,
+          conversions: counts.conversions,
+          conversionRatePct: denom > 0 ? Math.round((counts.conversions / denom) * 100) : 0,
+        };
+      })
+      .sort((a, b) => b.conversions - a.conversions || b.intents - a.intents);
+
     const newWithCustomers = newUsers.filter((u) => u.hasCustomers).length;
     const newWithOrders = newUsers.filter((u) => u.hasOrders).length;
     const newActivated = newUsers.filter((u) => u.activationStage === 'activated').length;
@@ -1121,6 +1184,8 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
         dormantCount: establishedUsers.filter((u) => u.healthStatus === 'dormant').length,
       },
       establishedUsers,
+      upgradeDrivers,
+      recentUpgrades,
     };
 
     // 12. All Shops Lookup for Admin Pairings & Quick Controls

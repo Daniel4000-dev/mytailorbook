@@ -533,7 +533,7 @@ export default function ScanNotebookSheet({
                     </span>
                   </div>
                   {!quota.canCapture && quota.tier === 'free' && (
-                    <Link href="/settings/billing" className={styles.quotaUpgradeBtn}>
+                    <Link href="/settings/billing?from=ai_notebook_scan" className={styles.quotaUpgradeBtn}>
                       Upgrade to Pro
                     </Link>
                   )}
@@ -648,7 +648,7 @@ export default function ScanNotebookSheet({
                   {quota && !quota.canCapture && (
                     <div className={styles.quotaFallbackRow}>
                       {quota.tier === 'free' && (
-                        <Link href="/settings/billing" className={styles.primaryBtn}>
+                        <Link href="/settings/billing?from=ai_notebook_scan" className={styles.primaryBtn}>
                           Upgrade to Pro (20/day)
                         </Link>
                       )}

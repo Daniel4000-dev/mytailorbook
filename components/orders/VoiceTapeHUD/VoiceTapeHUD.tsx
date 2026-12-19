@@ -237,7 +237,7 @@ export default function VoiceTapeHUD({
               : `Daily Smart Capture limit (${aiQuota.dailyLimit}/day) reached — using Standard Mic (resets in 24h).`}
           </span>
           {aiQuota.tier === 'free' && (
-            <Link href="/settings/billing" className={styles.quotaUpgradeLink}>
+            <Link href="/settings/billing?from=ai_voice_capture" className={styles.quotaUpgradeLink}>
               Upgrade to Pro
             </Link>
           )}

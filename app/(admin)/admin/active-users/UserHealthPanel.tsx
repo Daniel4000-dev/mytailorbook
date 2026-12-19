@@ -397,6 +397,97 @@ export default function UserHealthPanel({
           </div>
         )}
       </section>
+
+      {/* ── COHORT 3: UPGRADE DRIVERS (WHAT NUDGED USERS TO PRO/BUSINESS) ── */}
+      <section className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <div>
+            <h3 className={styles.sectionTitle}>Upgrade Drivers (What Nudged Users to Pro)</h3>
+            <p className={styles.sectionSub}>
+              Tracks which feature limit or gate prompted workshops to start a trial or paid subscription.
+            </p>
+          </div>
+        </div>
+
+        {!userHealth?.upgradeDrivers || userHealth.upgradeDrivers.length === 0 ? (
+          <div className={styles.emptyBox}>
+            No attributed upgrade events recorded yet. Triggers will populate automatically as shops hit Pro gates or start checkout.
+          </div>
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Trigger Point</th>
+                  <th>Checkout Starts</th>
+                  <th>Completed Upgrades</th>
+                  <th>Conversion</th>
+                </tr>
+              </thead>
+              <tbody>
+                {userHealth.upgradeDrivers.map((d) => (
+                  <tr key={d.source}>
+                    <td>
+                      <strong>{d.label}</strong>
+                      <span className={styles.subLine}>{d.source}</span>
+                    </td>
+                    <td>{d.intents}</td>
+                    <td>
+                      <strong>{d.conversions}</strong>
+                    </td>
+                    <td>
+                      <span
+                        className={`${styles.statusBadge} ${
+                          d.conversionRatePct >= 40 ? styles.badgeActivated : styles.badgeSteady
+                        }`}
+                      >
+                        {d.conversionRatePct}%
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {userHealth?.recentUpgrades && userHealth.recentUpgrades.length > 0 && (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th>Recent Converted Shop</th>
+                  <th>Nudged By</th>
+                  <th>Plan State</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {userHealth.recentUpgrades.map((u) => (
+                  <tr key={u.id}>
+                    <td>
+                      <Link href={`${ROUTES.admin}/organizations/${u.orgId}`} className={styles.shopLink}>
+                        {u.shopName}
+                      </Link>
+                    </td>
+                    <td>
+                      <span className={`${styles.statusBadge} ${styles.badgeSteady}`}>{u.label}</span>
+                    </td>
+                    <td>{u.status}</td>
+                    <td>
+                      {new Date(u.createdAt).toLocaleDateString('en-NG', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { initializeSubscription, startFreeTrial } from '@/app/actions/payments';
 import {
   TRIAL_VERIFICATION_AMOUNT_NGN,
   getTierPricing,
+  type UpgradeTriggerSource,
 } from '@/lib/subscription';
 import { formatCurrency } from '@/lib/formatters';
 import styles from './UpgradeModal.module.css';
@@ -19,6 +20,7 @@ export interface UpgradeModalProps {
   title?: string;
   reason?: string;
   returnPath?: string;
+  upgradeSource?: UpgradeTriggerSource;
   onBeforeRedirect?: () => void;
 }
 
@@ -28,6 +30,7 @@ export default function UpgradeModal({
   title = 'Unlock Unlimited Orders',
   reason = "You have reached your free plan's monthly order limit. Upgrade your workshop to keep creating bespoke orders without interruption.",
   returnPath = '/orders/new?payment=success',
+  upgradeSource = 'order_limit',
   onBeforeRedirect,
 }: UpgradeModalProps) {
   const { currentShop } = useData();
@@ -53,7 +56,7 @@ export default function UpgradeModal({
         const trialReturnPath = returnPath.includes('payment=success')
           ? returnPath.replace('payment=success', 'trial=success')
           : returnPath;
-        const res = await startFreeTrial(billingInterval, trialReturnPath);
+        const res = await startFreeTrial(billingInterval, trialReturnPath, upgradeSource);
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Could not start trial', 'error');
           setUpgrading(false);
@@ -61,7 +64,7 @@ export default function UpgradeModal({
         }
         window.location.href = res.authorizationUrl;
       } else {
-        const res = await initializeSubscription(billingInterval, returnPath);
+        const res = await initializeSubscription(billingInterval, returnPath, 'pro', upgradeSource);
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Upgrade initialization failed', 'error');
           setUpgrading(false);

@@ -217,7 +217,7 @@ describe('Free Tier Anti-Nag & Strict Boundary Enforcement', () => {
 
     // Attempting to access Pro-only "All Time" history redirects to billing rather than exposing full history
     fireEvent.click(screen.getByRole('button', { name: 'All Time' }));
-    expect(mockPush).toHaveBeenCalledWith('/settings/billing');
+    expect(mockPush).toHaveBeenCalledWith('/settings/billing?from=reports_history');
   });
 
   it('State 3 (Zero Beyond-Free Advantages): Free users are blocked from Pro Materials Stockroom and Custom WhatsApp Templates', () => {
@@ -254,7 +254,7 @@ describe('Free Tier Anti-Nag & Strict Boundary Enforcement', () => {
     };
     render(<MessageTemplatesSettingsPage />);
     fireEvent.click(screen.getByRole('button', { name: /Reach-Out Note Template/i }));
-    expect(mockPush).toHaveBeenCalledWith('/settings/billing');
+    expect(mockPush).toHaveBeenCalledWith('/settings/billing?from=whatsapp_templates');
     expect(mockUpdateShop).not.toHaveBeenCalled();
   });
 });

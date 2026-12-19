@@ -27,6 +27,7 @@ import {
 } from '@/lib/currency';
 import SettingsSkeleton from '../_components/SettingsSkeleton';
 import { ROUTES } from '@/lib/routes';
+import { MAX_SHOP_NAME_LENGTH } from '@/lib/validations';
 import { isXpSystemEnabled } from '@/lib/xp';
 import PhotoLightbox from '@/components/ui/PhotoLightbox/PhotoLightbox';
 import styles from './page.module.css';
@@ -890,6 +891,7 @@ export default function StudioSettingsPage() {
                       : 'Physical Workshop Address'
               }
               value={draftValue}
+              maxLength={activeField === 'name' ? MAX_SHOP_NAME_LENGTH : undefined}
               onChange={(e) => setDraftValue(e.target.value)}
               placeholder={
                 activeField === 'username'
@@ -905,7 +907,8 @@ export default function StudioSettingsPage() {
           )}
 
           <p className={styles.sheetHelp}>
-            {activeField === 'name' && 'Shown on receipts, invoices, and your public customer portal.'}
+            {activeField === 'name' &&
+              `Shown on receipts, invoices, and your public customer portal (${draftValue.length}/${MAX_SHOP_NAME_LENGTH} characters).`}
             {activeField === 'username' && 'Your unique handle for your public studio lookbook and client link.'}
             {activeField === 'about' && 'Appears under your studio name on lookbooks and client quotes.'}
             {activeField === 'phone' && 'Used for client communications and invoice headers.'}
