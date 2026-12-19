@@ -245,8 +245,7 @@ export function computeShopHealth(
     let highestStageSeen = -1;
 
     for (const entry of history) {
-      const stageKey = (entry.to ?? (entry as { status?: OrderStatus }).status) as OrderStatus | undefined;
-      const rank = stageKey ? STAGE_ORDER[stageKey] : undefined;
+      const rank = STAGE_ORDER[entry.status];
       if (typeof rank === 'number') {
         if (highestStageSeen >= STAGE_ORDER.Ready && rank < STAGE_ORDER.Ready) {
           hadRework = true;
@@ -519,4 +518,3 @@ export function computeShopHealth(
     },
   };
 }
-
