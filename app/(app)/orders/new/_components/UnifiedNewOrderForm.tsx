@@ -65,10 +65,22 @@ const formatInputWithCommas = (val: string | number | undefined | null) => {
   return Math.min(parsed, MAX_ORDER_AMOUNT).toLocaleString('en-US');
 };
 
+export type CustomBaseTemplate = 'top_trouser' | 'gown' | 'top_only' | 'skirt_blouse' | 'default';
+
+const CUSTOM_BASE_TEMPLATES: { id: CustomBaseTemplate; label: string; styleKey: string | null }[] = [
+  { id: 'top_trouser', label: 'Top & Trouser', styleKey: 'Senator' },
+  { id: 'gown', label: 'Gown / Dress', styleKey: 'Ankara Gown' },
+  { id: 'top_only', label: 'Top / Shirt', styleKey: 'Ankara Shirt' },
+  { id: 'skirt_blouse', label: 'Skirt & Blouse', styleKey: 'Skirt & Blouse' },
+  { id: 'default', label: 'Standard', styleKey: null },
+];
+
 export interface GarmentDraft {
   id: string;
   styleName: string;
   isCustomStyle?: boolean;
+  customBaseTemplate?: CustomBaseTemplate;
+  saveCustomStyleToShop?: boolean;
   price: string;
   measures: Record<string, string>;
   measurementNotes: string;
@@ -99,6 +111,7 @@ export default function UnifiedNewOrderForm() {
     updateCustomerStyleProfile,
     updateCustomerMeasurements,
     updateCustomerProfile,
+    updateShop,
     isLoaded,
     refreshShop,
   } = useData();
@@ -433,11 +446,21 @@ export default function UnifiedNewOrderForm() {
     styleName: string,
     sleeveVariant: 'long' | 'short' | 'three_quarter' = 'long',
     bottomVariant: 'full' | 'short' = 'full',
-    extraPointKeys: string[] = []
+    extraPointKeys: string[] = [],
+    customBaseTemplate?: CustomBaseTemplate
   ): StyleMeasurePoint[] => {
     let basePoints: StyleMeasurePoint[] = [];
+    const templateDef = customBaseTemplate
+      ? CUSTOM_BASE_TEMPLATES.find((t) => t.id === customBaseTemplate)
+      : undefined;
+    const templatePoints = templateDef?.styleKey
+      ? STYLE_MEASUREMENTS[templateDef.styleKey]?.points
+      : undefined;
+
     if (!styleName) {
-      basePoints = [...DEFAULT_POINTS];
+      basePoints = templatePoints && templatePoints.length > 0
+        ? templatePoints.map((p) => ({ ...p }))
+        : [...DEFAULT_POINTS];
     } else {
       const spec = STYLE_MEASUREMENTS[styleName];
       if (spec && spec.points.length > 0) {
@@ -452,6 +475,8 @@ export default function UnifiedNewOrderForm() {
             gx: 0,
             gy: 0,
           }));
+        } else if (templatePoints && templatePoints.length > 0) {
+          basePoints = templatePoints.map((p) => ({ ...p }));
         } else {
           basePoints = [...DEFAULT_POINTS];
         }
@@ -625,8 +650,18 @@ export default function UnifiedNewOrderForm() {
     const finalStyle = isCurrentlySelected ? '' : newStyle;
     const finalIsCustom = isCurrentlySelected ? false : isCustom;
 
+    const defaultTemplate: CustomBaseTemplate =
+      selectedCustomer?.gender === 'female' ? 'gown' : 'top_trouser';
+    const nextTemplate = finalIsCustom ? (current?.customBaseTemplate ?? defaultTemplate) : undefined;
+
     const { measures, isFitLoaded, notes } = loadFitForStyle(selectedCustomer, finalStyle);
-    const spec = getSpecPointsForStyle(finalStyle, current?.sleeveVariant, current?.bottomVariant, current?.extraPointKeys);
+    const spec = getSpecPointsForStyle(
+      finalStyle,
+      current?.sleeveVariant,
+      current?.bottomVariant,
+      current?.extraPointKeys,
+      nextTemplate
+    );
     const filledCount = spec.filter((pt) => Boolean(measures[pt.key] && parseFloat(measures[pt.key]) > 0)).length;
     const isComplete = spec.length > 0 && filledCount === spec.length;
 
@@ -638,6 +673,8 @@ export default function UnifiedNewOrderForm() {
     updateGarment(garmentId, {
       styleName: finalStyle,
       isCustomStyle: finalIsCustom,
+      customBaseTemplate: nextTemplate,
+      saveCustomStyleToShop: finalIsCustom ? (current?.saveCustomStyleToShop ?? true) : undefined,
       price: finalPrice,
       measures,
       isFitLoaded,
@@ -1557,6 +1594,39 @@ export default function UnifiedNewOrderForm() {
         }
       }
 
+      // Seamlessly remember any newly created custom styles in the workshop's reusable styles list
+      if (currentShop && updateShop) {
+        const existingCustom = currentShop.customStyles || [];
+        const existingNames = new Set(existingCustom.map((s) => s.name.trim().toLowerCase()));
+        const toRemember = garments.filter(
+          (g) =>
+            g.isCustomStyle &&
+            g.saveCustomStyleToShop !== false &&
+            g.styleName.trim().length >= 2 &&
+            !existingNames.has(g.styleName.trim().toLowerCase()) &&
+            !STYLE_MEASUREMENTS[g.styleName.trim()]
+        );
+        if (toRemember.length > 0) {
+          const addedEntries = toRemember.map((g) => {
+            const pts = getSpecPointsForStyle(
+              g.styleName.trim(),
+              g.sleeveVariant,
+              g.bottomVariant,
+              g.extraPointKeys,
+              g.customBaseTemplate
+            );
+            const parsedPrice = g.price ? parseInt(g.price.replace(/,/g, ''), 10) : undefined;
+            return {
+              name: g.styleName.trim(),
+              gender: activeCustomer.gender,
+              ...(parsedPrice && parsedPrice > 0 ? { basePrice: parsedPrice } : {}),
+              measurementFields: pts.map((pt) => ({ id: pt.key, label: pt.label })),
+            };
+          });
+          await updateShop({ customStyles: [...existingCustom, ...addedEntries] }).catch(() => {});
+        }
+      }
+
       const firstOrderId = createdIds?.[0] || '';
       const savedOffline = Boolean(firstOrderId && isOrderPendingOffline(firstOrderId));
 
@@ -2026,7 +2096,8 @@ export default function UnifiedNewOrderForm() {
             garment.styleName,
             garment.sleeveVariant,
             garment.bottomVariant,
-            garment.extraPointKeys
+            garment.extraPointKeys,
+            garment.customBaseTemplate
           );
           const isMultiple = garments.length > 1;
 
@@ -2220,7 +2291,7 @@ export default function UnifiedNewOrderForm() {
                   );
                 })()}
 
-                {/* Inline Custom Style Name Input */}
+                {/* Inline Custom Style Builder */}
                 {garment.isCustomStyle && (
                   <div className={styles.customStyleBox}>
                     <label className={styles.label}>Custom Outfit / Garment Name</label>
@@ -2232,6 +2303,36 @@ export default function UnifiedNewOrderForm() {
                       onChange={(e) => updateGarment(garment.id, { styleName: e.target.value })}
                       autoFocus
                     />
+
+                    <div className={styles.customTemplateBlock}>
+                      <span className={styles.customTemplateLabel}>Measurement Template</span>
+                      <div className={styles.customTemplateRow}>
+                        {CUSTOM_BASE_TEMPLATES.map((tpl) => {
+                          const isActive = (garment.customBaseTemplate ?? 'default') === tpl.id;
+                          return (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              className={`${styles.customTemplatePill} ${isActive ? styles.customTemplatePillActive : ''}`}
+                              onClick={() => updateGarment(garment.id, { customBaseTemplate: tpl.id })}
+                            >
+                              {tpl.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <label className={styles.customSaveToggle}>
+                      <input
+                        type="checkbox"
+                        checked={garment.saveCustomStyleToShop !== false}
+                        onChange={(e) =>
+                          updateGarment(garment.id, { saveCustomStyleToShop: e.target.checked })
+                        }
+                      />
+                      <span>Save to my workshop styles for future orders</span>
+                    </label>
                   </div>
                 )}
               </section>
@@ -2514,15 +2615,12 @@ export default function UnifiedNewOrderForm() {
                         })}
                       </div>
 
-                      {/* + Add a measurement point */}
+                      {/* + Add a measurement point (single clean control) */}
                       {extraAvailablePoints.length > 0 && (
                         <div className={styles.addPointWrap}>
-                          <label htmlFor={`add-point-${garment.id}`} className={styles.addPointLabel}>
-                            <Symbol name="add" size={14} />
-                            <span>Add extra measurement</span>
-                          </label>
                           <select
                             id={`add-point-${garment.id}`}
+                            aria-label="Add extra measurement"
                             className={styles.addPointSelect}
                             value=""
                             onChange={(e) => {
@@ -2532,7 +2630,7 @@ export default function UnifiedNewOrderForm() {
                             }}
                           >
                             <option value="" disabled>
-                              + Add measurement point (Cap size, Knee, Lap...)
+                              + Add extra measurement (Cap size, Knee, Lap...)
                             </option>
                             {extraAvailablePoints.map((p) => (
                               <option key={p.key} value={p.key}>
