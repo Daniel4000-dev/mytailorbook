@@ -125,11 +125,11 @@ function makeRichOrders(): Order[] {
       updatedAt: '2026-03-25T10:00:00Z',
       dueDate: '2026-03-26T10:00:00Z',
       statusHistory: [
-        { status: 'Documented', timestamp: '2026-03-10T10:00:00Z' },
-        { status: 'Sewing', timestamp: '2026-03-12T10:00:00Z' },
-        { status: 'Ready', timestamp: '2026-03-20T10:00:00Z' },
-        { status: 'Sewing', timestamp: '2026-03-21T10:00:00Z' },
-        { status: 'Delivered', timestamp: '2026-03-25T10:00:00Z' },
+        { from: null, to: 'Documented', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-10T10:00:00Z' },
+        { from: 'Documented', to: 'Sewing', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-12T10:00:00Z' },
+        { from: 'Sewing', to: 'Ready', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-20T10:00:00Z' },
+        { from: 'Ready', to: 'Sewing', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-21T10:00:00Z' },
+        { from: 'Sewing', to: 'Delivered', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-25T10:00:00Z' },
       ],
     },
     // Ghost client 2 (75 days quiet, delivered paid)
@@ -147,9 +147,9 @@ function makeRichOrders(): Order[] {
       updatedAt: '2026-03-30T10:00:00Z',
       dueDate: '2026-04-01T10:00:00Z',
       statusHistory: [
-        { status: 'Documented', timestamp: '2026-03-15T10:00:00Z' },
-        { status: 'Sewing', timestamp: '2026-03-17T10:00:00Z' },
-        { status: 'Delivered', timestamp: '2026-03-30T10:00:00Z' },
+        { from: null, to: 'Documented', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-15T10:00:00Z' },
+        { from: 'Documented', to: 'Sewing', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-17T10:00:00Z' },
+        { from: 'Sewing', to: 'Delivered', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-03-30T10:00:00Z' },
       ],
     },
     // Active overdue order in Sewing (low deposit 20%)
@@ -167,9 +167,9 @@ function makeRichOrders(): Order[] {
       updatedAt: '2026-06-05T10:00:00Z',
       dueDate: '2026-06-10T10:00:00Z',
       statusHistory: [
-        { status: 'Documented', timestamp: '2026-06-01T10:00:00Z' },
-        { status: 'Cutting', timestamp: '2026-06-02T10:00:00Z' },
-        { status: 'Sewing', timestamp: '2026-06-03T10:00:00Z' },
+        { from: null, to: 'Documented', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-01T10:00:00Z' },
+        { from: 'Documented', to: 'Cutting', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-02T10:00:00Z' },
+        { from: 'Cutting', to: 'Sewing', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-03T10:00:00Z' },
       ],
     },
     {
@@ -186,8 +186,8 @@ function makeRichOrders(): Order[] {
       updatedAt: '2026-06-11T10:00:00Z',
       dueDate: '2026-06-22T10:00:00Z',
       statusHistory: [
-        { status: 'Documented', timestamp: '2026-06-10T10:00:00Z' },
-        { status: 'Cutting', timestamp: '2026-06-11T10:00:00Z' },
+        { from: null, to: 'Documented', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-10T10:00:00Z' },
+        { from: 'Documented', to: 'Cutting', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-11T10:00:00Z' },
       ],
     },
     {
@@ -204,8 +204,8 @@ function makeRichOrders(): Order[] {
       updatedAt: '2026-06-08T10:00:00Z',
       dueDate: '2026-06-20T10:00:00Z',
       statusHistory: [
-        { status: 'Documented', timestamp: '2026-06-01T10:00:00Z' },
-        { status: 'Ready', timestamp: '2026-06-08T10:00:00Z' },
+        { from: null, to: 'Documented', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-01T10:00:00Z' },
+        { from: 'Documented', to: 'Ready', changedBy: 'owner-1', changedByName: 'Master Tailor', timestamp: '2026-06-08T10:00:00Z' },
       ],
     },
   ];

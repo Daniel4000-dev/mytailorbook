@@ -315,8 +315,11 @@ export function computeShopHealth(
 
     const history = Array.isArray(o.statusHistory) ? o.statusHistory : [];
     const sorted = [...history]
-      .map((h) => ({ status: h.status, ms: parseSafeTime(h.timestamp) }))
-      .filter((h): h is { status: OrderStatus; ms: number } => h.ms !== null)
+      .map((h) => ({
+        status: (h.to ?? (h as unknown as { status?: OrderStatus }).status) as OrderStatus | undefined,
+        ms: parseSafeTime(h.timestamp),
+      }))
+      .filter((h): h is { status: OrderStatus; ms: number } => Boolean(h.status) && h.ms !== null)
       .sort((a, b) => a.ms - b.ms);
 
     if (sorted.length > 0) {
