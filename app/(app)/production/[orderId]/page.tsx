@@ -1918,6 +1918,66 @@ export default function OrderDetailPage() {
                         onChange={(e) => handleToggleTrackingLink(e.target.checked)}
                       />
                     </label>
+                    {order.status !== 'Delivered' && (
+                      <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--sf-border-light)' }}>
+                        <span className={styles.capsLabel}>Customer Fitting Request Window</span>
+                        <p style={{ margin: '4px 0 10px', fontSize: 12, color: 'var(--sf-text-secondary)' }}>
+                          Control which dates the client can pick when requesting a fitting on their tracking link.
+                        </p>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--sf-text-secondary)' }}>
+                            <span>Earliest Date</span>
+                            <input
+                              type="date"
+                              value={typeof order.metadata?.fittingWindowStart === 'string' ? order.metadata.fittingWindowStart : ''}
+                              onChange={async (e) => {
+                                const val = e.target.value || undefined;
+                                await updateOrder(order.id, {
+                                  metadata: {
+                                    ...(order.metadata || {}),
+                                    fittingWindowStart: val,
+                                  },
+                                });
+                                showToast('Fitting window updated', 'success');
+                              }}
+                              style={{
+                                padding: '7px 9px',
+                                borderRadius: 8,
+                                border: '1px solid var(--sf-border)',
+                                background: 'var(--sf-bg-surface)',
+                                color: 'var(--sf-text-primary)',
+                                fontSize: 12.5,
+                              }}
+                            />
+                          </label>
+                          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--sf-text-secondary)' }}>
+                            <span>Latest Date</span>
+                            <input
+                              type="date"
+                              value={typeof order.metadata?.fittingWindowEnd === 'string' ? order.metadata.fittingWindowEnd : ''}
+                              onChange={async (e) => {
+                                const val = e.target.value || undefined;
+                                await updateOrder(order.id, {
+                                  metadata: {
+                                    ...(order.metadata || {}),
+                                    fittingWindowEnd: val,
+                                  },
+                                });
+                                showToast('Fitting window updated', 'success');
+                              }}
+                              style={{
+                                padding: '7px 9px',
+                                borderRadius: 8,
+                                border: '1px solid var(--sf-border)',
+                                background: 'var(--sf-bg-surface)',
+                                color: 'var(--sf-text-primary)',
+                                fontSize: 12.5,
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </section>
 
                   {/* Customer comments (from public tracking page) */}

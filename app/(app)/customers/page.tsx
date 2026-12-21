@@ -47,6 +47,7 @@ interface CustomerStatDetail {
   activeOrders: number;
   inProductionOrders?: number;
   readyOrders?: number;
+  deliveredOrders?: number;
   totalSpend: number;
   totalBalance: number;
   activeOrder?: Order;
@@ -206,7 +207,7 @@ export default function CustomersPage() {
     const stats: Record<string, CustomerStatDetail> = {};
 
     customers.forEach(c => {
-      stats[c.id] = { totalOrders: 0, activeOrders: 0, inProductionOrders: 0, readyOrders: 0, totalSpend: 0, totalBalance: 0 };
+      stats[c.id] = { totalOrders: 0, activeOrders: 0, inProductionOrders: 0, readyOrders: 0, deliveredOrders: 0, totalSpend: 0, totalBalance: 0 };
     });
 
     const sortedOrders = [...orders].sort(
@@ -217,7 +218,9 @@ export default function CustomersPage() {
       if (o.customerId && stats[o.customerId]) {
         const s = stats[o.customerId];
         s.totalOrders += 1;
-        if (o.status !== 'Delivered') {
+        if (o.status === 'Delivered') {
+          s.deliveredOrders = (s.deliveredOrders || 0) + 1;
+        } else {
           s.activeOrders += 1;
           if (o.status === 'Ready') {
             s.readyOrders = (s.readyOrders || 0) + 1;
@@ -301,7 +304,7 @@ export default function CustomersPage() {
       const stats = customerStats[c.id];
       if (clientFilter === 'male' && c.gender !== 'male') return false;
       if (clientFilter === 'female' && c.gender !== 'female') return false;
-      if (clientFilter === 'ready' && (!stats || (stats.readyOrders || 0) <= 0)) return false;
+      if (clientFilter === 'ready' && (!stats || (stats.deliveredOrders || 0) <= 0)) return false;
       if (clientFilter === 'active' && (!stats || (stats.inProductionOrders || 0) <= 0)) return false;
       if (clientFilter === 'owing' && (!stats || stats.totalBalance <= 0)) return false;
       if (styleFilter && !customerStylesMap[c.id]?.has(styleFilter)) return false;
@@ -351,39 +354,55 @@ export default function CustomersPage() {
     return copy;
   }, [filtered, desktopSort, customerStats]);
 
-  const { totalCustomers, garmentsInProduction, owingCount, readyCount, totalBalanceOwed, maleCount, femaleCount } = useMemo(() => {
+  const {
+    totalCustomers,
+    garmentsInProduction,
+    owingCount,
+    deliveredThisYearCount,
+    deliveredThisMonthCount,
+    totalBalanceOwed,
+  } = useMemo(() => {
     let owing = 0;
     let totalBal = 0;
-    let men = 0;
-    let women = 0;
     customers.forEach((c) => {
-      if (c.gender === 'male') men += 1;
-      else if (c.gender === 'female') women += 1;
       const s = customerStats[c.id];
-      if (s) {
-        if (s.totalBalance > 0) {
-          owing += 1;
-          totalBal += s.totalBalance;
-        }
+      if (s && s.totalBalance > 0) {
+        owing += 1;
+        totalBal += s.totalBalance;
       }
     });
+
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
 
     // Total orders currently in production (Documented, Cutting, Sewing) — not customer count
     const totalInProductionOrders = orders.filter(
       (o) => o.status !== 'Delivered' && o.status !== 'Ready'
     ).length;
 
-    // Total orders ready for pickup across the workshop
-    const totalReadyOrders = orders.filter((o) => o.status === 'Ready').length;
+    let deliveredYear = 0;
+    let deliveredMonth = 0;
+    for (const o of orders) {
+      if (o.status !== 'Delivered') continue;
+      const deliveredEntry = (o.statusHistory || []).filter((h) => h && h.to === 'Delivered').pop();
+      const refIso = deliveredEntry?.timestamp || o.updatedAt || o.createdAt;
+      const d = refIso ? new Date(refIso) : null;
+      if (d && !Number.isNaN(d.getTime()) && d.getFullYear() === curYear) {
+        deliveredYear += 1;
+        if (d.getMonth() === curMonth) deliveredMonth += 1;
+      } else if (!d || Number.isNaN(d.getTime())) {
+        deliveredYear += 1;
+      }
+    }
 
     return {
       totalCustomers: customers.length,
       garmentsInProduction: totalInProductionOrders,
       owingCount: owing,
-      readyCount: totalReadyOrders,
+      deliveredThisYearCount: deliveredYear,
+      deliveredThisMonthCount: deliveredMonth,
       totalBalanceOwed: totalBal,
-      maleCount: men,
-      femaleCount: women,
     };
   }, [customers, orders, customerStats]);
 
@@ -647,13 +666,17 @@ export default function CustomersPage() {
         >
           <div className={styles.kpiTopRow}>
             <div className={`${styles.kpiIconWrap} ${styles.kpiIconReady}`}>
-              <Symbol name="checkroom" size={16} />
+              <Symbol name="check_circle" size={16} />
             </div>
-            <span className={`${styles.kpiVal} ${readyCount > 0 ? styles.kpiValReady : ''}`}>
-              {readyCount}
+            <span className={`${styles.kpiVal} ${deliveredThisYearCount > 0 ? styles.kpiValReady : ''}`}>
+              {deliveredThisYearCount}
             </span>
           </div>
-          <span className={styles.kpiLabel}>Ready for Pickup</span>
+          <span className={styles.kpiLabel}>
+            {deliveredThisMonthCount > 0
+              ? `Delivered · ${deliveredThisMonthCount} this mo`
+              : `Delivered (${new Date().getFullYear()})`}
+          </span>
         </button>
 
         <button

@@ -234,33 +234,20 @@ export default function QuickCommandHub({
                 </button>
               )}
 
-              {/* 3. Materials & Trims Inventory */}
-              <button
-                type="button"
-                className={styles.tile}
-                onClick={() => onNavigate(ROUTES.inventory)}
-                aria-label="Haberdashery, Trims & Accessories Inventory"
-              >
-                <div className={`${styles.iconWrap} ${styles.iconInventory}`}>
-                  <Symbol name="inventory_2" size={21} />
-                </div>
-                <span className={styles.tileLabel}>Inventory</span>
-              </button>
-
-              {/* 4. Shop Expenses & Register */}
+              {/* 3. Money In & Out (Daily Register & Expenses) */}
               <button
                 type="button"
                 className={styles.tile}
                 onClick={() => onNavigate(ROUTES.reconciliation)}
-                aria-label="Daily Shop Expenses & Fuel"
+                aria-label="Daily Money In & Out"
               >
                 <div className={`${styles.iconWrap} ${styles.iconExpenses}`}>
                   <Symbol name="receipt_long" size={22} />
                 </div>
-                <span className={styles.tileLabel}>Shop Expenses</span>
+                <span className={styles.tileLabel}>Money In/Out</span>
               </button>
 
-              {/* 5. Workshop Notes */}
+              {/* 4. Workshop Notes */}
               <button
                 type="button"
                 className={styles.tile}
@@ -271,6 +258,19 @@ export default function QuickCommandHub({
                   <Symbol name="notes" size={22} />
                 </div>
                 <span className={styles.tileLabel}>Notes</span>
+              </button>
+
+              {/* 5. Materials & Trims Inventory */}
+              <button
+                type="button"
+                className={styles.tile}
+                onClick={() => onNavigate(ROUTES.inventory)}
+                aria-label="Haberdashery, Trims & Accessories Inventory"
+              >
+                <div className={`${styles.iconWrap} ${styles.iconInventory}`}>
+                  <Symbol name="inventory_2" size={21} />
+                </div>
+                <span className={styles.tileLabel}>Inventory</span>
               </button>
 
               {/* 6. Quick Quote Estimator */}

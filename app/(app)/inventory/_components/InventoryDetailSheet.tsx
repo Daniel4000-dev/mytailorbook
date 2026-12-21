@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { triggerHaptic } from '@/lib/haptics';
+import { compressImage } from '@/lib/compressImage';
+import { createClient } from '@/lib/supabase/client';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import Button from '@/components/ui/Button/Button';
 import type { InventoryItem } from '@/lib/types';
@@ -37,12 +39,15 @@ const UNIT_OPTIONS = [
 ];
 
 export default function InventoryDetailSheet({ item, isOpen, onClose, onSaved, onDeleted }: InventoryDetailSheetProps) {
-  const { addInventoryItem, updateInventoryItem, deleteInventoryItem } = useData();
+  const { addInventoryItem, updateInventoryItem, deleteInventoryItem, currentShop } = useData();
   const { showToast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [itemName, setItemName] = useState('');
   const [quantity, setQuantity] = useState('0');
   const [unit, setUnit] = useState('yards');
   const [lowStockThreshold, setLowStockThreshold] = useState('');
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -52,14 +57,47 @@ export default function InventoryDetailSheet({ item, isOpen, onClose, onSaved, o
         setQuantity(item.quantity.toString());
         setUnit(item.unit || 'yards');
         setLowStockThreshold(item.lowStockThreshold?.toString() ?? '');
+        setImageUrl(item.imageUrl || '');
       } else {
         setItemName('');
         setQuantity('0');
         setUnit('yards');
         setLowStockThreshold('');
+        setImageUrl('');
       }
     }
   }, [isOpen, item]);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!currentShop?.id) {
+      showToast('Shop context is not ready yet. Please try again.', 'error');
+      return;
+    }
+    setIsUploadingPhoto(true);
+    try {
+      const compressed = await compressImage(file, { maxDimension: 1024 });
+      const ext = compressed.name.split('.').pop() || 'jpg';
+      const path = `${currentShop.id}/inventory/${crypto.randomUUID()}.${ext}`;
+      const supabase = createClient();
+      const { error: uploadError } = await supabase.storage
+        .from('order-photos')
+        .upload(path, compressed, { cacheControl: '3600', upsert: false });
+
+      if (uploadError) throw new Error(uploadError.message);
+      const publicUrl = supabase.storage.from('order-photos').getPublicUrl(path).data.publicUrl;
+      setImageUrl(publicUrl);
+      triggerHaptic('success');
+      showToast('Material photo uploaded', 'success');
+    } catch (err) {
+      console.error('Inventory photo upload error:', err);
+      showToast(err instanceof Error ? err.message : 'Failed to upload photo', 'error');
+    } finally {
+      setIsUploadingPhoto(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const handleApplyPreset = (preset: typeof COMMON_PRESETS[0]) => {
     setItemName(preset.name);
@@ -97,6 +135,7 @@ export default function InventoryDetailSheet({ item, isOpen, onClose, onSaved, o
           quantity: parsedQty,
           unit: unit.trim(),
           lowStockThreshold: parsedThreshold,
+          imageUrl: imageUrl || undefined,
         });
         if (onSaved) {
           onSaved({
@@ -105,6 +144,7 @@ export default function InventoryDetailSheet({ item, isOpen, onClose, onSaved, o
             quantity: parsedQty,
             unit: unit.trim(),
             lowStockThreshold: parsedThreshold,
+            imageUrl: imageUrl || undefined,
             updatedAt: new Date().toISOString(),
           });
         }
@@ -115,15 +155,17 @@ export default function InventoryDetailSheet({ item, isOpen, onClose, onSaved, o
           quantity: parsedQty,
           unit: unit.trim(),
           lowStockThreshold: parsedThreshold,
+          imageUrl: imageUrl || undefined,
         });
         if (onSaved) {
           onSaved({
             id: `inv_local_${Date.now()}`,
-            shopId: 'local',
+            shopId: currentShop?.id || 'local',
             itemName: itemName.trim(),
             quantity: parsedQty,
             unit: unit.trim(),
             lowStockThreshold: parsedThreshold,
+            imageUrl: imageUrl || undefined,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           });
@@ -161,6 +203,58 @@ export default function InventoryDetailSheet({ item, isOpen, onClose, onSaved, o
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose} title={item ? 'Edit Material' : 'Add Material to Inventory'}>
       <form onSubmit={handleSubmit} className={styles.editSheet}>
+
+        {/* 0. Material Photo Upload */}
+        <div className={styles.formGroup}>
+          <label className={styles.label}>
+            Material Photo (Optional)
+            <span className={styles.sublabel}>Snap the fabric bolt, lining, thread, or button card so staff can spot it fast</span>
+          </label>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handlePhotoUpload}
+            style={{ display: 'none' }}
+            aria-label="Upload material photo"
+          />
+          {imageUrl ? (
+            <div className={styles.photoPreviewRow}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={imageUrl} alt={itemName || 'Material preview'} className={styles.photoPreviewThumb} />
+              <div className={styles.photoPreviewActions}>
+                <button
+                  type="button"
+                  className={styles.photoActionBtn}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploadingPhoto}
+                >
+                  <Symbol name="photo_camera" size={15} />
+                  <span>{isUploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.photoRemoveBtn}
+                  onClick={() => setImageUrl('')}
+                  disabled={isUploadingPhoto}
+                >
+                  <Symbol name="delete" size={15} />
+                  <span>Remove</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className={styles.photoUploadDropzone}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploadingPhoto}
+            >
+              <Symbol name="add_a_photo" size={20} />
+              <span>{isUploadingPhoto ? 'Uploading photo...' : 'Add Material Photo'}</span>
+            </button>
+          )}
+        </div>
 
         {/* 1. Item Name with Quick Presets */}
         <div className={styles.formGroup}>

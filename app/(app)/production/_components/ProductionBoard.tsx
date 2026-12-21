@@ -37,7 +37,8 @@ interface ProductionBoardProps {
 const ACTIVE_STATUSES = ORDER_STATUSES.filter((s) => s !== 'Delivered');
 const STAGE_PAGE_SIZE = 15;
 const DELIVERED_GRACE_DAYS = 14;
-type OpFilter = 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft';
+type OpFilter = 'all' | 'rush' | 'due' | 'overdue' | 'in_progress' | 'hold' | 'unpaid' | 'craft';
+type ProductionSortMode = 'newest' | 'oldest' | 'priority';
 
 /** Phase 1 Grace Window: keep recently delivered (<= 14 days) or unpaid delivered orders
  *  reachable on the Kanban board while filing older settled deliveries into the Archive. */
@@ -113,15 +114,17 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   });
 
   const [opFilter, setOpFilter] = useState<OpFilter>(() => {
-    if (initialOp && ['all', 'rush', 'due', 'hold', 'unpaid', 'craft'].includes(initialOp)) return initialOp;
+    if (initialOp && ['all', 'rush', 'due', 'overdue', 'in_progress', 'hold', 'unpaid', 'craft'].includes(initialOp)) return initialOp;
     if (typeof window !== 'undefined') {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
-        if (saved.opFilter && ['all', 'rush', 'due', 'hold', 'unpaid', 'craft'].includes(saved.opFilter)) return saved.opFilter;
+        if (saved.opFilter && ['all', 'rush', 'due', 'overdue', 'in_progress', 'hold', 'unpaid', 'craft'].includes(saved.opFilter)) return saved.opFilter;
       } catch { }
     }
     return 'all';
   });
+
+  const [sortMode, setSortMode] = useState<ProductionSortMode>('newest');
 
   const [searchQuery, setSearchQuery] = useState(() => {
     if (initialQ) return initialQ;
@@ -617,6 +620,10 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       result = result.filter(o => o.priority === 'rush' || o.priority === 'urgent');
     } else if (opFilter === 'due') {
       result = result.filter(o => isOverdue(o) || isDueSoon(o));
+    } else if (opFilter === 'overdue') {
+      result = result.filter(o => o.status !== 'Delivered' && isOverdue(o));
+    } else if (opFilter === 'in_progress') {
+      result = result.filter(o => o.status === 'Cutting' || o.status === 'Sewing');
     } else if (opFilter === 'hold') {
       result = result.filter(o => exceptions.some(e => e.orderId === o.id && !e.endDate));
     } else if (opFilter === 'unpaid') {
@@ -718,6 +725,13 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
   const sortStageOrders = useCallback((ordersList: Order[]) => {
     return [...ordersList].sort((a, b) => {
+      if (sortMode === 'newest') {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+      if (sortMode === 'oldest') {
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      }
+
       const aOverdue = isOverdue(a);
       const bOverdue = isOverdue(b);
       if (aOverdue && !bOverdue) return -1;
@@ -741,7 +755,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, []);
+  }, [sortMode]);
 
   const getOrdersByStatus = useCallback(
     (status: OrderStatus) => sortStageOrders(filteredOrders.filter((o) => o.status === status)),
@@ -1070,6 +1084,22 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
             count={craftCount > 0 ? craftCount : undefined}
             active={opFilter === 'craft'}
             onClick={() => setOpFilter(opFilter === 'craft' ? 'all' : 'craft')}
+          />
+          <FilterPill
+            label={
+              sortMode === 'newest'
+                ? 'Sort: Newest'
+                : sortMode === 'oldest'
+                  ? 'Sort: Oldest'
+                  : 'Sort: Urgent'
+            }
+            icon={<Symbol name="schedule" size={12} />}
+            active={sortMode !== 'newest'}
+            onClick={() =>
+              setSortMode((prev) =>
+                prev === 'newest' ? 'oldest' : prev === 'oldest' ? 'priority' : 'newest'
+              )
+            }
           />
           {opFilter !== 'all' && (
             <button

@@ -324,7 +324,7 @@ export default function OwnerDashboard({
             <button
               type="button"
               className={styles.operationsCard}
-              onClick={() => onNavigate('/production')}
+              onClick={() => onNavigate('/production?op=in_progress')}
               aria-label="View active orders in progress"
             >
               <div className={styles.metricTop}>
@@ -349,7 +349,7 @@ export default function OwnerDashboard({
             <button
               type="button"
               className={`${styles.operationsCard} ${urgentCount > 0 ? styles.metricAlertItem : ''}`}
-              onClick={() => onNavigate('/production?op=due')}
+              onClick={() => onNavigate('/production?op=overdue')}
               aria-label="View overdue and urgent orders"
             >
               <div className={styles.metricTop}>

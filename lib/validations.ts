@@ -62,6 +62,11 @@ export const customerSchema = z.object({
 export type CustomerInput = z.infer<typeof customerSchema>;
 
 export const MAX_SHOP_NAME_LENGTH = 60;
+export const MAX_ORDER_AMOUNT = 999_999_999;
+
+export function isValidOrderAmount(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= MAX_ORDER_AMOUNT;
+}
 
 export const onboardingSchema = z.object({
   shopName: z

@@ -15,6 +15,7 @@ import { formatNumber, formatPhone, getCurrencySymbol, getOrderProgressMessage, 
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { validatePhoneNumber } from '@/lib/phoneValidation';
+import { MAX_ORDER_AMOUNT } from '@/lib/validations';
 import {
   GARMENT_STYLES,
   STYLE_MEASUREMENTS,
@@ -59,7 +60,9 @@ const formatInputWithCommas = (val: string | number | undefined | null) => {
   if (val === undefined || val === null) return '';
   const digits = String(val).replace(/\D/g, '');
   if (!digits) return '';
-  return Number(digits).toLocaleString('en-US');
+  const parsed = Number(digits);
+  if (!Number.isFinite(parsed)) return MAX_ORDER_AMOUNT.toLocaleString('en-US');
+  return Math.min(parsed, MAX_ORDER_AMOUNT).toLocaleString('en-US');
 };
 
 export interface GarmentDraft {

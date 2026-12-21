@@ -234,6 +234,25 @@ export async function initializeSubscription(
   }
 }
 
+async function verifyPaystackTransactionWithRetry(reference: string, secret: string) {
+  const callVerify = async () => {
+    const res = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      { headers: { Authorization: `Bearer ${secret}` } }
+    );
+    const json = await res.json();
+    return { res, json };
+  };
+
+  let { res, json } = await callVerify();
+  const txStatus = String(json?.data?.status || '').toLowerCase();
+  if (res.ok && json?.status && (txStatus === 'pending' || txStatus === 'ongoing')) {
+    await new Promise((r) => setTimeout(r, 900));
+    ({ res, json } = await callVerify());
+  }
+  return { verifyResponse: res, verifyData: json };
+}
+
 /** Server-to-server verification right after Paystack redirects back to the app.
  *  Verifies transaction status, expected NGN kobo amount for the shop's tier,
  *  billing shop ownership, and valid recurring plan before granting active access. */
@@ -287,18 +306,18 @@ export async function confirmSubscriptionPayment(
     }
 
     try {
-      const verifyResponse = await fetch(
-        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
-        { headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` } }
-      );
-      const verifyData = await verifyResponse.json();
+      const { verifyResponse, verifyData } = await verifyPaystackTransactionWithRetry(reference, PAYSTACK_SECRET);
+      const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+      if (!billingShop) throw new Error('Shop not found');
 
       if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
+        // Strict security check: NEVER grant access on an unverified payment.
+        // Only return success if our HMAC-verified Paystack webhook already activated this shop.
+        if (billingShop.subscription_status === 'active') {
+          return { success: true };
+        }
         throw new Error('We could not verify this payment with Paystack. If you were debited, please wait a moment and refresh.');
       }
-
-    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
-    if (!billingShop) throw new Error('Shop not found');
 
     const metadataShopId = verifyData.data.metadata?.shop_id;
     let isShopAllowed = metadataShopId === profile.shop_id || metadataShopId === billingShop.id;
@@ -663,18 +682,28 @@ export async function confirmFreeTrial(reference: string): Promise<{
     }
 
     try {
-      const verifyResponse = await fetch(
-        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
-        { headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` } }
-      );
-      const verifyData = await verifyResponse.json();
-
-      if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
-        throw new Error('Your card verification payment did not complete. Your 30-day free trial was not activated — please try again.');
-      }
-
+      const { verifyResponse, verifyData } = await verifyPaystackTransactionWithRetry(reference, PAYSTACK_SECRET);
       const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
       if (!billingShop) throw new Error('Workshop not found.');
+
+      if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
+        // Strict security check: NEVER grant trial access on an unverified payment.
+        // Only treat as success if our HMAC-verified Paystack webhook ALREADY activated
+        // the trial (e.g. webhook verified + refunded the ₦50 charge before redirect completed).
+        const trialEndsMs = billingShop.trial_ends_at ? new Date(billingShop.trial_ends_at).getTime() : 0;
+        const alreadyActivatedByWebhook =
+          (billingShop.subscription_status === 'trialing' && trialEndsMs > Date.now()) ||
+          billingShop.subscription_status === 'active';
+        if (alreadyActivatedByWebhook) {
+          return {
+            success: true,
+            trialEndsAt: billingShop.trial_ends_at || new Date().toISOString(),
+            subscriptionScheduled: true,
+            refundStatus: 'already_requested',
+          };
+        }
+        throw new Error('Your card verification payment did not complete. Your 30-day free trial was not activated — please try again.');
+      }
 
       const metadataShopId = verifyData.data.metadata?.shop_id;
       let isShopAllowed = metadataShopId === profile.shop_id || metadataShopId === billingShop.id;

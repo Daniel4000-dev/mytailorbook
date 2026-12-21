@@ -105,10 +105,11 @@ export function useOwnerDashboardData(orders: Order[], staffMembers: ReturnType<
   const receivables = useMemo(() => computeReceivablesSummary(orders), [orders]);
   const projected = receivables.totalOutstanding;
 
+  // Strictly overdue active orders — matches Production Board `?op=overdue` 1-to-1
   const urgentCount = useMemo(() => {
     return orders.filter((o) => {
       if (o.status === 'Delivered') return false;
-      return isOverdue(o) || o.priority === 'rush' || o.priority === 'urgent';
+      return isOverdue(o);
     }).length;
   }, [orders]);
 

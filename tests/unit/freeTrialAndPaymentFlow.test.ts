@@ -287,4 +287,27 @@ describe('Free Trial and Subscription Confirmation Flow', () => {
     expect(currentShopDb.subscription_status).toBe('free');
     expect(currentShopDb.trial_used_at).toBeNull();
   });
+
+  it('returns success without false error when Paystack returns reversed after webhook already activated trialing', async () => {
+    const futureTrialEnd = new Date(Date.now() + 29 * 24 * 60 * 60 * 1000).toISOString();
+    currentShopDb.subscription_status = 'trialing';
+    currentShopDb.trial_ends_at = futureTrialEnd;
+
+    global.fetch = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        status: true,
+        data: {
+          status: 'reversed',
+          amount: 5000,
+          currency: 'NGN',
+          metadata: { shop_id: 'shop-test-1', trial: true },
+        },
+      }),
+    }) as any;
+
+    const res = await confirmFreeTrial('REF_WEBHOOK_ALREADY_ACTIVATED');
+    expect(res.success).toBe(true);
+    expect(res.trialEndsAt).toBe(futureTrialEnd);
+  });
 });

@@ -464,6 +464,7 @@ export interface InventoryItem {
   quantity: number;
   unit: string;
   lowStockThreshold?: number;
+  imageUrl?: string;
   /** True when inventory item is consigned by an external designer/artisan */
   isConsignment?: boolean;
   consignorName?: string;

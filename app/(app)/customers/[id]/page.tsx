@@ -759,11 +759,11 @@ function CustomerProfileContent({
                 <button
                   type="button"
                   className={styles.dossierActionPill}
-                  onClick={() => handleCopyMeasurements('blank')}
-                  title="Copy blank measurement request for client"
+                  onClick={() => setShareSheetOpen(true)}
+                  title="Send measurements or blank measurement sheet to client"
                 >
                   <Symbol name="assignment" size={13} />
-                  <span>Copy Blank Form</span>
+                  <span>Send Sheet</span>
                 </button>
                 <button
                   type="button"
@@ -1194,7 +1194,7 @@ function CustomerProfileContent({
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '16px 20px 24px' }}>
           <div style={{ padding: '16px', borderRadius: 'var(--sf-radius-md)', border: '1px solid var(--sf-border-color)', backgroundColor: 'var(--sf-bg-surface-elevated)' }}>
-            <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px', color: 'var(--sf-text-primary)' }}>Send Recorded Numbers</h4>
+            <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px', color: 'var(--sf-text-primary)' }}>Send with Measurements</h4>
             <p style={{ fontSize: '13px', color: 'var(--sf-text-secondary)', margin: '0 0 12px', lineHeight: 1.4 }}>
               Send {customer.fullName}&apos;s saved measurements directly to their WhatsApp chat.
             </p>
@@ -1204,14 +1204,14 @@ function CustomerProfileContent({
               onClick={() => handleWhatsAppMeasurements('filled')}
             >
               <WhatsappIcon size={16} />
-              <span>Send Saved Measurements</span>
+              <span>Send with Measurements</span>
             </Button>
           </div>
 
           <div style={{ padding: '16px', borderRadius: 'var(--sf-radius-md)', border: '1px solid var(--sf-border-color)', backgroundColor: 'var(--sf-bg-surface-elevated)' }}>
-            <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px', color: 'var(--sf-text-primary)' }}>Send Blank Request Form</h4>
+            <h4 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px', color: 'var(--sf-text-primary)' }}>Send Measurement Sheet</h4>
             <p style={{ fontSize: '13px', color: 'var(--sf-text-secondary)', margin: '0 0 12px', lineHeight: 1.4 }}>
-              Send a numbered measurement list so {customer.fullName} can fill in their numbers and reply.
+              Send a clean measurement sheet so {customer.fullName} can fill in their numbers and reply.
             </p>
             <Button
               variant="secondary"
@@ -1219,7 +1219,7 @@ function CustomerProfileContent({
               onClick={() => handleWhatsAppMeasurements('blank')}
             >
               <WhatsappIcon size={16} />
-              <span>Send Blank Request Form</span>
+              <span>Send Measurement Sheet</span>
             </Button>
           </div>
         </div>

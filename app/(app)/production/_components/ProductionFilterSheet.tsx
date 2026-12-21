@@ -18,8 +18,8 @@ interface ProductionFilterSheetProps {
   totalOrdersCount: number;
   myOrdersCount: number;
   // Attention / Urgency
-  opFilter: 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft';
-  setOpFilter: (filter: 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft') => void;
+  opFilter: 'all' | 'rush' | 'due' | 'overdue' | 'in_progress' | 'hold' | 'unpaid' | 'craft';
+  setOpFilter: (filter: 'all' | 'rush' | 'due' | 'overdue' | 'in_progress' | 'hold' | 'unpaid' | 'craft') => void;
   rushCount: number;
   dueCount: number;
   holdCount: number;

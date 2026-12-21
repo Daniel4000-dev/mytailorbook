@@ -839,6 +839,13 @@ export const getPublicShopPortfolio = cache(async (slug: string): Promise<Public
 });
 
 import type { CalendarEvent, CalendarEventType } from '@/lib/types';
+import {
+  FITTING_TIME_SLOTS,
+  resolveFittingDateWindow,
+  isDateInFittingWindow,
+  formatShortFittingDate,
+  type FittingTimeSlotId,
+} from '@/lib/fittingWindow';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapEventRow(row: any): CalendarEvent {
@@ -875,3 +882,130 @@ export const getPublicOrderEvents = cache(async (orderIdOrSlug: string): Promise
   
   return (data || []).map(mapEventRow);
 });
+
+export interface PendingFittingRequest {
+  date: string;
+  timeSlot: FittingTimeSlotId;
+  timeLabel: string;
+  note?: string;
+  requestedAt: string;
+  eventId?: string;
+}
+
+/**
+ * Allows a customer on `/track/[orderId]` to request a preferred fitting date
+ * within the tailor's allowed fitting window. Creates a pending fitting event
+ * on the workshop Schedule and notifies the tailor to confirm or reschedule.
+ */
+export async function submitFittingRequestAction(
+  orderIdOrSlug: string,
+  payload: {
+    preferredDate: string;
+    timeSlot: FittingTimeSlotId;
+    note?: string;
+  }
+): Promise<{ success: boolean; error?: string; request?: PendingFittingRequest }> {
+  const ip = await getRequestIp();
+  const { allowed } = await checkRateLimit(`fitting:${ip}`, WRITE_LIMIT);
+  if (!allowed) {
+    return { success: false, error: 'Too many requests. Please try again later.' };
+  }
+
+  const slot = FITTING_TIME_SLOTS.find((s) => s.id === payload.timeSlot);
+  if (!slot) {
+    return { success: false, error: 'Please select a valid time of day.' };
+  }
+
+  const admin = createAdminClient();
+  const row = await resolvePublicOrderRow(admin, orderIdOrSlug);
+  if (!row) {
+    return { success: false, error: 'Order not found.' };
+  }
+
+  const currentMetadata = (row.metadata as Record<string, unknown>) || {};
+  const window = resolveFittingDateWindow({
+    status: row.status,
+    dueDate: row.due_date || undefined,
+    metadata: currentMetadata,
+  });
+
+  if (row.status !== 'Sewing' && row.status !== 'Ready' && !window.isCustom) {
+    return {
+      success: false,
+      error: 'Fitting requests open once your outfit enters Sewing or Ready stage.',
+    };
+  }
+
+  if (!isDateInFittingWindow(payload.preferredDate, window)) {
+    return {
+      success: false,
+      error: `Please choose a date between ${formatShortFittingDate(window.minDate)} and ${formatShortFittingDate(window.maxDate)}.`,
+    };
+  }
+
+  const cleanNote = payload.note?.trim().slice(0, 200) || undefined;
+  const description = [
+    `Client requested ${slot.label}`,
+    cleanNote ? `Note: ${cleanNote}` : null,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+
+  const { data: insertedEvent, error: eventError } = await admin
+    .from('calendar_events')
+    .insert({
+      shop_id: row.shop_id,
+      title: `Fitting Request: ${row.customer_name}`,
+      description,
+      type: 'fitting',
+      date: payload.preferredDate,
+      start_time: slot.startTime,
+      related_order_id: row.id,
+      related_customer_id: row.customer_id,
+      assigned_to: row.assigned_to || null,
+      status: 'pending',
+    })
+    .select('id')
+    .single();
+
+  if (eventError) {
+    console.error('Failed creating fitting request event:', eventError);
+    return { success: false, error: 'Could not save your fitting request. Please try again.' };
+  }
+
+  const requestRecord: PendingFittingRequest = {
+    date: payload.preferredDate,
+    timeSlot: slot.id,
+    timeLabel: slot.label,
+    note: cleanNote,
+    requestedAt: new Date().toISOString(),
+    eventId: insertedEvent?.id,
+  };
+
+  await admin
+    .from('orders')
+    .update({
+      metadata: {
+        ...currentMetadata,
+        pendingFittingRequest: requestRecord,
+      },
+    })
+    .eq('id', row.id);
+
+  await createAtelierNotification({
+    shopId: row.shop_id,
+    category: 'clients',
+    tone: 'info',
+    actorName: row.customer_name,
+    badgeIcon: 'event_available',
+    badgeBg: '#E0E7FF',
+    badgeColor: '#4F46E5',
+    title: `Fitting Request from ${row.customer_name}`,
+    subtitle: `Requested ${formatShortFittingDate(payload.preferredDate)} (${slot.label}) for ${row.order_details}. Open Schedule to confirm.`,
+    orderId: row.id,
+    actionLabel: 'Open Schedule',
+    actionHref: '/calendar',
+  });
+
+  return { success: true, request: requestRecord };
+}

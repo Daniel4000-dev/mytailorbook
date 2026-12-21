@@ -251,9 +251,13 @@ export default function SettingsPage() {
     <PageLayout width="narrow" className={styles.pageGrid} header={topBar}>
       {/* ── WhatsApp 'You' Tab Style Executive Hero ── */}
       <section className={styles.heroSection}>
-        {/* Thought Bubble - Live Workshop Heartbeat */}
+        {/* Live Workshop Status Pill */}
         <div className={styles.heroBubble}>
-          <Symbol name="music_note" size={13} className={styles.heroBubbleIcon} />
+          <Symbol
+            name={currentShop?.vacationMode ? 'pause_circle' : 'content_cut'}
+            size={13}
+            className={styles.heroBubbleIcon}
+          />
           <span className={styles.heroBubbleText}>
             {currentShop?.vacationMode
               ? 'Vacation Mode Paused'
@@ -291,6 +295,39 @@ export default function SettingsPage() {
         <div className={styles.heroNameBlock}>
           <div className={styles.heroNameRow}>
             <h1 className={styles.heroShopName}>{currentShop?.name || 'Your Shop'}</h1>
+            {(effectivePlanLevel === 'business' ||
+              billingShop?.subscriptionStatus === 'active' ||
+              billingShop?.subscriptionStatus === 'trialing') && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  fontSize: '10.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  background:
+                    effectivePlanLevel === 'business'
+                      ? 'linear-gradient(135deg, #0f172a 0%, #312e81 100%)'
+                      : 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)',
+                  color: '#ffffff',
+                  flexShrink: 0,
+                }}
+                title={
+                  effectivePlanLevel === 'business'
+                    ? 'Active Business Plan'
+                    : billingShop?.subscriptionStatus === 'trialing'
+                      ? 'Active Pro Free Trial'
+                      : 'Active Pro Plan'
+                }
+              >
+                <Symbol name="verified" size={11} style={{ color: '#c7d2fe' }} />
+                <span>{effectivePlanLevel === 'business' ? 'BUSINESS' : 'PRO'}</span>
+              </span>
+            )}
             <button
               type="button"
               className={styles.heroGreenBadge}

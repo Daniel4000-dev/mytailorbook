@@ -309,9 +309,18 @@ export default function InventoryPage() {
               return (
                 <div key={item.id} className={styles.itemCard} onClick={() => setSelectedItem(item)}>
                   <div className={styles.cardLeftRow}>
-                    <div className={`${styles.categoryAvatar} ${avatarClass}`}>
-                      <Symbol name={avatarIcon} size={18} />
-                    </div>
+                    {item.imageUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={item.imageUrl}
+                        alt={item.itemName}
+                        className={styles.itemThumb}
+                      />
+                    ) : (
+                      <div className={`${styles.categoryAvatar} ${avatarClass}`}>
+                        <Symbol name={avatarIcon} size={18} />
+                      </div>
+                    )}
                     <div className={styles.itemInfo}>
                       <span className={styles.itemName}>{item.itemName}</span>
                       <div className={styles.itemMeta}>

@@ -615,8 +615,8 @@ export default function ShopExpensesPage() {
       header={
         <div className={styles.mobileHeader}>
           <TopBar
-            title="Shop Expenses"
-            subtitle="Daily cash drawer & petty expenses"
+            title="Money In & Out"
+            subtitle="Daily money in and workshop expenses"
             showBack
             onBack={() => {
               if (typeof window !== 'undefined' && window.history.length > 1) {
@@ -752,7 +752,7 @@ export default function ShopExpensesPage() {
                 onClick={() => setActiveTab('expenses')}
               >
                 <Symbol name="receipt_long" size={15} />
-                <span>Shop Expenses ({expenses.length})</span>
+                <span>Money Out ({expenses.length})</span>
               </button>
               <button
                 type="button"
@@ -762,7 +762,7 @@ export default function ShopExpensesPage() {
                 onClick={() => setActiveTab('register')}
               >
                 <Symbol name="point_of_sale" size={15} />
-                <span>Cash Drawer &amp; Sales ({dailyRegister?.payments.length || 0})</span>
+                <span>Money In ({dailyRegister?.payments.length || 0})</span>
               </button>
             </div>
 

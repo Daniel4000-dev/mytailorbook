@@ -2940,6 +2940,7 @@ function inventoryItemFromRow(row: any): InventoryItem {
     quantity: row.quantity,
     unit: row.unit,
     lowStockThreshold: row.low_stock_threshold,
+    imageUrl: row.image_url || undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -2963,14 +2964,21 @@ export async function addInventoryItemAction(shopId: string, payload: Omit<Inven
   if (!isPro) {
     return { error: 'Materials stockroom is a Pro feature. Upgrade to Pro to track workshop inventory.' };
   }
-  const row = {
+  const row: Record<string, unknown> = {
     shop_id: shopId,
     item_name: payload.itemName,
     quantity: payload.quantity,
     unit: payload.unit,
-    low_stock_threshold: payload.lowStockThreshold
+    low_stock_threshold: payload.lowStockThreshold,
   };
-  const { data, error } = await supabase.from('inventory').insert(row).select().single();
+  if (payload.imageUrl) {
+    row.image_url = payload.imageUrl;
+  }
+  let { data, error } = await supabase.from('inventory').insert(row).select().single();
+  if (error && (error.code === '42703' || error.message.includes('image_url'))) {
+    delete row.image_url;
+    ({ data, error } = await supabase.from('inventory').insert(row).select().single());
+  }
   if (error) {
     if (error.message.includes('relation "public.inventory" does not exist') || error.code === '42P01') {
       return {
@@ -3001,8 +3009,13 @@ export async function updateInventoryItemAction(itemId: string, updates: Partial
   if (updates.quantity !== undefined) row.quantity = updates.quantity;
   if (updates.unit !== undefined) row.unit = updates.unit;
   if (updates.lowStockThreshold !== undefined) row.low_stock_threshold = updates.lowStockThreshold;
+  if (updates.imageUrl !== undefined) row.image_url = updates.imageUrl || null;
 
-  const { data, error } = await supabase.from('inventory').update(row).eq('id', itemId).select().single();
+  let { data, error } = await supabase.from('inventory').update(row).eq('id', itemId).select().single();
+  if (error && (error.code === '42703' || error.message.includes('image_url'))) {
+    delete row.image_url;
+    ({ data, error } = await supabase.from('inventory').update(row).eq('id', itemId).select().single());
+  }
   if (error) {
     if (error.message.includes('relation "public.inventory" does not exist') || error.code === '42P01') {
       return {
