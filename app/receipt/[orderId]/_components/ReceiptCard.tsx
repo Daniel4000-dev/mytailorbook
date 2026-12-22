@@ -17,6 +17,8 @@ interface ReceiptCardProps {
   id?: string;
 }
 
+let cachedPlatformLogoDataUrl: string | null = null;
+
 export default function ReceiptCard({
   order,
   customer,
@@ -27,6 +29,22 @@ export default function ReceiptCard({
   id = 'receipt-card',
 }: ReceiptCardProps) {
   const [resolvedLogo, setResolvedLogo] = useState<string | null>(null);
+  const [platformLogo, setPlatformLogo] = useState<string | null>(cachedPlatformLogoDataUrl);
+
+  useEffect(() => {
+    let active = true;
+    if (!cachedPlatformLogoDataUrl) {
+      loadShopLogoAsDataUrl('/images/logo.png').then((dataUrl) => {
+        if (dataUrl) {
+          cachedPlatformLogoDataUrl = dataUrl;
+          if (active) setPlatformLogo(dataUrl);
+        }
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -84,9 +102,9 @@ export default function ReceiptCard({
             />
             <div className={styles.receiptShopBrandMeta}>
               <span className={styles.receiptShopName}>{shop?.name || APP_CONFIG.name}</span>
-              <span className={styles.receiptShopSub}>
-                {shop?.phone ? formatPhone(shop.phone) : 'Bespoke Tailoring Workshop'}
-              </span>
+              {shop?.phone && (
+                <span className={styles.receiptShopSub}>{formatPhone(shop.phone)}</span>
+              )}
               {shop?.address && <span className={styles.receiptShopSub}>{shop.address}</span>}
             </div>
           </div>
@@ -239,10 +257,11 @@ export default function ReceiptCard({
             <div className={styles.receiptPlatformBrand}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/logo.png"
+                src={platformLogo || '/images/logo.png'}
                 alt="MyStitchBook"
+                width={22}
+                height={22}
                 className={styles.receiptPlatformLogo}
-                style={{ objectFit: 'contain' }}
               />
               <span className={styles.receiptPlatformName}>MyStitchBook</span>
             </div>
