@@ -24,7 +24,6 @@
   -webkit-backdrop-filter: blur(16px);
   color: var(--sf-text-primary, #0f172a);
   border: 1px solid var(--sf-border, rgba(15, 23, 42, 0.09));
-  border-left: 3.5px solid #4f46e5;
   border-radius: 15px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
   font-size: 13.5px;
@@ -37,18 +36,6 @@
   background: color-mix(in srgb, var(--sf-bg-surface, #171a26) 95%, transparent);
   border-color: rgba(255, 255, 255, 0.1);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
-}
-
-.success {
-  border-left-color: #059669;
-}
-
-.error {
-  border-left-color: #dc2626;
-}
-
-.info {
-  border-left-color: #4f46e5;
 }
 
 .iconBadge {
