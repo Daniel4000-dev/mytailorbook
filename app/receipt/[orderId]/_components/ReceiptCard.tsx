@@ -5,7 +5,6 @@ import type { Customer, Order, Shop } from '@/lib/types';
 import { formatCurrency, formatPhone } from '@/lib/formatters';
 import { getWorkshopCrestDataUrl, loadShopLogoAsDataUrl, formatReceiptTimestamp } from '@/lib/receipt';
 import { APP_CONFIG } from '@/lib/config';
-import Symbol from '@/components/ui/Symbol/Symbol';
 import styles from './ReceiptCard.module.css';
 
 interface ReceiptCardProps {
@@ -234,39 +233,19 @@ export default function ReceiptCard({
 
         <div className={styles.receiptDividerDashed} />
 
-        {/* Dual Branding & Trust Endorsement (OPay-inspired trust footer) */}
+        {/* Clean MyStitchBook Brand Footer */}
         <div className={styles.receiptTrustEndorsement}>
-          <div className={styles.receiptEndorsementHeader}>
+          <div className={styles.receiptEndorsementHeader} style={{ justifyContent: 'center' }}>
             <div className={styles.receiptPlatformBrand}>
-              <svg
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/logo.png"
+                alt="MyStitchBook"
                 className={styles.receiptPlatformLogo}
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <rect width="24" height="24" rx="6" fill="#4338CA" />
-                <path d="M6 7H11V17H6V7Z" fill="#FFFFFF" fillOpacity="0.92" />
-                <path d="M13 7H18V17H13V7Z" fill="#FFFFFF" fillOpacity="0.92" />
-                <circle cx="12" cy="12" r="2.2" fill="#C7D2FE" />
-              </svg>
+                style={{ objectFit: 'contain' }}
+              />
               <span className={styles.receiptPlatformName}>MyStitchBook</span>
             </div>
-            <div className={styles.receiptVerifiedBadge}>
-              <Symbol name="verified" size={13} className={styles.receiptVerifiedCheck} />
-              <span>Verified Bespoke Receipt</span>
-            </div>
-          </div>
-
-          <p className={styles.receiptTrustCopy}>
-            Official bespoke order & payment receipt issued by {shop?.name || 'the workshop'} via
-            MyStitchBook. Recorded with digital stitch specifications and verified payment history.
-          </p>
-
-          <div className={styles.receiptTrackingBar}>
-            <Symbol name="qr_code_2" size={14} className={styles.receiptTrackingQrIcon} />
-            <span className={styles.receiptTrackingUrl}>
-              Live tracking: {APP_CONFIG.domain}/track/{orderRef}
-            </span>
           </div>
         </div>
       </div>

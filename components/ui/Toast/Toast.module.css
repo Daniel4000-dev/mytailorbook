@@ -3,14 +3,12 @@
   z-index: var(--sf-z-toast, 800);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
 
-  /* Mobile: bottom snackbar, clearing the bottom nav + FAB where present.
-     On pages without a bottom nav (auth, public) this just leaves a bit of
-     extra breathing room above the edge — harmless. */
-  left: 12px;
-  right: 12px;
+  /* Mobile: refined floating card above bottom nav */
+  left: 14px;
+  right: 14px;
   bottom: calc(var(--sf-bottom-nav-height, 0px) + var(--sf-safe-area-bottom, 0px) + 16px);
   align-items: stretch;
 }
@@ -19,110 +17,160 @@
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 13px 14px;
-  background: var(--sf-nav);
-  color: #FFFFFF;
-  border-radius: var(--sf-radius-lg);
-  box-shadow: var(--sf-shadow-lg);
-  font-size: 13px;
-  font-weight: 600;
+  gap: 11px;
+  padding: 11px 12px 11px 11px;
+  background: color-mix(in srgb, var(--sf-bg-surface, #ffffff) 94%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--sf-text-primary, #0f172a);
+  border: 1px solid var(--sf-border, rgba(15, 23, 42, 0.09));
+  border-left: 3.5px solid #4f46e5;
+  border-radius: 15px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
+  font-size: 13.5px;
+  font-weight: 550;
   font-family: var(--sf-font-body);
   animation: toastIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.icon {
+:global([data-theme='dark']) .toast {
+  background: color-mix(in srgb, var(--sf-bg-surface, #171a26) 95%, transparent);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.success {
+  border-left-color: #059669;
+}
+
+.error {
+  border-left-color: #dc2626;
+}
+
+.info {
+  border-left-color: #4f46e5;
+}
+
+.iconBadge {
   flex-shrink: 0;
-  font-size: 16px;
-  display: flex;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.success .icon {
-  color: #4ADE80;
+.success .iconBadge {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
 }
 
-.error .icon {
-  color: #F87171;
+.error .iconBadge {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
 }
 
-.info .icon {
-  color: #93C5FD;
+.info .iconBadge {
+  background: rgba(79, 70, 229, 0.12);
+  color: #4f46e5;
+}
+
+:global([data-theme='dark']) .success .iconBadge {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+
+:global([data-theme='dark']) .error .iconBadge {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+:global([data-theme='dark']) .info .iconBadge {
+  background: rgba(99, 102, 241, 0.2);
+  color: #818cf8;
 }
 
 .message {
   flex: 1;
   min-width: 0;
   line-height: 1.4;
+  color: var(--sf-text-primary, #0f172a);
 }
 
-/* Was color: #FCD34D — an actual hardcoded amber, on the app's most
-   frequently-seen shared component (every toast, including the
-   production board's "Undo" action). Replaced with the existing light-
-   indigo accent variant, readable on this toast's dark background. */
 .actionBtn {
   flex-shrink: 0;
-  background: none;
-  border: none;
-  color: var(--sf-accent-emerald-light);
+  background: rgba(79, 70, 229, 0.1);
+  border: 1px solid rgba(79, 70, 229, 0.22);
+  border-radius: 8px;
+  color: #4338ca;
   font-weight: 700;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
   cursor: pointer;
-  padding: 4px 6px;
-  transition: opacity var(--sf-transition-fast);
+  padding: 5px 10px;
+  transition: background-color var(--sf-transition-fast), opacity var(--sf-transition-fast);
+}
+
+:global([data-theme='dark']) .actionBtn {
+  background: rgba(99, 102, 241, 0.2);
+  border-color: rgba(129, 140, 248, 0.3);
+  color: #c7d2fe;
 }
 
 @media (hover: hover) and (pointer: fine) {
-
-.actionBtn:hover {
-  text-decoration: underline;
-}
+  .actionBtn:hover {
+    background: rgba(79, 70, 229, 0.16);
+  }
 }
 
 .actionBtn:active {
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
 .dismissBtn {
   flex-shrink: 0;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.8);
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sf-text-tertiary, #64748b);
   border: none;
-  font-size: 10px;
   cursor: pointer;
-  transition: background-color var(--sf-transition-fast);
+  transition: background-color var(--sf-transition-fast), color var(--sf-transition-fast);
+}
+
+.dismissBtn:hover {
+  background: var(--sf-bg-secondary, rgba(15, 23, 42, 0.06));
+  color: var(--sf-text-primary, #0f172a);
 }
 
 .dismissBtn:active {
-  background: rgba(255, 255, 255, 0.22);
+  opacity: 0.7;
 }
 
 @keyframes toastIn {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-/* Desktop: classic top-right stacked corner notifications */
+/* Desktop: top-right stacked notifications */
 @media (min-width: 1024px) {
   .viewport {
     left: auto;
     right: 20px;
     bottom: auto;
     top: 20px;
-    width: 340px;
+    width: 360px;
   }
 
   .toast {
@@ -132,11 +180,11 @@
   @keyframes toastInDesktop {
     from {
       opacity: 0;
-      transform: translateX(16px);
+      transform: translateX(16px) scale(0.98);
     }
     to {
       opacity: 1;
-      transform: translateX(0);
+      transform: translateX(0) scale(1);
     }
   }
 }

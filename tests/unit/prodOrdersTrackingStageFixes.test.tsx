@@ -158,8 +158,13 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
       );
 
       // Leading 8 hex chars of 550e8400-... (NOT trailing 55449999)
-      expect(screen.getByText(/Live tracking:.*\/track\/550E8400/i)).toBeTruthy();
+      expect(screen.getByText('#550E8400')).toBeTruthy();
+      expect(screen.getByText('MTB-550E8400')).toBeTruthy();
       expect(screen.queryByText(/55449999/i)).toBeNull();
+      // Receipt card no longer displays live tracking URL, Official bespoke order copy, or Verified badge
+      expect(screen.queryByText(/Live tracking:/i)).toBeNull();
+      expect(screen.queryByText(/Official bespoke order/i)).toBeNull();
+      expect(screen.queryByText(/Verified Bespoke Receipt/i)).toBeNull();
       // Single-garment order details should not contain "(1 of 1)"
       expect(screen.queryByText(/1 of 1/i)).toBeNull();
     });
@@ -181,7 +186,8 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         />
       );
 
-      expect(screen.getByText(/\/track\/ABCDEF12/i)).toBeTruthy();
+      expect(screen.getByText('#ABCDEF12')).toBeTruthy();
+      expect(screen.queryByText(/\/track\//i)).toBeNull();
     });
 
     it('mounts safely with Edge-Case / short non-UUID order ID', () => {
@@ -201,7 +207,8 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         />
       );
 
-      expect(screen.getByText(/\/track\/SHORT1/i)).toBeTruthy();
+      expect(screen.getByText('MTB-SHORT1')).toBeTruthy();
+      expect(screen.queryByText(/\/track\//i)).toBeNull();
     });
   });
 
