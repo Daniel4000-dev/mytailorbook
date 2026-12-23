@@ -307,19 +307,16 @@
 }
 
 .panelCard {
-  background: var(--sf-bg-surface, #ffffff);
-  border: 1px solid var(--sf-border-light, rgba(67, 56, 202, 0.09));
-  border-radius: 18px;
+  background: var(--sf-glass-gradient, var(--sf-glass-bg));
+  backdrop-filter: var(--sf-glass-backdrop);
+  -webkit-backdrop-filter: var(--sf-glass-backdrop);
+  border: var(--sf-glass-border);
+  border-radius: 22px;
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-}
-
-:global([data-theme='dark']) .panelCard {
-  background: #161B26;
-  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: var(--sf-glass-shadow-card, var(--sf-shadow-lg));
 }
 
 .clickablePanel {

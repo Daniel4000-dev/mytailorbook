@@ -143,11 +143,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--sf-bg-surface);
-  border: 1px solid var(--sf-border-light);
-  border-radius: var(--sf-radius-md);
-  padding: 0 12px;
-  height: 44px;
+  background: var(--sf-glass-gradient, var(--sf-glass-bg));
+  backdrop-filter: var(--sf-glass-backdrop);
+  -webkit-backdrop-filter: var(--sf-glass-backdrop);
+  border: var(--sf-glass-border);
+  border-radius: 16px;
+  padding: 0 14px;
+  height: 46px;
+  box-shadow: var(--sf-glass-shadow-card, var(--sf-shadow-sm));
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -244,24 +247,19 @@
   gap: 12px;
 }
 
-/* Plane 2 Subject Card: tactile elevation, top specular highlight */
+/* Plane 2 Subject Card: in-app glassmorphic elevation */
 .debtorCard {
-  background: var(--sf-bg-surface);
-  border: 1px solid var(--sf-border-light);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
-  border-radius: 20px;
-  padding: 16px 18px;
+  background: var(--sf-glass-gradient, var(--sf-glass-bg));
+  backdrop-filter: var(--sf-glass-backdrop);
+  -webkit-backdrop-filter: var(--sf-glass-backdrop);
+  border: var(--sf-glass-border);
+  border-radius: 22px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 8px 24px -4px rgba(0, 0, 0, 0.06);
-}
-
-:global([data-theme='dark']) .debtorCard {
-  background: #161B26;
-  border-color: rgba(255, 255, 255, 0.08);
-  border-top: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: var(--sf-glass-shadow-card, var(--sf-shadow-lg));
 }
 
 .debtorCard:hover {
