@@ -8,6 +8,8 @@ import BrandIcon from '@/components/ui/BrandIcon/BrandIcon';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { notifyIfOffline } from '@/lib/offline/requireOnline';
 import { createClient } from '@/lib/supabase/client';
 import { mapLoginError } from '@/lib/authErrors';
 import { formatUserFriendlyError } from '@/lib/supabaseErrors';
@@ -22,6 +24,7 @@ import BrandWordmark from '@/components/ui/BrandWordmark/BrandWordmark';
 export default function LoginPage() {
   const router = useRouter();
   const { login, signInWithGoogle } = useAuth();
+  const { showToast } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [apiError, setApiError] = useState('');
@@ -83,6 +86,10 @@ export default function LoginPage() {
   }, [resendCooldown]);
 
   const onSubmit = async (data: LoginInput) => {
+    if (notifyIfOffline(showToast, 'Signing in')) {
+      setApiError('You are offline. Please connect to the internet to sign in.');
+      return;
+    }
     setApiError('');
     setResendNotice('');
     setUnconfirmedEmail(null);
@@ -128,6 +135,10 @@ export default function LoginPage() {
   };
 
   const handleGoogle = async () => {
+    if (notifyIfOffline(showToast, 'Signing in with Google')) {
+      setApiError('You are offline. Please connect to the internet to sign in.');
+      return;
+    }
     setGoogleLoading(true);
     try {
       await signInWithGoogle();

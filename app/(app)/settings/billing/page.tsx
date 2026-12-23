@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
+import { notifyIfOffline } from '@/lib/offline/requireOnline';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
@@ -224,6 +225,7 @@ export default function BillingSettingsPage() {
     interval: 'monthly' | 'yearly' = 'monthly',
     tierLevel: PaidTierLevel = 'pro'
   ) => {
+    if (notifyIfOffline(showToast, 'Plan upgrades & Paystack checkout')) return;
     setUpgrading(true);
     initializeSubscription(interval, '/settings/billing?payment=success', tierLevel, upgradeSource)
       .then((res) => {
@@ -241,6 +243,7 @@ export default function BillingSettingsPage() {
   };
 
   const handleStartTrial = (interval: 'monthly' | 'yearly' = 'monthly') => {
+    if (notifyIfOffline(showToast, 'Starting your 30-day Pro trial')) return;
     setUpgrading(true);
     startFreeTrial(interval, '/settings/billing?trial=success', upgradeSource)
       .then((res) => {

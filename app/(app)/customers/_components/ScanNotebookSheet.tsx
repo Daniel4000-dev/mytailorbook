@@ -7,6 +7,7 @@ import Symbol from '@/components/ui/Symbol/Symbol';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { compressImage } from '@/lib/compressImage';
+import { notifyIfOffline } from '@/lib/offline/requireOnline';
 import { normalizePhone } from '@/lib/formatters';
 import { validatePhoneNumber } from '@/lib/phoneValidation';
 import {
@@ -212,6 +213,10 @@ export default function ScanNotebookSheet({
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const rawFile = e.target.files?.[0];
     if (!rawFile || !currentShop?.id) return;
+    if (notifyIfOffline(showToast, 'AI Notebook Scan')) {
+      e.target.value = '';
+      return;
+    }
 
     setScanError('');
     setImportedSummary(null);

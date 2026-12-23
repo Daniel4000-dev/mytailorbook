@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { isDeviceOffline } from '@/lib/offline/requireOnline';
 import {
   extractVoiceMeasurementsAction,
   getSmartCaptureQuotaAction,
@@ -217,6 +218,10 @@ export function useAiVoiceTape({
 
   const startRecording = useCallback(async () => {
     if (isProcessing || isRecordingRef.current) return;
+    if (isDeviceOffline()) {
+      setErrorMessage('AI Voice Capture requires an internet connection. Go online or switch to Standard Mic.');
+      return;
+    }
     if (!isSupported) {
       setErrorMessage('Audio recording is not supported on this browser. Switch to Standard Mic or enter manually.');
       return;

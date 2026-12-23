@@ -22,6 +22,10 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
+vi.mock('@/contexts/ToastContext', () => ({
+  useToast: () => ({ showToast: vi.fn() }),
+}));
+
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
     auth: {

@@ -5,6 +5,7 @@ import Modal from '@/components/ui/Modal/Modal';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
+import { notifyIfOffline } from '@/lib/offline/requireOnline';
 import { initializeSubscription, startFreeTrial } from '@/app/actions/payments';
 import {
   TRIAL_VERIFICATION_AMOUNT_NGN,
@@ -42,6 +43,7 @@ export default function UpgradeModal({
   const trialEligible = currentShop?.subscriptionStatus === 'free' && !currentShop?.trialUsedAt;
 
   const handleUpgrade = async () => {
+    if (notifyIfOffline(showToast, 'Plan upgrades & Paystack checkout')) return;
     setUpgrading(true);
     if (onBeforeRedirect) {
       try {

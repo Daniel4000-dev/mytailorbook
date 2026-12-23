@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
+import { notifyIfOffline } from '@/lib/offline/requireOnline';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { resetStaffPasswordAction } from '@/app/actions';
 import { resendStaffInviteAction, getPendingStaffInviteIdsAction } from '@/app/auth-actions';
@@ -310,6 +311,11 @@ export default function StaffSettingsPage() {
     );
     if (duplicate) {
       setAddError(`${duplicate.name} (${normalizedEmail}) is already on your team.`);
+      return;
+    }
+
+    if (notifyIfOffline(showToast, 'Sending staff invitations')) {
+      setAddError('You are offline. Connect to the internet to send a staff invitation.');
       return;
     }
 
