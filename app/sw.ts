@@ -19,6 +19,34 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+function isAppShellRoute(pathname: string): boolean {
+  return (
+    pathname === '/dashboard' ||
+    pathname === '/customers' ||
+    pathname.startsWith('/customers/') ||
+    pathname === '/production' ||
+    pathname.startsWith('/production/') ||
+    pathname === '/orders/new' ||
+    pathname === '/fabrics' ||
+    pathname === '/calendar' ||
+    pathname === '/inventory' ||
+    pathname === '/stock' ||
+    pathname === '/notes' ||
+    pathname === '/collections' ||
+    pathname === '/reconciliation' ||
+    pathname === '/reports' ||
+    pathname === '/quotes' ||
+    pathname === '/portfolio' ||
+    pathname === '/catalogues' ||
+    pathname.startsWith('/catalogues/') ||
+    pathname === '/styles' ||
+    pathname.startsWith('/styles/') ||
+    pathname === '/notifications' ||
+    pathname === '/settings' ||
+    pathname.startsWith('/settings/')
+  );
+}
+
 const imageRuntimeCache = [
   // 1. Supabase Storage User Uploads (avatars, fabric swatches, inspiration lookbooks)
   // CacheFirst provides the 0ms instant Instagram feed experience once loaded
@@ -85,47 +113,41 @@ const imageRuntimeCache = [
     }),
   },
   // 4. App Shell & PWA Route Documents (all internal workshop routes)
-  // Uses NetworkFirst with a fast 2s offline fallback so online deploys never serve stale HTML
-  // while offline taps open any visited workshop page seamlessly from device cache.
+  // Uses NetworkFirst with a fast 1.5s offline fallback so online deploys never serve stale HTML
+  // while offline or slow-data opens load any visited workshop page from device cache.
   {
     matcher({ request, url }: { request: Request; url: URL }) {
-      const isDocument = request.destination === 'document';
-      const isRsc = request.headers.get('rsc') === '1';
-      if (!isDocument && !isRsc) return false;
-      const pathname = url.pathname;
-      return (
-        pathname === '/dashboard' ||
-        pathname === '/customers' ||
-        pathname.startsWith('/customers/') ||
-        pathname === '/production' ||
-        pathname.startsWith('/production/') ||
-        pathname === '/orders/new' ||
-        pathname === '/fabrics' ||
-        pathname === '/calendar' ||
-        pathname === '/inventory' ||
-        pathname === '/stock' ||
-        pathname === '/notes' ||
-        pathname === '/collections' ||
-        pathname === '/reconciliation' ||
-        pathname === '/reports' ||
-        pathname === '/quotes' ||
-        pathname === '/portfolio' ||
-        pathname === '/catalogues' ||
-        pathname.startsWith('/catalogues/') ||
-        pathname === '/styles' ||
-        pathname.startsWith('/styles/') ||
-        pathname === '/notifications' ||
-        pathname === '/settings' ||
-        pathname.startsWith('/settings/')
-      );
+      if (request.destination !== 'document') return false;
+      return isAppShellRoute(url.pathname);
     },
     handler: new NetworkFirst({
       cacheName: 'app-shell-documents-v3',
-      networkTimeoutSeconds: 2,
+      networkTimeoutSeconds: 1.5,
       plugins: [
         new ExpirationPlugin({
           maxEntries: 80,
           maxAgeSeconds: 14 * 24 * 60 * 60, // 14 days
+          purgeOnQuotaError: true,
+        }),
+        new CacheableResponsePlugin({
+          statuses: [200],
+        }),
+      ],
+    }),
+  },
+  // 5. Internal App RSC Flight Payloads (offline client-side tab switching)
+  {
+    matcher({ request, url }: { request: Request; url: URL }) {
+      if (request.headers.get('rsc') !== '1') return false;
+      return isAppShellRoute(url.pathname);
+    },
+    handler: new NetworkFirst({
+      cacheName: 'app-rsc-payloads-v1',
+      networkTimeoutSeconds: 1.5,
+      plugins: [
+        new ExpirationPlugin({
+          maxEntries: 80,
+          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
           purgeOnQuotaError: true,
         }),
         new CacheableResponsePlugin({

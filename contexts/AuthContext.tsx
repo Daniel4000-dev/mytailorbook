@@ -48,6 +48,35 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const CACHED_USER_KEY = 'msb_cached_user_v1';
+
+function readCachedUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CACHED_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as User;
+    if (parsed && typeof parsed.uid === 'string' && typeof parsed.shopId === 'string') {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(u: User | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (u) {
+      window.localStorage.setItem(CACHED_USER_KEY, JSON.stringify(u));
+    } else {
+      window.localStorage.removeItem(CACHED_USER_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 type ProfileLoadResult =
   | { status: 'found'; user: User }
@@ -132,8 +161,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       event?: string
     ) => {
       if (!session?.user) {
-        userRef.current = null;
-        setUser(null);
+        // Only wipe cached user if we're genuinely signed out (not merely offline on boot)
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (event === 'SIGNED_OUT' || !isOffline) {
+          userRef.current = null;
+          setUser(null);
+          writeCachedUser(null);
+        }
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         return;
@@ -158,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
         userRef.current = enrichedUser;
         setUser((prev) => (isSameUser(prev, enrichedUser) ? prev : enrichedUser));
+        writeCachedUser(enrichedUser);
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         // A real session with a profile means we're logged in, not logging
@@ -167,6 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Authenticated with Supabase, but no shop/profile exists yet.
         userRef.current = null;
         setUser(null);
+        writeCachedUser(null);
         setNeedsOnboarding(true);
         setGoogleUserInfo({
           name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || '',
@@ -180,10 +216,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [supabase]
   );
 
-  // On mount, and whenever Supabase's own auth state changes (login/logout
-  // in another tab, token refresh, etc.), sync our `user` to match.
+  // On mount, immediately hydrate from local cached profile (WhatsApp-style instant offline boot)
+  // so DataContext renders the cached Dashboard/Orders/Customers in <50ms even with zero internet,
+  // while Supabase auth + profile sync silently in the background.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => syncFromSession(session, 'INITIAL_SESSION').finally(() => setLoading(false)));
+    const cached = readCachedUser();
+    if (cached) {
+      userRef.current = cached;
+      setUser(cached);
+      setLoading(false);
+    }
+
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) =>
+        syncFromSession(session, 'INITIAL_SESSION').finally(() => setLoading(false))
+      )
+      .catch(() => setLoading(false));
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       syncFromSession(session, event);
@@ -275,6 +324,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn('Sign out warning:', err);
     } finally {
       setUser(null);
+      userRef.current = null;
+      writeCachedUser(null);
       setNeedsOnboarding(false);
       setGoogleUserInfo(null);
       // Clear offline SWR cache so another user on this device does not see it.
