@@ -31,7 +31,16 @@ export default function FittingRequestCard({
       ? initialRequest.date
       : window.minDate
   );
-  const [timeSlot, setTimeSlot] = useState<FittingTimeSlotId>(initialRequest?.timeSlot || 'afternoon');
+  const availableSlots = FITTING_TIME_SLOTS.filter((s) =>
+    window.allowedSlots && window.allowedSlots.length > 0
+      ? window.allowedSlots.includes(s.id)
+      : true
+  );
+  const [timeSlot, setTimeSlot] = useState<FittingTimeSlotId>(
+    initialRequest?.timeSlot && availableSlots.some((s) => s.id === initialRequest.timeSlot)
+      ? initialRequest.timeSlot
+      : availableSlots[0]?.id || 'afternoon'
+  );
   const [note, setNote] = useState(initialRequest?.note || '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +127,7 @@ export default function FittingRequestCard({
           <div className={styles.fieldGroup}>
             <span className={styles.label}>Preferred Time</span>
             <div className={styles.slotGrid}>
-              {FITTING_TIME_SLOTS.map((slot) => (
+              {availableSlots.map((slot) => (
                 <button
                   key={slot.id}
                   type="button"

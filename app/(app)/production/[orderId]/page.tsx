@@ -47,7 +47,8 @@ import OrderPayments from './_components/OrderPayments';
 import OrderMaterials from './_components/OrderMaterials';
 import CraftTaskCard from '../_components/CraftTaskCard';
 import CuttingSlipModal from '../_components/CuttingSlipModal';
-import ScheduleFittingPromptModal from '../_components/ScheduleFittingPromptModal';
+import ScheduleFittingPromptModal, { type CustomerFittingWindowPayload } from '../_components/ScheduleFittingPromptModal';
+import { formatShortFittingDate } from '@/lib/fittingWindow';
 import { createCalendarEvent } from '@/app/actions/calendar';
 import { publishOrderStoryToPortfolioAction } from '@/app/(app)/settings/portfolio/actions';
 import { getCustomerNotebookScansAction, type NotebookScanRecord } from '@/app/actions/notebookImport';
@@ -399,6 +400,35 @@ export default function OrderDetailPage() {
     }
 
     await performAdvance(targetStage);
+  };
+
+  const handleOfferCustomerFittingWindow = async ({
+    startDate,
+    endDate,
+    allowedSlots,
+    sendWhatsApp,
+  }: CustomerFittingWindowPayload) => {
+    if (!order) return;
+    const clientName = customer?.fullName || order.customerName || 'Client';
+    const shopName = currentShop?.name || 'our workshop';
+    await updateOrder(order.id, {
+      metadata: {
+        ...(order.metadata || {}),
+        fittingWindowStart: startDate,
+        fittingWindowEnd: endDate,
+        fittingAllowedSlots: allowedSlots,
+      },
+    });
+    setIsFittingPromptOpen(false);
+    if (order.status !== 'Ready' && order.status !== 'Delivered') {
+      await performAdvance('Ready');
+    }
+    if (sendWhatsApp && customer?.whatsappNumber) {
+      const trackUrl = ROUTES.publicTrackUrl(order);
+      const msg = `Hello ${clientName}, your ${order.orderDetails || order.styleName || 'outfit'} at ${shopName} is ready for fitting!\n\nPlease pick your preferred fitting day (${formatShortFittingDate(startDate)} – ${formatShortFittingDate(endDate)}) and time here:\n${trackUrl}`;
+      window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank', 'noopener,noreferrer');
+    }
+    showToast('Fitting options saved for client!', 'success');
   };
 
   const handleConfirmFittingSchedule = async (date: string, time: string, sendWhatsApp: boolean) => {
@@ -1918,66 +1948,6 @@ export default function OrderDetailPage() {
                         onChange={(e) => handleToggleTrackingLink(e.target.checked)}
                       />
                     </label>
-                    {order.status !== 'Delivered' && (
-                      <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--sf-border-light)' }}>
-                        <span className={styles.capsLabel}>Customer Fitting Request Window</span>
-                        <p style={{ margin: '4px 0 10px', fontSize: 12, color: 'var(--sf-text-secondary)' }}>
-                          Control which dates the client can pick when requesting a fitting on their tracking link.
-                        </p>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--sf-text-secondary)' }}>
-                            <span>Earliest Date</span>
-                            <input
-                              type="date"
-                              value={typeof order.metadata?.fittingWindowStart === 'string' ? order.metadata.fittingWindowStart : ''}
-                              onChange={async (e) => {
-                                const val = e.target.value || undefined;
-                                await updateOrder(order.id, {
-                                  metadata: {
-                                    ...(order.metadata || {}),
-                                    fittingWindowStart: val,
-                                  },
-                                });
-                                showToast('Fitting window updated', 'success');
-                              }}
-                              style={{
-                                padding: '7px 9px',
-                                borderRadius: 8,
-                                border: '1px solid var(--sf-border)',
-                                background: 'var(--sf-bg-surface)',
-                                color: 'var(--sf-text-primary)',
-                                fontSize: 12.5,
-                              }}
-                            />
-                          </label>
-                          <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11.5, color: 'var(--sf-text-secondary)' }}>
-                            <span>Latest Date</span>
-                            <input
-                              type="date"
-                              value={typeof order.metadata?.fittingWindowEnd === 'string' ? order.metadata.fittingWindowEnd : ''}
-                              onChange={async (e) => {
-                                const val = e.target.value || undefined;
-                                await updateOrder(order.id, {
-                                  metadata: {
-                                    ...(order.metadata || {}),
-                                    fittingWindowEnd: val,
-                                  },
-                                });
-                                showToast('Fitting window updated', 'success');
-                              }}
-                              style={{
-                                padding: '7px 9px',
-                                borderRadius: 8,
-                                border: '1px solid var(--sf-border)',
-                                background: 'var(--sf-bg-surface)',
-                                color: 'var(--sf-text-primary)',
-                                fontSize: 12.5,
-                              }}
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    )}
                   </section>
 
                   {/* Customer comments (from public tracking page) */}
@@ -2427,6 +2397,7 @@ export default function OrderDetailPage() {
         order={order}
         customer={customer}
         onConfirmSchedule={handleConfirmFittingSchedule}
+        onOfferCustomerWindow={handleOfferCustomerFittingWindow}
         onSkipFitting={handleSkipFittingSchedule}
       />
 

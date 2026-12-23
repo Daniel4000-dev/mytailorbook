@@ -4,6 +4,7 @@ export interface FittingDateWindow {
   minDate: string;
   maxDate: string;
   isCustom: boolean;
+  allowedSlots: FittingTimeSlotId[];
 }
 
 export const FITTING_TIME_SLOTS = [
@@ -68,10 +69,20 @@ export function resolveFittingDateWindow(
     maxDate = toIsoDate(addDays(minObj, 14));
   }
 
+  const validSlotIds = new Set<string>(FITTING_TIME_SLOTS.map((s) => s.id));
+  const rawSlots = Array.isArray(order.metadata?.fittingAllowedSlots)
+    ? (order.metadata.fittingAllowedSlots as unknown[]).filter(
+        (s): s is FittingTimeSlotId => typeof s === 'string' && validSlotIds.has(s)
+      )
+    : [];
+  const allowedSlots: FittingTimeSlotId[] =
+    rawSlots.length > 0 ? rawSlots : ['morning', 'afternoon', 'evening'];
+
   return {
     minDate,
     maxDate,
-    isCustom: Boolean(rawStart || rawEnd),
+    isCustom: Boolean(rawStart || rawEnd || rawSlots.length > 0),
+    allowedSlots,
   };
 }
 

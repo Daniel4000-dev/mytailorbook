@@ -410,6 +410,11 @@ export async function createStaffAccount(
       targetUserId = detachedUser.id;
       reusedDetachedAuthUser = true;
     } else {
+      console.error('[createStaffAccount] inviteUserByEmail failed:', {
+        status: (authError as { status?: number } | null)?.status,
+        code: (authError as { code?: string } | null)?.code,
+        message: authError?.message,
+      });
       return { error: formatUserFriendlyError(authError, 'Could not send team invite. Please try again.') };
     }
   }

@@ -152,6 +152,7 @@ describe('16/12/26 Bug Log & Core Safety Fixes', () => {
         minDate: '2026-12-23',
         maxDate: '2026-12-27',
         isCustom: true,
+        allowedSlots: ['morning', 'afternoon', 'evening'],
       });
       expect(isDateInFittingWindow('2026-12-25', custom)).toBe(true);
       expect(isDateInFittingWindow('2026-12-22', custom)).toBe(false);
@@ -186,7 +187,12 @@ describe('16/12/26 Bug Log & Core Safety Fixes', () => {
         <FittingRequestCard
           orderId="ord-1"
           shopName="Kemi Stitches"
-          window={{ minDate: '2026-12-22', maxDate: '2026-12-28', isCustom: true }}
+          window={{
+            minDate: '2026-12-22',
+            maxDate: '2026-12-28',
+            isCustom: true,
+            allowedSlots: ['morning', 'afternoon'],
+          }}
         />
       );
 
@@ -220,7 +226,12 @@ describe('16/12/26 Bug Log & Core Safety Fixes', () => {
         <FittingRequestCard
           orderId="ord-1"
           shopName="Kemi Stitches"
-          window={{ minDate: '2026-12-22', maxDate: '2026-12-28', isCustom: false }}
+          window={{
+            minDate: '2026-12-22',
+            maxDate: '2026-12-28',
+            isCustom: false,
+            allowedSlots: ['morning', 'afternoon', 'evening'],
+          }}
         />
       );
 

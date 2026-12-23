@@ -26,6 +26,10 @@ export function formatUserFriendlyError(
   if (!err) return fallback;
 
   if (isAuthRetryableFetchError(err)) {
+    const status = typeof (err as SupabaseLikeError)?.status === 'number' ? (err as SupabaseLikeError).status : 0;
+    if (status && status >= 500) {
+      return 'The authentication or email service is temporarily unavailable. Please wait a moment and try again.';
+    }
     return 'Could not reach the server — check your internet connection and try again.';
   }
 

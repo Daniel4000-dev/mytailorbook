@@ -1,13 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import BottomSheet from '@/components/ui/BottomSheet/BottomSheet';
 import Button from '@/components/ui/Button/Button';
 import Avatar from '@/components/ui/Avatar/Avatar';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
+import {
+  FITTING_TIME_SLOTS,
+  resolveFittingDateWindow,
+  type FittingTimeSlotId,
+} from '@/lib/fittingWindow';
 import type { Order, Customer } from '@/lib/types';
 import styles from './ScheduleFittingPromptModal.module.css';
+
+export interface CustomerFittingWindowPayload {
+  startDate: string;
+  endDate: string;
+  allowedSlots: FittingTimeSlotId[];
+  sendWhatsApp: boolean;
+}
 
 interface ScheduleFittingPromptModalProps {
   isOpen: boolean;
@@ -15,6 +27,7 @@ interface ScheduleFittingPromptModalProps {
   order: Order | null;
   customer: Customer | null;
   onConfirmSchedule: (date: string, time: string, sendWhatsApp: boolean) => Promise<void>;
+  onOfferCustomerWindow?: (payload: CustomerFittingWindowPayload) => Promise<void>;
   onSkipFitting: () => void;
 }
 
@@ -31,9 +44,9 @@ export default function ScheduleFittingPromptModal({
   order,
   customer,
   onConfirmSchedule,
+  onOfferCustomerWindow,
   onSkipFitting,
 }: ScheduleFittingPromptModalProps) {
-  // Tomorrow's date formatted as YYYY-MM-DD
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   const defaultDateStr = tomorrow.toISOString().split('T')[0];
@@ -54,20 +67,64 @@ export default function ScheduleFittingPromptModal({
     { label: 'This Saturday', value: saturdayStr },
   ];
 
+  const [mode, setMode] = useState<'customer_pick' | 'fixed'>(
+    onOfferCustomerWindow ? 'customer_pick' : 'fixed'
+  );
   const [date, setDate] = useState(defaultDateStr);
   const [selectedTime, setSelectedTime] = useState('14:00');
+  const [windowStart, setWindowStart] = useState(defaultDateStr);
+  const [windowEnd, setWindowEnd] = useState(saturdayStr);
+  const [allowedSlots, setAllowedSlots] = useState<FittingTimeSlotId[]>([
+    'morning',
+    'afternoon',
+    'evening',
+  ]);
   const [sendWhatsApp, setSendWhatsApp] = useState(!!customer?.whatsappNumber);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !order) return;
+    const resolved = resolveFittingDateWindow({
+      status: 'Ready',
+      dueDate: order.dueDate,
+      metadata: order.metadata,
+    });
+    setWindowStart(resolved.minDate);
+    setWindowEnd(resolved.maxDate);
+    setAllowedSlots(resolved.allowedSlots);
+    setSendWhatsApp(!!customer?.whatsappNumber);
+    setMode(onOfferCustomerWindow ? 'customer_pick' : 'fixed');
+  }, [isOpen, order, customer?.whatsappNumber, onOfferCustomerWindow]);
 
   if (!order) return null;
 
   const clientName = customer?.fullName || order.customerName || 'Client';
   const hasPhone = !!customer?.whatsappNumber;
 
+  const toggleSlot = (slotId: FittingTimeSlotId) => {
+    setAllowedSlots((prev) => {
+      if (prev.includes(slotId)) {
+        // Keep at least one time slot selected
+        return prev.length > 1 ? prev.filter((s) => s !== slotId) : prev;
+      }
+      return [...prev, slotId];
+    });
+  };
+
   const handleConfirm = async () => {
     setIsSubmitting(true);
     try {
-      await onConfirmSchedule(date, selectedTime, sendWhatsApp && hasPhone);
+      if (mode === 'customer_pick' && onOfferCustomerWindow) {
+        const safeEnd = windowEnd >= windowStart ? windowEnd : windowStart;
+        await onOfferCustomerWindow({
+          startDate: windowStart,
+          endDate: safeEnd,
+          allowedSlots,
+          sendWhatsApp: sendWhatsApp && hasPhone,
+        });
+      } else {
+        await onConfirmSchedule(date, selectedTime, sendWhatsApp && hasPhone);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -100,57 +157,132 @@ export default function ScheduleFittingPromptModal({
           </div>
         </div>
 
-        {/* Date Selector */}
-        <div className={styles.fieldSection}>
-          <label className={styles.fieldLabel} htmlFor="fittingDate">
-            Fitting Date
-          </label>
-          <div className={styles.datePresetsRow}>
-            {DATE_PRESETS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                className={`${styles.dateChip} ${date === preset.value ? styles.dateChipActive : ''}`}
-                onClick={() => setDate(preset.value)}
-              >
-                {preset.label}
-              </button>
-            ))}
+        {/* Mode Switch: Let Customer Pick vs. Set Fixed Date */}
+        {onOfferCustomerWindow && (
+          <div className={styles.modeSegment} role="tablist" aria-label="Fitting scheduling mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'customer_pick'}
+              className={`${styles.modeTab} ${mode === 'customer_pick' ? styles.modeTabActive : ''}`}
+              onClick={() => setMode('customer_pick')}
+            >
+              Let Customer Pick
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'fixed'}
+              className={`${styles.modeTab} ${mode === 'fixed' ? styles.modeTabActive : ''}`}
+              onClick={() => setMode('fixed')}
+            >
+              Set Fixed Date
+            </button>
           </div>
-          <input
-            id="fittingDate"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '10px 12px',
-              borderRadius: 'var(--sf-radius-md, 10px)',
-              border: '1px solid var(--sf-border-light)',
-              background: 'var(--sf-bg-surface)',
-              color: 'var(--sf-text-primary)',
-              fontSize: '14px',
-              fontWeight: 500,
-            }}
-          />
-        </div>
+        )}
 
-        {/* Time Selector Chips */}
-        <div className={styles.fieldSection}>
-          <label className={styles.fieldLabel}>Suggested Time Slot</label>
-          <div className={styles.timePresetsRow}>
-            {TIME_PRESETS.map((preset) => (
-              <button
-                key={preset.value}
-                type="button"
-                className={`${styles.timeChip} ${selectedTime === preset.value ? styles.timeChipActive : ''}`}
-                onClick={() => setSelectedTime(preset.value)}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {mode === 'customer_pick' && onOfferCustomerWindow ? (
+          <>
+            {/* Tailor-Controlled Available Date Range */}
+            <div className={styles.fieldSection}>
+              <span className={styles.fieldLabel}>Available Fitting Dates</span>
+              <div className={styles.rangeGrid}>
+                <label className={styles.rangeField}>
+                  <span className={styles.rangeSubLabel}>From</span>
+                  <input
+                    type="date"
+                    className={styles.dateInput}
+                    value={windowStart}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setWindowStart(nextStart);
+                      if (windowEnd < nextStart) setWindowEnd(nextStart);
+                    }}
+                  />
+                </label>
+                <label className={styles.rangeField}>
+                  <span className={styles.rangeSubLabel}>To</span>
+                  <input
+                    type="date"
+                    className={styles.dateInput}
+                    min={windowStart}
+                    value={windowEnd}
+                    onChange={(e) => setWindowEnd(e.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Tailor-Controlled Preferred Time Slots */}
+            <div className={styles.fieldSection}>
+              <span className={styles.fieldLabel}>Time Slots Client Can Choose From</span>
+              <div className={styles.slotChipsGrid}>
+                {FITTING_TIME_SLOTS.map((slot) => {
+                  const isActive = allowedSlots.includes(slot.id);
+                  const shortTitle = slot.label.split(' ')[0];
+                  const hours = slot.label.slice(slot.label.indexOf('('));
+                  return (
+                    <button
+                      key={slot.id}
+                      type="button"
+                      className={`${styles.slotChoiceBtn} ${isActive ? styles.slotChoiceBtnActive : ''}`}
+                      onClick={() => toggleSlot(slot.id)}
+                      aria-pressed={isActive}
+                    >
+                      <span>{shortTitle}</span>
+                      <span className={styles.slotChoiceHours}>{hours}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            {/* Fixed Date Selector */}
+            <div className={styles.fieldSection}>
+              <label className={styles.fieldLabel} htmlFor="fittingDate">
+                Fitting Date
+              </label>
+              <div className={styles.datePresetsRow}>
+                {DATE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    className={`${styles.dateChip} ${date === preset.value ? styles.dateChipActive : ''}`}
+                    onClick={() => setDate(preset.value)}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                id="fittingDate"
+                type="date"
+                className={styles.dateInput}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+
+            {/* Fixed Time Selector Chips */}
+            <div className={styles.fieldSection}>
+              <label className={styles.fieldLabel}>Suggested Time Slot</label>
+              <div className={styles.timePresetsRow}>
+                {TIME_PRESETS.map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    className={`${styles.timeChip} ${selectedTime === preset.value ? styles.timeChipActive : ''}`}
+                    onClick={() => setSelectedTime(preset.value)}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
         {/* WhatsApp Notification Toggle */}
         {hasPhone && (
@@ -158,8 +290,16 @@ export default function ScheduleFittingPromptModal({
             <div className={styles.whatsappLeft}>
               <WhatsappIcon size={20} />
               <div>
-                <p className={styles.whatsappTitle}>Send WhatsApp Fitting Invitation</p>
-                <p className={styles.whatsappDesc}>Auto-drafts appointment time and workshop address</p>
+                <p className={styles.whatsappTitle}>
+                  {mode === 'customer_pick'
+                    ? 'Send Fitting Options on WhatsApp'
+                    : 'Send WhatsApp Fitting Invitation'}
+                </p>
+                <p className={styles.whatsappDesc}>
+                  {mode === 'customer_pick'
+                    ? 'Sends their live tracking link so they can pick a preferred day and time'
+                    : 'Auto-drafts appointment time and workshop address'}
+                </p>
               </div>
             </div>
             <input
@@ -182,7 +322,9 @@ export default function ScheduleFittingPromptModal({
             loading={isSubmitting}
             icon={<Symbol name="checkroom" size={16} />}
           >
-            Schedule Fitting &amp; Mark Ready
+            {mode === 'customer_pick' && onOfferCustomerWindow
+              ? 'Send Fitting Options & Mark Ready'
+              : 'Schedule Fitting & Mark Ready'}
           </Button>
 
           <button
@@ -198,4 +340,3 @@ export default function ScheduleFittingPromptModal({
     </BottomSheet>
   );
 }
-

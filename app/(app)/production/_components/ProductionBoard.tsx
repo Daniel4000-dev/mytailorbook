@@ -24,7 +24,8 @@ import StageList, { ALL_FILTER, type StageFilter } from './mobile/StageList';
 import ProductionBoardSkeleton from './ProductionBoardSkeleton';
 import CuttingSlipModal from './CuttingSlipModal';
 import ProductionFilterSheet from './ProductionFilterSheet';
-import ScheduleFittingPromptModal from './ScheduleFittingPromptModal';
+import ScheduleFittingPromptModal, { type CustomerFittingWindowPayload } from './ScheduleFittingPromptModal';
+import { formatShortFittingDate } from '@/lib/fittingWindow';
 import { createCalendarEvent } from '@/app/actions/calendar';
 import styles from './ProductionBoard.module.css';
 import Symbol from '@/components/ui/Symbol/Symbol';
@@ -493,6 +494,39 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       showToast(err instanceof Error ? err.message : 'Could not update order stage. Please try again.', 'error');
     }
   }, [draggedOrderId, orders, customers, currentShop, updateOrderStatus, user, showToast, performDelivery]);
+
+  const handleOfferCustomerFittingWindow = useCallback(
+    async ({ startDate, endDate, allowedSlots, sendWhatsApp }: CustomerFittingWindowPayload) => {
+      if (!fittingPromptOrder) return;
+      const order = fittingPromptOrder;
+      const customer = customers.find((c) => c.id === order.customerId);
+      const customerName = customer?.fullName || order.customerName || 'Client';
+      const shopName = currentShop?.name || 'our workshop';
+
+      try {
+        await updateOrder(order.id, {
+          metadata: {
+            ...(order.metadata || {}),
+            fittingWindowStart: startDate,
+            fittingWindowEnd: endDate,
+            fittingAllowedSlots: allowedSlots,
+          },
+        });
+        await updateOrderStatus(order.id, 'Ready', user?.uid || '', user?.name || '');
+        setFittingPromptOrder(null);
+
+        if (sendWhatsApp && customer?.whatsappNumber) {
+          const trackUrl = ROUTES.publicTrackUrl(order);
+          const msg = `Hello ${customerName}, your ${order.orderDetails || order.styleName || 'outfit'} at ${shopName} is ready for fitting!\n\nPlease pick your preferred fitting day (${formatShortFittingDate(startDate)} – ${formatShortFittingDate(endDate)}) and time here:\n${trackUrl}`;
+          window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank', 'noopener,noreferrer');
+        }
+        showToast('Fitting options saved & order marked Ready!', 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to save fitting options', 'error');
+      }
+    },
+    [fittingPromptOrder, customers, currentShop?.name, updateOrder, updateOrderStatus, user?.uid, user?.name, showToast]
+  );
 
   const handleConfirmFittingSchedule = useCallback(
     async (date: string, time: string, sendWhatsApp: boolean) => {
@@ -1277,6 +1311,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
           order={fittingPromptOrder}
           customer={customers.find((c) => c.id === fittingPromptOrder.customerId) || null}
           onConfirmSchedule={handleConfirmFittingSchedule}
+          onOfferCustomerWindow={handleOfferCustomerFittingWindow}
           onSkipFitting={handleSkipFittingSchedule}
         />
       )}

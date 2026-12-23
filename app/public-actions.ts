@@ -969,6 +969,13 @@ export async function submitFittingRequestAction(
     };
   }
 
+  if (!window.allowedSlots.includes(payload.timeSlot)) {
+    return {
+      success: false,
+      error: 'Please choose one of the time slots offered by your tailor.',
+    };
+  }
+
   const cleanNote = payload.note?.trim().slice(0, 200) || undefined;
   const description = [
     `Client requested ${slot.label}`,
