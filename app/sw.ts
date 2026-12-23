@@ -135,15 +135,16 @@ const imageRuntimeCache = [
       ],
     }),
   },
-  // 5. Internal App RSC Flight Payloads (offline client-side tab switching)
+  // 5. Internal App RSC Flight Payloads (0ms instant PWA & offline tab switching)
+  // Static app route shells carry zero private shop data (all data lives in DataContext/IndexedDB),
+  // so StaleWhileRevalidate serves cached tab payloads in <5ms while refreshing silently in background.
   {
     matcher({ request, url }: { request: Request; url: URL }) {
       if (request.headers.get('rsc') !== '1') return false;
       return isAppShellRoute(url.pathname);
     },
-    handler: new NetworkFirst({
+    handler: new StaleWhileRevalidate({
       cacheName: 'app-rsc-payloads-v1',
-      networkTimeoutSeconds: 1.5,
       plugins: [
         new ExpirationPlugin({
           maxEntries: 80,

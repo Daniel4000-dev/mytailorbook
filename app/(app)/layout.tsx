@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -41,6 +41,14 @@ import styles from './layout.module.css';
  *  does; without this, any `position: fixed` element a page renders itself
  *  (e.g. the order detail page's WhatsApp shortcut) stays permanently
  *  unpinned from the viewport. */
+const KEEP_ALIVE_TAB_PATHS = new Set<string>([
+  ROUTES.dashboard,
+  ROUTES.production,
+  ROUTES.customers,
+  ROUTES.calendar,
+  ROUTES.settings,
+]);
+
 function PageEnter({ children }: { children: ReactNode }) {
   const [settled, setSettled] = useState(false);
   return (
@@ -67,6 +75,22 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
   // and the create-FAB get out of its way (it brings its own action bar).
   const isTransactional = pathname === '/orders/new';
   const isDashboard = pathname === '/' || pathname === '/dashboard';
+  const isKeepAliveTab = KEEP_ALIVE_TAB_PATHS.has(pathname);
+
+  // WhatsApp-style Keep-Alive tab cache: once a primary bottom-nav tab is visited,
+  // keep it mounted and toggle visibility instead of destroying/rebuilding the DOM
+  // on every switch. Flushed automatically whenever the active user changes.
+  const cachedTabsRef = useRef<Map<string, ReactNode>>(new Map());
+  const cachedTabsOwnerRef = useRef<string | null>(null);
+  const currentUid = user?.uid ?? null;
+  if (cachedTabsOwnerRef.current !== currentUid) {
+    cachedTabsRef.current.clear();
+    cachedTabsOwnerRef.current = currentUid;
+  }
+  if (isKeepAliveTab) {
+    cachedTabsRef.current.set(pathname, children);
+  }
+  const cachedTabEntries = Array.from(cachedTabsRef.current.entries());
   // The FAB creates orders/customers — not a relevant action on Settings
   // (it would float over the Register Employee form), on the Dashboard
   // (which already has its own primary New Order button), or on an order's own
@@ -100,6 +124,7 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
     const ping = () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (typeof window === 'undefined') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const now = Date.now();
       const lastPing = parseInt(sessionStorage.getItem('mtb_last_heartbeat') || '0', 10);
       if (now - lastPing < 15 * 60 * 1000) return;
@@ -167,7 +192,25 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
         <DesktopTopNav />
         <SubscriptionPastDueBanner />
         <main className={`${styles.main} ${isTransactional ? styles.mainTransactional : ''}`}>
-          <PageEnter key={pathname}>{children}</PageEnter>
+          {cachedTabEntries.map(([tabPath, tabNode]) => {
+            const isActiveTab = tabPath === pathname;
+            return (
+              <div
+                key={tabPath}
+                style={{
+                  display: isActiveTab ? 'flex' : 'none',
+                  flexDirection: 'column',
+                  flex: 1,
+                  minHeight: '100%',
+                  width: '100%',
+                }}
+                aria-hidden={!isActiveTab}
+              >
+                {tabNode}
+              </div>
+            );
+          })}
+          {!isKeepAliveTab && <PageEnter key={pathname}>{children}</PageEnter>}
         </main>
         {/* Sits on top of the shrunk page while the menu is open, so a tap
            anywhere just restores the view — it must intercept the click
