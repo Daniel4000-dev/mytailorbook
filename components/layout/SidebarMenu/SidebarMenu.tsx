@@ -65,30 +65,27 @@ export default function SidebarMenu() {
       <div className={styles.mobileOnlyNav}>
         <Link
           href={ROUTES.calendar}
-          prefetch={true}
+          prefetch={false}
           className={styles.menuItem}
           onClick={() => setMenuOpen(false)}
-          onTouchStart={() => router.prefetch(ROUTES.calendar)}
         >
           <CustomNavIcon name="calendar_month" className={styles.menuIcon} />
           <span className={styles.menuText}>Calendar</span>
         </Link>
         <Link
           href={ROUTES.portfolio}
-          prefetch={true}
+          prefetch={false}
           className={styles.menuItem}
           onClick={() => setMenuOpen(false)}
-          onTouchStart={() => router.prefetch(ROUTES.portfolio)}
         >
           <CustomNavIcon name="favorite" className={styles.menuIcon} />
           <span className={styles.menuText}>My Portfolio</span>
         </Link>
         <Link
           href={ROUTES.catalogues}
-          prefetch={true}
+          prefetch={false}
           className={styles.menuItem}
           onClick={() => setMenuOpen(false)}
-          onTouchStart={() => router.prefetch(ROUTES.catalogues)}
         >
           <CustomNavIcon name="collections_bookmark" className={styles.menuIcon} />
           <span className={styles.menuText}>Lookbooks</span>
@@ -96,10 +93,9 @@ export default function SidebarMenu() {
         {isOwner && (mode === 'rtw' || mode === 'hybrid') && (
           <Link
             href={ROUTES.stock}
-            prefetch={true}
+            prefetch={false}
             className={styles.menuItem}
             onClick={() => setMenuOpen(false)}
-            onTouchStart={() => router.prefetch(ROUTES.stock)}
           >
             <CustomNavIcon name="storefront" className={styles.menuIcon} />
             <span className={styles.menuText}>Stock / POS</span>
@@ -108,10 +104,9 @@ export default function SidebarMenu() {
         {/* Tailor Circle commented out */}
         {/* <Link
           href={ROUTES.circle}
-          prefetch={true}
+          prefetch={false}
           className={styles.menuItem}
           onClick={() => setMenuOpen(false)}
-          onTouchStart={() => router.prefetch(ROUTES.circle)}
         >
           <CustomNavIcon name="groups" className={styles.menuIcon} />
           <span className={styles.menuText}>Tailor Circle</span>
@@ -119,10 +114,9 @@ export default function SidebarMenu() {
         {isOwner && (
           <Link
             href={ROUTES.collections}
-            prefetch={true}
+            prefetch={false}
             className={styles.menuItem}
             onClick={() => setMenuOpen(false)}
-            onTouchStart={() => router.prefetch(ROUTES.collections)}
           >
             <CustomNavIcon name="account_balance_wallet" className={styles.menuIcon} />
             <span className={styles.menuText}>Collections</span>
@@ -131,10 +125,9 @@ export default function SidebarMenu() {
         {isOwner && (
           <Link
             href={ROUTES.reconciliation}
-            prefetch={true}
+            prefetch={false}
             className={styles.menuItem}
             onClick={() => setMenuOpen(false)}
-            onTouchStart={() => router.prefetch(ROUTES.reconciliation)}
           >
             <CustomNavIcon name="point_of_sale" className={styles.menuIcon} />
             <span className={styles.menuText}>Cash Book</span>
@@ -142,10 +135,9 @@ export default function SidebarMenu() {
         )}
         <Link
           href={isOwner ? ROUTES.settings : ROUTES.settingsAccount}
-          prefetch={true}
+          prefetch={false}
           className={styles.menuItem}
           onClick={() => setMenuOpen(false)}
-          onTouchStart={() => router.prefetch(isOwner ? ROUTES.settings : ROUTES.settingsAccount)}
         >
           <CustomNavIcon name="settings" className={styles.menuIcon} />
           <span className={styles.menuText}>{isOwner ? 'Settings' : 'Account & Profile'}</span>

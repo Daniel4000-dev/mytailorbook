@@ -84,14 +84,14 @@ const imageRuntimeCache = [
       ],
     }),
   },
-  // 4. App Shell & PWA Route Documents (Dashboard, Customers, Production, Fabrics, Settings)
-  // MUST use NetworkFirst (never StaleWhileRevalidate) for Next.js HTML documents:
-  // Serving stale HTML after a Vercel deploy causes JS chunk / Server Action hash mismatches
-  // and forces Next.js into a continuous reload loop. NetworkFirst serves fresh HTML when online
-  // and falls back to cache within 3s when offline.
+  // 4. App Shell & PWA Route Documents (all internal workshop routes)
+  // Uses NetworkFirst with a fast 2s offline fallback so online deploys never serve stale HTML
+  // while offline taps open any visited workshop page seamlessly from device cache.
   {
     matcher({ request, url }: { request: Request; url: URL }) {
-      if (request.destination !== 'document') return false;
+      const isDocument = request.destination === 'document';
+      const isRsc = request.headers.get('rsc') === '1';
+      if (!isDocument && !isRsc) return false;
       const pathname = url.pathname;
       return (
         pathname === '/dashboard' ||
@@ -99,22 +99,33 @@ const imageRuntimeCache = [
         pathname.startsWith('/customers/') ||
         pathname === '/production' ||
         pathname.startsWith('/production/') ||
+        pathname === '/orders/new' ||
         pathname === '/fabrics' ||
         pathname === '/calendar' ||
         pathname === '/inventory' ||
-        pathname === '/settings' ||
-        pathname.startsWith('/settings/') ||
+        pathname === '/stock' ||
+        pathname === '/notes' ||
+        pathname === '/collections' ||
         pathname === '/reconciliation' ||
-        pathname === '/reports'
+        pathname === '/reports' ||
+        pathname === '/quotes' ||
+        pathname === '/portfolio' ||
+        pathname === '/catalogues' ||
+        pathname.startsWith('/catalogues/') ||
+        pathname === '/styles' ||
+        pathname.startsWith('/styles/') ||
+        pathname === '/notifications' ||
+        pathname === '/settings' ||
+        pathname.startsWith('/settings/')
       );
     },
     handler: new NetworkFirst({
-      cacheName: 'app-shell-documents-v2',
-      networkTimeoutSeconds: 3,
+      cacheName: 'app-shell-documents-v3',
+      networkTimeoutSeconds: 2,
       plugins: [
         new ExpirationPlugin({
-          maxEntries: 40,
-          maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
+          maxEntries: 80,
+          maxAgeSeconds: 14 * 24 * 60 * 60, // 14 days
           purgeOnQuotaError: true,
         }),
         new CacheableResponsePlugin({

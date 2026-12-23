@@ -1729,7 +1729,7 @@ export default function OrderDetailPage() {
                       </div>
                       <div className={styles.batchList}>
                         {batchSiblings.map((sibling) => (
-                          <Link key={sibling.id} href={ROUTES.productionOrder(sibling)} className={styles.batchRow}>
+                          <Link key={sibling.id} href={ROUTES.productionOrder(sibling)} prefetch={false} className={styles.batchRow}>
                             <span className={styles.batchDetails}>{sibling.orderDetails}</span>
                             <span className={styles.stageChipSm} style={{ background: STATUS_CONFIG[sibling.status]?.bgColor || 'transparent' }}>
                               {sibling.status}

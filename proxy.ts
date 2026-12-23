@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { APP_CONFIG } from '@/lib/config';
 import { ROUTES, isPublicPath, isAppPath, MARKETING_PATHS } from '@/lib/routes';
+import { parseSupabaseSessionCookie } from '@/lib/auth/sessionCookie';
 
 const CONFIG_ROOT_DOMAIN = APP_CONFIG.domain.replace(/^(dev\.app\.|app\.|dev\.)/, '');
 
@@ -99,6 +100,24 @@ export async function proxy(request: NextRequest) {
     url.pathname = ROUTES.login;
     url.search = '';
     return NextResponse.redirect(url);
+  }
+
+  // Fast-path for in-app client navigations (`rsc: 1`) and Next.js route prefetches:
+  // Avoids a 300-800ms live `supabase.auth.getUser()` network round-trip on every tab tap
+  // and hover/viewport prefetch when the local Supabase session JWT still has >5 minutes left.
+  // Full `getUser()` still runs on initial document loads, expiring sessions (auto-refresh),
+  // auth/marketing redirects, and every Server Action / Supabase RLS query.
+  const isPrefetch =
+    request.headers.get('next-router-prefetch') === '1' ||
+    request.headers.get('purpose') === 'prefetch';
+  const isRscNav = request.headers.get('rsc') === '1';
+
+  if (!isPublic && (isPrefetch || isRscNav)) {
+    const sessionMeta = parseSupabaseSessionCookie(request.cookies.getAll());
+    const REFRESH_BUFFER_MS = 5 * 60 * 1000;
+    if (sessionMeta && sessionMeta.exp * 1000 - Date.now() > REFRESH_BUFFER_MS) {
+      return NextResponse.next({ request });
+    }
   }
 
   let response = NextResponse.next({ request });
