@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { parseSupabaseSessionCookie } from '@/lib/auth/sessionCookie';
+import { clearUserLocalCaches } from '@/contexts/AuthContext';
 
 function makeFakeJwt(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
@@ -41,3 +42,29 @@ describe('parseSupabaseSessionCookie (proxy.ts fast-path)', () => {
     ).toBeNull();
   });
 });
+
+describe('clearUserLocalCaches (cross-account isolation)', () => {
+  it('removes cached user, SWR cache, order draft, offline outbox, and SW RSC cache without touching theme', () => {
+    localStorage.setItem('msb_cached_user_v1', '{"uid":"u1","shopId":"s1"}');
+    localStorage.setItem('mtb-swr-cache', '{"orders":[]}');
+    localStorage.setItem('mtb_new_order_draft', '{"customer":"A"}');
+    localStorage.setItem('mtb-offline-outbox', '[{"id":"1"}]');
+    localStorage.setItem('theme', 'dark');
+
+    const deleteMock = vi.fn().mockResolvedValue(true);
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: { delete: deleteMock },
+    });
+
+    clearUserLocalCaches();
+
+    expect(localStorage.getItem('msb_cached_user_v1')).toBeNull();
+    expect(localStorage.getItem('mtb-swr-cache')).toBeNull();
+    expect(localStorage.getItem('mtb_new_order_draft')).toBeNull();
+    expect(localStorage.getItem('mtb-offline-outbox')).toBeNull();
+    expect(localStorage.getItem('theme')).toBe('dark');
+    expect(deleteMock).toHaveBeenCalledWith('app-rsc-payloads-v1');
+  });
+});
+

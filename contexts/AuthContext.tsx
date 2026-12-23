@@ -78,6 +78,27 @@ function writeCachedUser(u: User | null) {
   }
 }
 
+/** Wipes every user/shop-scoped browser cache so logging out or signing into a
+ *  different account on a shared workshop phone can never leak prior shop data. */
+export function clearUserLocalCaches() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(CACHED_USER_KEY);
+    window.localStorage.removeItem('mtb-swr-cache');
+    window.localStorage.removeItem('mtb_new_order_draft');
+    window.localStorage.removeItem('mtb-offline-outbox');
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    if ('caches' in window && typeof window.caches?.delete === 'function') {
+      void window.caches.delete('app-rsc-payloads-v1').catch(() => false);
+    }
+  } catch {
+    // Ignore CacheStorage errors
+  }
+}
+
 type ProfileLoadResult =
   | { status: 'found'; user: User }
   | { status: 'missing' }
@@ -166,11 +187,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event === 'SIGNED_OUT' || !isOffline) {
           userRef.current = null;
           setUser(null);
-          writeCachedUser(null);
+          clearUserLocalCaches();
         }
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         return;
+      }
+
+      // If a different account signs in on the same device (without an explicit logout),
+      // immediately flush the previous account's drafts, outbox, SWR cache, and RSC cache.
+      const prevCachedUid = userRef.current?.uid || readCachedUser()?.uid;
+      if (prevCachedUid && prevCachedUid !== session.user.id) {
+        clearUserLocalCaches();
+        userRef.current = null;
+        setUser(null);
       }
 
       // A routine JWT refresh (`TOKEN_REFRESHED`) for the already-loaded user
@@ -325,11 +355,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setUser(null);
       userRef.current = null;
-      writeCachedUser(null);
+      clearUserLocalCaches();
       setNeedsOnboarding(false);
       setGoogleUserInfo(null);
-      // Clear offline SWR cache so another user on this device does not see it.
-      localStorage.removeItem('mtb-swr-cache');
       // Intentionally DO NOT clear `mtb_staff_device`, `mtb_shop_devices`, or `mtb_tailor_uid` cookies on logout
       // so this physical device stays permanently marked as a tailor/staff device and never triggers a false
       // "Client Opened Live Tracker" notification even if the tailor/staff views a tracking link while logged out.
