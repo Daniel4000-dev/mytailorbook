@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -21,40 +21,19 @@ import { ROUTES } from '@/lib/routes';
 import { getStaffDisplayRole } from '@/lib/types';
 import styles from './page.module.css';
 
-interface DailyPrescription {
+interface TodayStep {
   id: string;
-  tag: string;
   title: string;
-  detail: string;
   ctaLabel: string;
   href: string;
   tone: 'urgent' | 'watch' | 'healthy';
 }
 
-const VITAL_META: Record<
-  HealthPillarKey,
-  { shortTitle: string; icon: string; ringColor: string }
-> = {
-  ghostClients: {
-    shortTitle: 'Client Pulse',
-    icon: 'group',
-    ringColor: '#10b981',
-  },
-  depositDiscipline: {
-    shortTitle: 'Cash Vitality',
-    icon: 'payments',
-    ringColor: '#6366f1',
-  },
-  fitAccuracy: {
-    shortTitle: 'Fit Precision',
-    icon: 'content_cut',
-    ringColor: '#8b5cf6',
-  },
-  stageVelocity: {
-    shortTitle: 'Floor Tempo',
-    icon: 'schedule',
-    ringColor: '#f59e0b',
-  },
+const RING_META: Record<HealthPillarKey, { label: string; color: string }> = {
+  ghostClients: { label: 'Customers', color: '#10b981' },
+  depositDiscipline: { label: 'Deposits', color: '#6366f1' },
+  fitAccuracy: { label: 'Fittings', color: '#8b5cf6' },
+  stageVelocity: { label: 'Speed', color: '#f59e0b' },
 };
 
 export default function ShopHealthPage() {
@@ -66,30 +45,28 @@ export default function ShopHealthPage() {
 
   const report = useMemo(() => computeShopHealth(orders, customers), [orders, customers]);
 
-  const prescriptions = useMemo<DailyPrescription[]>(() => {
+  const [expandedKey, setExpandedKey] = useState<HealthPillarKey | null>(
+    report.ghostClients.candidates.length > 0 ? 'ghostClients' : null
+  );
+
+  const todaySteps = useMemo<TodayStep[]>(() => {
     if (!report.unlocked) return [];
-    const list: DailyPrescription[] = [];
+    const steps: TodayStep[] = [];
 
     if (report.depositDiscipline.deliveredUnpaidAmount > 0) {
-      list.push({
-        id: 'collect-debt',
-        tag: 'Cash Flow',
-        title: `Collect ${formatCurrency(report.depositDiscipline.deliveredUnpaidAmount, currency)} in unpaid balances`,
-        detail: `${report.depositDiscipline.deliveredUnpaidCount} delivered ${report.depositDiscipline.deliveredUnpaidCount === 1 ? 'order still owes' : 'orders still owe'} you money. Follow up before starting new credit work.`,
-        ctaLabel: 'Collect Now',
+      steps.push({
+        id: 'collect',
+        title: `Collect ${formatCurrency(report.depositDiscipline.deliveredUnpaidAmount, currency)} owed on ${report.depositDiscipline.deliveredUnpaidCount} delivered ${report.depositDiscipline.deliveredUnpaidCount === 1 ? 'order' : 'orders'}`,
+        ctaLabel: 'Open Collections',
         href: ROUTES.collections,
         tone: 'urgent',
       });
     }
 
     if (report.stageVelocity.overdueCount > 0) {
-      list.push({
-        id: 'clear-overdue',
-        tag: 'Floor Tempo',
-        title: `Clear ${report.stageVelocity.overdueCount} overdue ${report.stageVelocity.overdueCount === 1 ? 'outfit' : 'outfits'} today`,
-        detail: report.stageVelocity.bottleneckStage
-          ? `Work is piling up in ${report.stageVelocity.bottleneckStage.label} (${report.stageVelocity.bottleneckStage.avgDays}d avg). Unblock this table first.`
-          : 'Prioritize overdue garments before taking new rush bookings.',
+      steps.push({
+        id: 'overdue',
+        title: `Finish ${report.stageVelocity.overdueCount} overdue ${report.stageVelocity.overdueCount === 1 ? 'outfit' : 'outfits'} before taking new rush work`,
         ctaLabel: 'View Overdue',
         href: `${ROUTES.production}?op=overdue`,
         tone: 'urgent',
@@ -97,54 +74,49 @@ export default function ShopHealthPage() {
     }
 
     if (report.ghostClients.candidates.length > 0) {
-      list.push({
-        id: 'winback-ghosts',
-        tag: 'Client Pulse',
-        title: `Reconnect with ${report.ghostClients.candidates.length} quiet returning ${report.ghostClients.candidates.length === 1 ? 'client' : 'clients'}`,
-        detail: `Up to ${formatCurrency(report.ghostClients.totalAtRiskRevenue, currency)} in repeat orders sitting idle for 60+ days. One WhatsApp check-in revives repeat bookings.`,
-        ctaLabel: 'Message Clients',
+      steps.push({
+        id: 'quiet-clients',
+        title: `Message ${report.ghostClients.candidates.length} past ${report.ghostClients.candidates.length === 1 ? 'client' : 'clients'} who haven't ordered in 60+ days`,
+        ctaLabel: 'See Clients',
         href: '#ghost-clients',
         tone: 'watch',
       });
     }
 
-    if (report.depositDiscipline.avgDepositPercent < report.depositDiscipline.benchmarkPercent) {
-      list.push({
-        id: 'raise-deposit',
-        tag: 'Cash Vitality',
-        title: `Raise upfront deposits from ${report.depositDiscipline.avgDepositPercent}% toward ${report.depositDiscipline.benchmarkPercent}%`,
-        detail: 'Collecting at least 60% upfront covers cloth, lining, and workshop labor before you cut.',
+    if (
+      steps.length < 3 &&
+      report.depositDiscipline.avgDepositPercent < report.depositDiscipline.benchmarkPercent
+    ) {
+      steps.push({
+        id: 'deposit',
+        title: `Ask for ${report.depositDiscipline.benchmarkPercent}%+ deposit upfront (currently ${report.depositDiscipline.avgDepositPercent}%)`,
         ctaLabel: 'New Order',
         href: ROUTES.orderNew,
         tone: 'watch',
       });
     }
 
-    if (report.fitAccuracy.reworkCount > 0) {
-      list.push({
-        id: 'tighten-fittings',
-        tag: 'Fit Precision',
-        title: `Cut rework loops (${report.fitAccuracy.reworkCount} recent ${report.fitAccuracy.reworkCount === 1 ? 'alteration' : 'alterations'})`,
-        detail: 'Verify key measurement points at intake and confirm fitting dates early to protect bench hours.',
+    if (steps.length < 3 && report.fitAccuracy.reworkCount > 0) {
+      steps.push({
+        id: 'fittings',
+        title: `Double-check measurements at intake to avoid alterations (${report.fitAccuracy.reworkCount} recent)`,
         ctaLabel: 'Fittings',
         href: ROUTES.calendarWithFilter('fitting'),
         tone: 'watch',
       });
     }
 
-    if (list.length === 0) {
-      list.push({
-        id: 'keep-momentum',
-        tag: 'Peak Vitality',
-        title: 'All workshop vitals are strong today',
-        detail: 'Keep collecting 60%+ deposits upfront and logging fittings on time to protect your score.',
+    if (steps.length === 0) {
+      steps.push({
+        id: 'all-good',
+        title: 'Everything in your shop looks healthy today. Keep collecting 60%+ deposits upfront.',
         ctaLabel: 'Open Production',
         href: ROUTES.production,
         tone: 'healthy',
       });
     }
 
-    return list.slice(0, 3);
+    return steps.slice(0, 3);
   }, [report, currency]);
 
   if (user && !isOwner) {
@@ -179,6 +151,15 @@ export default function ShopHealthPage() {
           ? 'attention'
           : 'risk';
 
+  const postureLabel =
+    postureTone === 'strong'
+      ? 'Healthy'
+      : postureTone === 'steady'
+        ? 'Doing Well'
+        : postureTone === 'attention'
+          ? 'Needs Attention'
+          : 'At Risk';
+
   const postureClass =
     postureTone === 'strong'
       ? styles.postureStrong
@@ -206,20 +187,18 @@ export default function ShopHealthPage() {
           ? '#f59e0b'
           : '#ef4444';
 
-  const mainRadius = 64;
+  const mainRadius = 60;
   const mainCircumference = 2 * Math.PI * mainRadius;
-  const mainDashOffset = mainCircumference * (1 - Math.max(0, Math.min(100, report.score)) / 100);
+  const mainDashOffset =
+    mainCircumference * (1 - Math.max(0, Math.min(100, report.score)) / 100);
 
-  const maxStageDays = Math.max(
-    1,
-    ...report.stageVelocity.stages.map((s) => s.avgDays)
-  );
+  const maxStageDays = Math.max(1, ...report.stageVelocity.stages.map((s) => s.avgDays));
 
   const buildGhostWhatsAppUrl = (clientName: string, phone: string) => {
-    const shopName = currentShop?.name || 'our workshop';
+    const shopName = currentShop?.name || 'our shop';
     const rawTemplate =
       currentShop?.outreachTemplate ||
-      `Hello {name}, it has been a while since your last outfit with {shop}. We still have your measurements on file whenever you are ready for your next bespoke piece.`;
+      `Hello {name}, it has been a while since your last outfit with {shop}. We still have your measurements on file whenever you are ready for your next outfit.`;
     const message = rawTemplate
       .replace(/\{name\}/g, clientName.split(' ')[0] || clientName)
       .replace(/\{shop\}/g, shopName);
@@ -228,6 +207,7 @@ export default function ShopHealthPage() {
 
   const handleHref = (href: string) => {
     if (href === '#ghost-clients') {
+      setExpandedKey('ghostClients');
       const el = document.getElementById('ghost-clients');
       if (el && typeof el.scrollIntoView === 'function') {
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -237,6 +217,10 @@ export default function ShopHealthPage() {
     router.push(href);
   };
 
+  const toggleSection = (key: HealthPillarKey) => {
+    setExpandedKey((prev) => (prev === key ? null : key));
+  };
+
   return (
     <PageLayout
       width={isDesktop ? 'full' : 'narrow'}
@@ -244,7 +228,7 @@ export default function ShopHealthPage() {
         !isDesktop ? (
           <TopBar
             title="Shop Health"
-            subtitle="Live vitals & daily prescriptions"
+            subtitle="How your shop is doing today"
           />
         ) : undefined
       }
@@ -254,16 +238,16 @@ export default function ShopHealthPage() {
           <header className={styles.desktopHeader}>
             <div>
               <div className={styles.desktopTitleRow}>
-                <h1 className={styles.desktopTitle}>Workshop Vitals</h1>
+                <h1 className={styles.desktopTitle}>Shop Health</h1>
                 {report.unlocked && (
                   <span className={`${styles.posturePill} ${postureClass}`}>
                     <span className={styles.livePulseDot} />
-                    <span>{report.posture} · {report.score}/100</span>
+                    <span>{postureLabel} · {report.score}/100</span>
                   </span>
                 )}
               </div>
               <p className={styles.desktopSubtitle}>
-                Live business health diagnosis, daily prescriptions, and silent leak monitoring.
+                A quick checkup on your customers, deposits, fittings, and order speed.
               </p>
             </div>
             {report.unlocked && (
@@ -276,14 +260,6 @@ export default function ShopHealthPage() {
                   <Symbol name="payments" size={16} />
                   <span>Collections</span>
                 </button>
-                <button
-                  type="button"
-                  className={styles.primaryBtn}
-                  onClick={() => router.push(ROUTES.production)}
-                >
-                  <span>Open Production</span>
-                  <Symbol name="chevron_right" size={16} />
-                </button>
               </div>
             )}
           </header>
@@ -291,22 +267,22 @@ export default function ShopHealthPage() {
 
         {!isLoaded ? (
           <div className={styles.glassCard}>
-            <Skeleton height={160} />
-            <Skeleton height={110} />
+            <Skeleton height={180} />
+            <Skeleton height={100} />
           </div>
         ) : !report.unlocked ? (
           <section className={styles.unlockCard} data-testid="shop-health-locked">
             <div className={styles.unlockOrb}>
               <Symbol name="info" size={24} />
             </div>
-            <h2 className={styles.unlockTitle}>Workshop Vitals Unlock Automatically</h2>
+            <h2 className={styles.unlockTitle}>Shop Health Unlocks Soon</h2>
             <p className={styles.unlockDesc}>
-              Log at least {SHOP_HEALTH_MIN_ORDERS} orders across {SHOP_HEALTH_MIN_CUSTOMERS} customers so MyStitchBook can measure your client pulse, cash vitality, fit precision, and floor tempo.
+              Save at least {SHOP_HEALTH_MIN_ORDERS} orders across {SHOP_HEALTH_MIN_CUSTOMERS} customers and MyStitchBook will check your deposits, quiet customers, fittings, and order speed automatically.
             </p>
             <div className={styles.unlockBars}>
               <div className={styles.pillarRow}>
                 <div className={styles.pillarMeta}>
-                  <span className={styles.pillarName}>Orders Logged</span>
+                  <span className={styles.pillarName}>Orders Saved</span>
                   <span className={styles.pillarScore}>
                     {Math.min(report.ordersCount, SHOP_HEALTH_MIN_ORDERS)} / {SHOP_HEALTH_MIN_ORDERS}
                   </span>
@@ -348,13 +324,12 @@ export default function ShopHealthPage() {
           </section>
         ) : (
           <>
-            {/* ── 1. Vitality Ring Hero + Priority Prescription ── */}
+            {/* ── 1. Calm Glass Hero Ring + 4 Plain-English Mini Rings ── */}
             <div className={styles.heroGrid}>
               <section
                 className={`${styles.vitalHeroCard} ${auraClass}`}
                 data-testid="shop-health-score-card"
               >
-                {/* Animated ECG Pulse Line Backdrop */}
                 <svg
                   className={styles.ecgWave}
                   viewBox="0 0 420 64"
@@ -375,32 +350,31 @@ export default function ShopHealthPage() {
                 <div className={styles.vitalHeroTop}>
                   <div className={styles.liveTag}>
                     <span className={styles.livePulseDot} />
-                    <span>Live Shop Vitals</span>
+                    <span>Shop Checkup</span>
                   </div>
                   <span className={`${styles.posturePill} ${postureClass}`}>
-                    {report.posture}
+                    {postureLabel}
                   </span>
                 </div>
 
-                {/* Animated Circular Vitality Ring */}
                 <div className={styles.ringCenterWrap}>
                   <div className={styles.ringBox}>
-                    <svg className={styles.ringSvg} viewBox="0 0 156 156" aria-hidden="true">
+                    <svg className={styles.ringSvg} viewBox="0 0 148 148" aria-hidden="true">
                       <circle
-                        cx="78"
-                        cy="78"
+                        cx="74"
+                        cy="74"
                         r={mainRadius}
                         className={styles.ringTrack}
-                        strokeWidth="12"
+                        strokeWidth="11"
                         fill="none"
                       />
                       <circle
-                        cx="78"
-                        cy="78"
+                        cx="74"
+                        cy="74"
                         r={mainRadius}
                         className={styles.ringProgress}
                         stroke={ringStrokeColor}
-                        strokeWidth="12"
+                        strokeWidth="11"
                         strokeLinecap="round"
                         fill="none"
                         strokeDasharray={mainCircumference}
@@ -409,41 +383,46 @@ export default function ShopHealthPage() {
                     </svg>
                     <div className={styles.ringCenterText}>
                       <span className={styles.scoreNumeral}>{report.score}</span>
-                      <span className={styles.scoreOutOf}>Vitality Score</span>
+                      <span className={styles.scoreOutOf}>out of 100</span>
                     </div>
                   </div>
                   <p className={styles.scoreLabel}>
-                    Diagnosed across {report.ordersCount} orders &amp; {report.customersCount} clients
+                    Based on {report.ordersCount} orders &amp; {report.customersCount} customers
                   </p>
                 </div>
 
-                {/* 4 Apple-Fitness-Style Mini Vital Rings */}
                 <div className={styles.miniRingsGrid}>
                   {report.pillars.map((pillar) => {
-                    const meta = VITAL_META[pillar.key];
+                    const meta = RING_META[pillar.key];
                     const pct = Math.round((pillar.score / pillar.maxScore) * 100);
-                    const r = 18;
+                    const r = 17;
                     const circ = 2 * Math.PI * r;
                     const offset = circ * (1 - pct / 100);
+                    const isSelected = expandedKey === pillar.key;
                     return (
-                      <div key={pillar.key} className={styles.miniRingItem}>
+                      <button
+                        key={pillar.key}
+                        type="button"
+                        className={`${styles.miniRingItem} ${isSelected ? styles.miniRingItemActive : ''}`}
+                        onClick={() => toggleSection(pillar.key)}
+                      >
                         <div className={styles.miniRingSvgWrap}>
-                          <svg className={styles.miniRingSvg} viewBox="0 0 44 44" aria-hidden="true">
+                          <svg className={styles.miniRingSvg} viewBox="0 0 42 42" aria-hidden="true">
                             <circle
-                              cx="22"
-                              cy="22"
+                              cx="21"
+                              cy="21"
                               r={r}
                               className={styles.miniRingTrack}
-                              strokeWidth="4.5"
+                              strokeWidth="4"
                               fill="none"
                             />
                             <circle
-                              cx="22"
-                              cy="22"
+                              cx="21"
+                              cy="21"
                               r={r}
                               className={styles.miniRingProgress}
-                              stroke={meta.ringColor}
-                              strokeWidth="4.5"
+                              stroke={meta.color}
+                              strokeWidth="4"
                               strokeLinecap="round"
                               fill="none"
                               strokeDasharray={circ}
@@ -452,406 +431,323 @@ export default function ShopHealthPage() {
                           </svg>
                           <span className={styles.miniRingScore}>{pillar.score}</span>
                         </div>
-                        <span className={styles.miniRingName}>{meta.shortTitle}</span>
-                        <span className={styles.miniRingSub}>{pillar.score}/{pillar.maxScore}</span>
-                      </div>
+                        <span className={styles.miniRingName}>{meta.label}</span>
+                      </button>
                     );
                   })}
                 </div>
               </section>
 
-              {/* Right Column: Priority Drag + Today's Action Plan */}
-              <div className={styles.heroSideStack}>
-                <section className={styles.dragCard} data-testid="shop-health-top-drag">
+              {/* ── 2. Single "Do This Today" Card (No Duplicate Diagnosis) ── */}
+              <section className={styles.glassCard} data-testid="shop-health-top-drag">
+                <div className={styles.sectionHeaderRow}>
                   <div>
-                    <span className={styles.dragEyebrow}>
-                      <Symbol name="warning" size={14} />
-                      <span>Primary Diagnosis</span>
-                    </span>
-                    <h2 className={styles.dragHeadline}>{report.topDrag.headline}</h2>
-                    <p className={styles.dragDetail}>{report.topDrag.detail}</p>
+                    <h2 className={styles.sectionTitle}>Do This Today</h2>
+                    <p className={styles.sectionSub}>
+                      Simple steps that will improve your shop right away
+                    </p>
                   </div>
+                </div>
 
-                  <div className={styles.dragFooter}>
-                    <span className={styles.dragPillarTag}>
-                      {report.topDrag.label} · {report.topDrag.score}/25
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.primaryBtn}
-                      onClick={() => handleHref(report.topDrag.ctaHref)}
-                    >
-                      <span>{report.topDrag.ctaLabel}</span>
-                      <Symbol name="chevron_right" size={16} />
-                    </button>
-                  </div>
-                </section>
-
-                {/* Today's Prescriptions (Day-to-Day Action Plan) */}
-                <section className={styles.glassCard} data-testid="shop-health-prescriptions">
-                  <div className={styles.sectionHeaderRow}>
-                    <div>
-                      <h3 className={styles.sectionTitle}>Today&apos;s Prescriptions</h3>
-                      <p className={styles.sectionSub}>
-                        Concrete steps to strengthen your workshop today
-                      </p>
+                <div className={styles.stepList}>
+                  {todaySteps.map((step, idx) => (
+                    <div key={step.id} className={styles.stepRow}>
+                      <span
+                        className={`${styles.stepDot} ${
+                          step.tone === 'urgent'
+                            ? styles.stepUrgent
+                            : step.tone === 'watch'
+                              ? styles.stepWatch
+                              : styles.stepHealthy
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <p className={styles.stepText}>{step.title}</p>
+                      <button
+                        type="button"
+                        className={styles.stepBtn}
+                        onClick={() => handleHref(step.href)}
+                      >
+                        <span>{step.ctaLabel}</span>
+                        <Symbol name="chevron_right" size={14} />
+                      </button>
                     </div>
-                    <span className={styles.stepCountBadge}>{prescriptions.length} steps</span>
-                  </div>
-
-                  <div className={styles.prescriptionList}>
-                    {prescriptions.map((item, idx) => (
-                      <div key={item.id} className={styles.prescriptionRow}>
-                        <span
-                          className={`${styles.rxStepNum} ${
-                            item.tone === 'urgent'
-                              ? styles.rxUrgent
-                              : item.tone === 'watch'
-                                ? styles.rxWatch
-                                : styles.rxHealthy
-                          }`}
-                        >
-                          {idx + 1}
-                        </span>
-                        <div className={styles.rxBody}>
-                          <span className={styles.rxTag}>{item.tag}</span>
-                          <p className={styles.rxTitle}>{item.title}</p>
-                          <p className={styles.rxDetail}>{item.detail}</p>
-                        </div>
-                        <button
-                          type="button"
-                          className={styles.rxBtn}
-                          onClick={() => handleHref(item.href)}
-                        >
-                          <span>{item.ctaLabel}</span>
-                          <Symbol name="chevron_right" size={14} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
+                  ))}
+                </div>
+              </section>
             </div>
 
-            {/* ── 2. 4 Glassmorphic Vital Diagnostic Cards ── */}
-            <div className={styles.diagnosticsGrid}>
-              {/* 1. Client Pulse (Ghost Clients) */}
-              <section id="ghost-clients" className={styles.glassCard}>
-                <div className={styles.diagHeader}>
-                  <div className={styles.diagTitleWrap}>
-                    <div className={`${styles.diagIcon} ${styles.iconEmerald}`}>
+            {/* ── 3. 4 Compact Tap-to-Expand Glass Checkup Rows ── */}
+            <div className={styles.accordionStack}>
+              {/* 1. Quiet Customers */}
+              <section id="ghost-clients" className={styles.accordionCard}>
+                <button
+                  type="button"
+                  className={styles.accordionTrigger}
+                  onClick={() => toggleSection('ghostClients')}
+                  aria-expanded={expandedKey === 'ghostClients'}
+                >
+                  <div className={styles.accordionLeft}>
+                    <span className={`${styles.diagIcon} ${styles.iconEmerald}`}>
                       <Symbol name="group" size={18} />
-                    </div>
-                    <div>
-                      <h3 className={styles.diagTitle}>Client Pulse · Quiet Clients</h3>
-                      <p className={styles.diagSub}>
-                        Past clients with saved measurements quiet for 60+ days
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.metricHighlightRow}>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>Est. Repeat Value</span>
-                    <span
-                      className={`${styles.miniStatVal} ${
-                        report.ghostClients.totalAtRiskRevenue > 0
-                          ? styles.miniStatValWarn
-                          : styles.miniStatValGood
-                      }`}
-                    >
-                      {formatCurrency(report.ghostClients.totalAtRiskRevenue, currency)}
                     </span>
+                    <div className={styles.accordionText}>
+                      <span className={styles.accordionTitle}>Quiet Customers</span>
+                      <span className={styles.accordionSummary}>
+                        {report.ghostClients.candidates.length > 0
+                          ? `${report.ghostClients.candidates.length} quiet for 60+ days · ${formatCurrency(report.ghostClients.totalAtRiskRevenue, currency)} potential`
+                          : `${report.ghostClients.retentionRatePercent}% repeat customers · All active`}
+                      </span>
+                    </div>
                   </div>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>Repeat Rate</span>
-                    <span className={styles.miniStatVal}>
-                      {report.ghostClients.retentionRatePercent}%
-                    </span>
-                  </div>
-                </div>
+                  <Symbol
+                    name="chevron_right"
+                    size={18}
+                    className={`${styles.accordionChevron} ${expandedKey === 'ghostClients' ? styles.accordionChevronOpen : ''}`}
+                  />
+                </button>
 
-                {report.ghostClients.candidates.length > 0 ? (
-                  <div className={styles.ghostList}>
-                    {report.ghostClients.candidates.slice(0, 5).map((client) => (
-                      <div key={client.id} className={styles.ghostRow}>
-                        <div className={styles.ghostInfo}>
-                          <button
-                            type="button"
-                            className={styles.ghostNameBtn}
-                            onClick={() =>
-                              router.push(
-                                ROUTES.customerDetail({ id: client.id, fullName: client.fullName })
-                              )
-                            }
-                          >
-                            {client.fullName}
-                          </button>
-                          <span className={styles.ghostMeta}>
-                            {client.daysSinceLastOrder}d quiet · Est.{' '}
-                            {formatCurrency(client.estimatedRepeatValue, currency)}
-                          </span>
-                        </div>
-                        {client.whatsappNumber ? (
-                          <a
-                            href={buildGhostWhatsAppUrl(client.fullName, client.whatsappNumber)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className={styles.waBtn}
-                          >
-                            <Symbol name="chat" size={14} />
-                            <span>Check In</span>
-                          </a>
-                        ) : (
-                          <button
-                            type="button"
-                            className={styles.secondaryBtn}
-                            onClick={() =>
-                              router.push(
-                                ROUTES.customerDetail({ id: client.id, fullName: client.fullName })
-                              )
-                            }
-                          >
-                            View
-                          </button>
-                        )}
+                {expandedKey === 'ghostClients' && (
+                  <div className={styles.accordionBody}>
+                    {report.ghostClients.candidates.length > 0 ? (
+                      <div className={styles.ghostList}>
+                        {report.ghostClients.candidates.slice(0, 5).map((client) => (
+                          <div key={client.id} className={styles.ghostRow}>
+                            <div className={styles.ghostInfo}>
+                              <button
+                                type="button"
+                                className={styles.ghostNameBtn}
+                                onClick={() =>
+                                  router.push(
+                                    ROUTES.customerDetail({ id: client.id, fullName: client.fullName })
+                                  )
+                                }
+                              >
+                                {client.fullName}
+                              </button>
+                              <span className={styles.ghostMeta}>
+                                {client.daysSinceLastOrder} days ago · Est.{' '}
+                                {formatCurrency(client.estimatedRepeatValue, currency)}
+                              </span>
+                            </div>
+                            {client.whatsappNumber ? (
+                              <a
+                                href={buildGhostWhatsAppUrl(client.fullName, client.whatsappNumber)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={styles.waBtn}
+                              >
+                                <Symbol name="chat" size={14} />
+                                <span>Check In</span>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                className={styles.secondaryBtn}
+                                onClick={() =>
+                                  router.push(
+                                    ROUTES.customerDetail({ id: client.id, fullName: client.fullName })
+                                  )
+                                }
+                              >
+                                View
+                              </button>
+                            )}
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className={styles.emptyInline}>
-                    No past clients have gone silent for 60+ days. Keep sending timely WhatsApp updates after handover to maintain repeat orders.
+                    ) : (
+                      <p className={styles.bodyHint}>
+                        No past customers have gone quiet for 60+ days.
+                      </p>
+                    )}
                   </div>
                 )}
-
-                <button
-                  type="button"
-                  className={styles.cardFooterLink}
-                  onClick={() => router.push(ROUTES.customers)}
-                >
-                  <span>Open Client Directory</span>
-                  <Symbol name="chevron_right" size={16} />
-                </button>
               </section>
 
-              {/* 2. Cash Vitality (Deposit Discipline) */}
-              <section className={styles.glassCard}>
-                <div className={styles.diagHeader}>
-                  <div className={styles.diagTitleWrap}>
-                    <div className={`${styles.diagIcon} ${styles.iconIndigo}`}>
+              {/* 2. Deposits & Balances */}
+              <section className={styles.accordionCard}>
+                <button
+                  type="button"
+                  className={styles.accordionTrigger}
+                  onClick={() => toggleSection('depositDiscipline')}
+                  aria-expanded={expandedKey === 'depositDiscipline'}
+                >
+                  <div className={styles.accordionLeft}>
+                    <span className={`${styles.diagIcon} ${styles.iconIndigo}`}>
                       <Symbol name="payments" size={18} />
+                    </span>
+                    <div className={styles.accordionText}>
+                      <span className={styles.accordionTitle}>Deposits &amp; Balances</span>
+                      <span className={styles.accordionSummary}>
+                        {report.depositDiscipline.avgDepositPercent}% average deposit ·{' '}
+                        {report.depositDiscipline.deliveredUnpaidAmount > 0
+                          ? `${formatCurrency(report.depositDiscipline.deliveredUnpaidAmount, currency)} owed`
+                          : '₦0 owed on delivered'}
+                      </span>
                     </div>
-                    <div>
-                      <h3 className={styles.diagTitle}>Cash Vitality · Deposits</h3>
-                      <p className={styles.diagSub}>
-                        Upfront funding vs. {report.depositDiscipline.benchmarkPercent}% healthy target
-                      </p>
-                    </div>
                   </div>
-                </div>
-
-                <div className={styles.metricHighlightRow}>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>Avg Upfront Deposit</span>
-                    <span
-                      className={`${styles.miniStatVal} ${
-                        report.depositDiscipline.avgDepositPercent >=
-                        report.depositDiscipline.benchmarkPercent
-                          ? styles.miniStatValGood
-                          : styles.miniStatValWarn
-                      }`}
-                    >
-                      {report.depositDiscipline.avgDepositPercent}%
-                    </span>
-                  </div>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>Delivered Unpaid</span>
-                    <span
-                      className={`${styles.miniStatVal} ${
-                        report.depositDiscipline.deliveredUnpaidAmount > 0
-                          ? styles.miniStatValDanger
-                          : styles.miniStatValGood
-                      }`}
-                    >
-                      {formatCurrency(report.depositDiscipline.deliveredUnpaidAmount, currency)}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={styles.pillarRow}>
-                  <div className={styles.pillarMeta}>
-                    <span className={styles.pillarName}>Upfront Deposit Pace</span>
-                    <span className={styles.pillarScore}>
-                      {report.depositDiscipline.avgDepositPercent}% / {report.depositDiscipline.benchmarkPercent}% target
-                    </span>
-                  </div>
-                  <div className={styles.barTrack}>
-                    <div
-                      className={`${styles.barFill} ${
-                        report.depositDiscipline.avgDepositPercent >=
-                        report.depositDiscipline.benchmarkPercent
-                          ? styles.barHealthy
-                          : styles.barWatch
-                      }`}
-                      style={{ width: `${Math.min(100, report.depositDiscipline.avgDepositPercent)}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.emptyInline}>
-                  {report.depositDiscipline.deliveredUnpaidCount > 0
-                    ? `${report.depositDiscipline.deliveredUnpaidCount} delivered ${report.depositDiscipline.deliveredUnpaidCount === 1 ? 'order still has' : 'orders still have'} an unpaid balance. Collect remaining balances before taking new credit jobs.`
-                    : 'Zero unpaid delivered garments. Collecting 60%+ upfront keeps fabric and labor cash-positive.'}
-                </div>
-
-                <button
-                  type="button"
-                  className={styles.cardFooterLink}
-                  onClick={() => router.push(ROUTES.collections)}
-                >
-                  <span>Open Collections</span>
-                  <Symbol name="chevron_right" size={16} />
+                  <Symbol
+                    name="chevron_right"
+                    size={18}
+                    className={`${styles.accordionChevron} ${expandedKey === 'depositDiscipline' ? styles.accordionChevronOpen : ''}`}
+                  />
                 </button>
-              </section>
 
-              {/* 3. Fit Precision (First-Fit Accuracy & Rework) */}
-              <section className={styles.glassCard}>
-                <div className={styles.diagHeader}>
-                  <div className={styles.diagTitleWrap}>
-                    <div className={`${styles.diagIcon} ${styles.iconViolet}`}>
-                      <Symbol name="content_cut" size={18} />
-                    </div>
-                    <div>
-                      <h3 className={styles.diagTitle}>Fit Precision · Rework</h3>
-                      <p className={styles.diagSub}>
-                        Garments passing first fitting without costly alteration loops
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.metricHighlightRow}>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>First-Fit Pass Rate</span>
-                    <span
-                      className={`${styles.miniStatVal} ${
-                        report.fitAccuracy.firstFitPercent >= 80
-                          ? styles.miniStatValGood
-                          : report.fitAccuracy.firstFitPercent >= 65
-                            ? styles.miniStatValWarn
-                            : styles.miniStatValDanger
-                      }`}
-                    >
-                      {report.fitAccuracy.firstFitPercent}%
-                    </span>
-                  </div>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>Rework Garments</span>
-                    <span
-                      className={`${styles.miniStatVal} ${
-                        report.fitAccuracy.reworkCount > 0
-                          ? styles.miniStatValWarn
-                          : styles.miniStatValGood
-                      }`}
-                    >
-                      {report.fitAccuracy.reworkCount} / {report.fitAccuracy.evaluatedCount}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={styles.emptyInline}>
-                  {report.fitAccuracy.evaluatedCount === 0
-                    ? 'As orders reach Ready and Delivered, MyStitchBook tracks rework loops automatically from your fitting verdicts and stage history.'
-                    : report.fitAccuracy.reworkCount > 0
-                      ? `${report.fitAccuracy.reworkCount} completed ${report.fitAccuracy.reworkCount === 1 ? 'garment returned' : 'garments returned'} for pin adjustments. Tightening intake measurements saves hours of unpaid bench rework.`
-                      : 'Every evaluated garment passed cleanly without a rework loop.'}
-                </div>
-
-                <button
-                  type="button"
-                  className={styles.cardFooterLink}
-                  onClick={() => router.push(ROUTES.calendarWithFilter('fitting'))}
-                >
-                  <span>Review Fittings Schedule</span>
-                  <Symbol name="chevron_right" size={16} />
-                </button>
-              </section>
-
-              {/* 4. Floor Tempo (Bottleneck & Stage Velocity) */}
-              <section className={styles.glassCard}>
-                <div className={styles.diagHeader}>
-                  <div className={styles.diagTitleWrap}>
-                    <div className={`${styles.diagIcon} ${styles.iconAmber}`}>
-                      <Symbol name="schedule" size={18} />
-                    </div>
-                    <div>
-                      <h3 className={styles.diagTitle}>Floor Tempo · Velocity</h3>
-                      <p className={styles.diagSub}>
-                        Average days orders spend in each workshop stage
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.stageList}>
-                  {report.stageVelocity.stages.map((st) => {
-                    const widthPct = Math.min(100, Math.round((st.avgDays / maxStageDays) * 100));
-                    return (
-                      <div key={st.stage} className={styles.stageRow}>
-                        <div className={styles.stageTop}>
-                          <span className={styles.stageNameWrap}>
-                            <span>{st.label}</span>
-                            {st.isBottleneck && (
-                              <span className={styles.bottleneckTag}>Bottleneck</span>
-                            )}
-                          </span>
-                          <span className={styles.stageDays}>
-                            {st.avgDays}d avg · {st.activeCount} active
-                          </span>
-                        </div>
-                        <div className={styles.barTrack}>
-                          <div
-                            className={`${styles.barFill} ${
-                              st.isBottleneck ? styles.barWatch : styles.barHealthy
-                            }`}
-                            style={{ width: `${Math.max(st.avgDays > 0 ? 8 : 0, widthPct)}%` }}
-                          />
-                        </div>
+                {expandedKey === 'depositDiscipline' && (
+                  <div className={styles.accordionBody}>
+                    <div className={styles.pillarRow}>
+                      <div className={styles.pillarMeta}>
+                        <span className={styles.pillarName}>Upfront Deposit Average</span>
+                        <span className={styles.pillarScore}>
+                          {report.depositDiscipline.avgDepositPercent}% (Goal: {report.depositDiscipline.benchmarkPercent}%)
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-
-                <div className={styles.metricHighlightRow}>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>On-Time Rate</span>
-                    <span className={styles.miniStatVal}>
-                      {report.stageVelocity.onTimeRatePercent}%
-                    </span>
-                  </div>
-                  <div className={styles.miniStat}>
-                    <span className={styles.miniStatLabel}>Overdue Active</span>
-                    <span
-                      className={`${styles.miniStatVal} ${
-                        report.stageVelocity.overdueCount > 0
-                          ? styles.miniStatValDanger
-                          : styles.miniStatValGood
-                      }`}
+                      <div className={styles.barTrack}>
+                        <div
+                          className={`${styles.barFill} ${
+                            report.depositDiscipline.avgDepositPercent >=
+                            report.depositDiscipline.benchmarkPercent
+                              ? styles.barHealthy
+                              : styles.barWatch
+                          }`}
+                          style={{ width: `${Math.min(100, report.depositDiscipline.avgDepositPercent)}%` }}
+                        />
+                      </div>
+                    </div>
+                    <p className={styles.bodyHint}>
+                      {report.depositDiscipline.deliveredUnpaidCount > 0
+                        ? `${report.depositDiscipline.deliveredUnpaidCount} delivered ${report.depositDiscipline.deliveredUnpaidCount === 1 ? 'order still has' : 'orders still have'} an unpaid balance.`
+                        : 'Collecting at least 60% upfront keeps fabric and labor paid for before cutting.'}
+                    </p>
+                    <button
+                      type="button"
+                      className={styles.inlineLinkBtn}
+                      onClick={() => router.push(ROUTES.collections)}
                     >
-                      {report.stageVelocity.overdueCount}
-                    </span>
+                      <span>Open Collections</span>
+                      <Symbol name="chevron_right" size={15} />
+                    </button>
                   </div>
-                </div>
+                )}
+              </section>
 
+              {/* 3. Fittings & Alterations */}
+              <section className={styles.accordionCard}>
                 <button
                   type="button"
-                  className={styles.cardFooterLink}
-                  onClick={() => router.push(ROUTES.production)}
+                  className={styles.accordionTrigger}
+                  onClick={() => toggleSection('fitAccuracy')}
+                  aria-expanded={expandedKey === 'fitAccuracy'}
                 >
-                  <span>Open Production Board</span>
-                  <Symbol name="chevron_right" size={16} />
+                  <div className={styles.accordionLeft}>
+                    <span className={`${styles.diagIcon} ${styles.iconViolet}`}>
+                      <Symbol name="content_cut" size={18} />
+                    </span>
+                    <div className={styles.accordionText}>
+                      <span className={styles.accordionTitle}>Fittings &amp; Alterations</span>
+                      <span className={styles.accordionSummary}>
+                        {report.fitAccuracy.evaluatedCount > 0
+                          ? `${report.fitAccuracy.firstFitPercent}% fit right the first time · ${report.fitAccuracy.reworkCount} adjusted`
+                          : 'Tracks automatically as you finish fittings'}
+                      </span>
+                    </div>
+                  </div>
+                  <Symbol
+                    name="chevron_right"
+                    size={18}
+                    className={`${styles.accordionChevron} ${expandedKey === 'fitAccuracy' ? styles.accordionChevronOpen : ''}`}
+                  />
                 </button>
+
+                {expandedKey === 'fitAccuracy' && (
+                  <div className={styles.accordionBody}>
+                    <p className={styles.bodyHint}>
+                      {report.fitAccuracy.reworkCount > 0
+                        ? `${report.fitAccuracy.reworkCount} completed ${report.fitAccuracy.reworkCount === 1 ? 'outfit' : 'outfits'} needed pin adjustments. Confirming measurements at intake saves extra bench time.`
+                        : 'Every completed outfit passed fitting cleanly without extra alterations.'}
+                    </p>
+                    <button
+                      type="button"
+                      className={styles.inlineLinkBtn}
+                      onClick={() => router.push(ROUTES.calendarWithFilter('fitting'))}
+                    >
+                      <span>View Fittings Schedule</span>
+                      <Symbol name="chevron_right" size={15} />
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* 4. Order Speed */}
+              <section className={styles.accordionCard}>
+                <button
+                  type="button"
+                  className={styles.accordionTrigger}
+                  onClick={() => toggleSection('stageVelocity')}
+                  aria-expanded={expandedKey === 'stageVelocity'}
+                >
+                  <div className={styles.accordionLeft}>
+                    <span className={`${styles.diagIcon} ${styles.iconAmber}`}>
+                      <Symbol name="schedule" size={18} />
+                    </span>
+                    <div className={styles.accordionText}>
+                      <span className={styles.accordionTitle}>Order Speed</span>
+                      <span className={styles.accordionSummary}>
+                        {report.stageVelocity.overdueCount > 0
+                          ? `${report.stageVelocity.overdueCount} overdue · ${report.stageVelocity.onTimeRatePercent}% on time`
+                          : `${report.stageVelocity.onTimeRatePercent}% delivered on time`}
+                      </span>
+                    </div>
+                  </div>
+                  <Symbol
+                    name="chevron_right"
+                    size={18}
+                    className={`${styles.accordionChevron} ${expandedKey === 'stageVelocity' ? styles.accordionChevronOpen : ''}`}
+                  />
+                </button>
+
+                {expandedKey === 'stageVelocity' && (
+                  <div className={styles.accordionBody}>
+                    <div className={styles.stageList}>
+                      {report.stageVelocity.stages.map((st) => {
+                        const widthPct = Math.min(100, Math.round((st.avgDays / maxStageDays) * 100));
+                        return (
+                          <div key={st.stage} className={styles.stageRow}>
+                            <div className={styles.stageTop}>
+                              <span className={styles.stageNameWrap}>
+                                <span>{st.label}</span>
+                                {st.isBottleneck && (
+                                  <span className={styles.slowTag}>Slowest</span>
+                                )}
+                              </span>
+                              <span className={styles.stageDays}>
+                                {st.avgDays}d avg · {st.activeCount} active
+                              </span>
+                            </div>
+                            <div className={styles.barTrack}>
+                              <div
+                                className={`${styles.barFill} ${
+                                  st.isBottleneck ? styles.barWatch : styles.barHealthy
+                                }`}
+                                style={{ width: `${Math.max(st.avgDays > 0 ? 8 : 0, widthPct)}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      className={styles.inlineLinkBtn}
+                      onClick={() => router.push(ROUTES.production)}
+                    >
+                      <span>Open Production</span>
+                      <Symbol name="chevron_right" size={15} />
+                    </button>
+                  </div>
+                )}
               </section>
             </div>
           </>
