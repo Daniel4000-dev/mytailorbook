@@ -357,13 +357,17 @@ export async function createStaffAccount(
 
   // Invite via Supabase Auth + Resend SMTP so the team member verifies their
   // email address and chooses their own private password on first login.
+  // NOTE: Do NOT pass `shop_name` in user_metadata — legacy trigger
+  // `handle_new_owner_signup` (0004_signup_trigger.sql) fires whenever
+  // `raw_user_meta_data ? 'shop_name'` and tries to insert role='Owner',
+  // which violates `profiles_role_check` (0022_rbac_expansion.sql) with HTTP 500.
   const { data: authData, error: authError } = await admin.auth.admin.inviteUserByEmail(
     normalizedEmail,
     {
       redirectTo: inviteRedirectTo,
       data: {
         name: name.trim(),
-        shop_name: targetShop.name || APP_CONFIG.name,
+        invited_shop_name: targetShop.name || APP_CONFIG.name,
         role,
       },
     }
@@ -514,7 +518,7 @@ export async function resendStaffInviteAction(
       redirectTo: inviteRedirectTo,
       data: {
         name: targetProfile.name,
-        shop_name: targetShop?.name || APP_CONFIG.name,
+        invited_shop_name: targetShop?.name || APP_CONFIG.name,
         role: targetProfile.role,
       },
     }
