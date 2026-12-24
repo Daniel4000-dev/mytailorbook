@@ -26,6 +26,7 @@ interface VoiceTapeHUDProps {
   aiProcessing?: boolean;
   aiElapsedSeconds?: number;
   aiMaxSeconds?: number;
+  aiLivePreviewCount?: number;
   aiQuota?: SmartCaptureQuotaStatus | null;
   aiLowConfidenceCount?: number;
 }
@@ -50,6 +51,7 @@ export default function VoiceTapeHUD({
   aiProcessing = false,
   aiElapsedSeconds = 0,
   aiMaxSeconds = 180,
+  aiLivePreviewCount = 0,
   aiQuota = null,
   aiLowConfidenceCount = 0,
 }: VoiceTapeHUDProps) {
@@ -78,7 +80,9 @@ export default function VoiceTapeHUD({
       ? 'Extracting measurements — safe to keep working or leave this page'
       : isAiMode
         ? isListening
-          ? `Speak naturally (${formatTimer(aiElapsedSeconds)} / ${formatTimer(aiMaxSeconds)}) — tap Stop & Fill when done`
+          ? aiLivePreviewCount > 0
+            ? `Live filled ${aiLivePreviewCount} ${aiLivePreviewCount === 1 ? 'field' : 'fields'} (${formatTimer(aiElapsedSeconds)}) — tap Stop & Fill for AI polish`
+            : `Speak naturally (${formatTimer(aiElapsedSeconds)} / ${formatTimer(aiMaxSeconds)}) — tap Stop & Fill when done`
           : 'Tap to record all measurements in one go, then tap Stop to auto-fill'
         : isListening
           ? interimTranscript

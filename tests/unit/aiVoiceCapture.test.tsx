@@ -21,6 +21,7 @@ vi.mock('@/contexts/DataContext', () => ({
 
 import { getSmartCaptureTierLimits } from '@/lib/subscription';
 import { normalizeVoiceExtractionPayload } from '@/lib/ai/notebookExtractor';
+import { trimPcmSilence, encodeMonoWav } from '@/lib/audioSilenceTrimmer';
 import { resetAiVoiceJobStoreForTests } from '@/hooks/useAiVoiceTape';
 import StyleMeasureForm from '@/components/orders/StyleMeasureForm/StyleMeasureForm';
 import type { StyleMeasureSpec } from '@/lib/constants';
@@ -342,6 +343,116 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
       expect(onChangeAfterReturn).toHaveBeenCalledWith('waist', '38');
       expect(screen.getByText(/Verify 1 amber field/i)).toBeDefined();
     });
+  });
+
+  it('Silence Trimming & Hybrid Live Preview: trims long silent gaps from PCM audio and fills fields live while AI Voice records', async () => {
+    // 1. Verify PCM silence trimmer shrinks a 20s recording with 4s of speech + 16s silence
+    const sampleRate = 16000;
+    const totalSamples = sampleRate * 20;
+    const pcm = new Float32Array(totalSamples);
+    // Insert 2s of speech at t=2..4s and 2s of speech at t=14..16s
+    for (let i = sampleRate * 2; i < sampleRate * 4; i++) {
+      pcm[i] = 0.25 * Math.sin((2 * Math.PI * 440 * i) / sampleRate);
+    }
+    for (let i = sampleRate * 14; i < sampleRate * 16; i++) {
+      pcm[i] = 0.25 * Math.sin((2 * Math.PI * 440 * i) / sampleRate);
+    }
+
+    const trimmed = trimPcmSilence(pcm, sampleRate);
+    expect(trimmed.trimmed).toBe(true);
+    expect(trimmed.originalSeconds).toBeCloseTo(20, 1);
+    expect(trimmed.trimmedSeconds).toBeLessThan(7);
+    expect(trimmed.trimmedSeconds).toBeGreaterThan(3.5);
+
+    const wavBlob = encodeMonoWav(trimmed.samples, sampleRate);
+    expect(wavBlob.type).toBe('audio/wav');
+    expect(wavBlob.size).toBe(44 + trimmed.samples.length * 2);
+
+    // All-silent clip should return trimmed: false safely
+    const silentRes = trimPcmSilence(new Float32Array(sampleRate * 5), sampleRate);
+    expect(silentRes.trimmed).toBe(false);
+
+    // 2. Verify Hybrid Live Preview fills fields immediately while AI Voice records, then Gemini polishes on Stop
+    let activeRecInstance: {
+      onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+      stop: () => void;
+    } | null = null;
+
+    (window as unknown as Record<string, unknown>).SpeechRecognition = class MockSpeechRecognition {
+      continuous = false;
+      interimResults = false;
+      lang = '';
+      onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        activeRecInstance = this;
+      }
+      stop() {}
+      abort() {}
+    };
+
+    mockGetSmartCaptureQuotaAction.mockResolvedValue({
+      success: true,
+      quota: {
+        tier: 'pro',
+        dailyUsed: 0,
+        dailyLimit: 20,
+        dailyRemaining: 20,
+        monthlyUsed: 0,
+        monthlyLimit: null,
+        monthlyRemaining: null,
+        remaining: 20,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
+    mockExtractVoiceMeasurementsAction.mockResolvedValue({
+      success: true,
+      measurements: { chest: 42.5, waist: 36 },
+      notes: '',
+      lowConfidenceFields: [],
+      transcript: 'Chest 42.5, waist 36',
+    });
+
+    const onChange = vi.fn();
+    render(
+      <StyleMeasureForm
+        spec={KAFTAN_SPEC}
+        values={{ chest: '', waist: '', thigh: '', sleeveLength: '' }}
+        onChange={onChange}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Capture')).toBeDefined();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Start AI Voice Capture/i }));
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Recording')).toBeDefined();
+      expect(activeRecInstance).not.toBeNull();
+    });
+
+    // Simulate live speech mid-recording (before tapping Stop!)
+    activeRecInstance?.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: 'Chest 42' } }],
+    });
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith('chest', '42');
+      expect(screen.getByText(/Live filled 1 field/i)).toBeDefined();
+    });
+
+    // Tap Stop & Fill -> Gemini AI polishes chest to 42.5 and adds waist 36
+    fireEvent.click(screen.getByRole('button', { name: /Stop and fill measurements/i }));
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith('chest', '42.5');
+      expect(onChange).toHaveBeenCalledWith('waist', '36');
+    });
+
+    delete (window as unknown as Record<string, unknown>).SpeechRecognition;
   });
 });
 

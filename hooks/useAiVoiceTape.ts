@@ -2,6 +2,8 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { isDeviceOffline } from '@/lib/offline/requireOnline';
+import { trimAudioSilence } from '@/lib/audioSilenceTrimmer';
+import { parseVoiceTapeSpeech, parseVoiceTapeSpeechMultiple } from '@/lib/voiceTape';
 import {
   extractVoiceMeasurementsAction,
   getSmartCaptureQuotaAction,
@@ -25,6 +27,8 @@ interface UseAiVoiceTapeOptions {
   allowedKeys?: string[];
   keyLabels?: Record<string, string>;
   onBatchCaptured: (result: AiVoiceBatchResult, targetId?: string) => void;
+  /** Optional instant live-preview callback: runs free on-device speech parsing while AI Voice records, then 1-call Gemini AI polishes everything on Stop */
+  onLivePreviewPoint?: (key: string, value: string) => void;
   onQuotaDepleted?: (quota: SmartCaptureQuotaStatus) => void;
   /** Stable key (e.g. `order:${shopId}`) so in-flight AI extraction survives page navigation */
   persistKey?: string;
@@ -153,6 +157,7 @@ export function useAiVoiceTape({
   allowedKeys,
   keyLabels,
   onBatchCaptured,
+  onLivePreviewPoint,
   onQuotaDepleted,
   persistKey,
   draftStorageKey,
@@ -164,6 +169,7 @@ export function useAiVoiceTape({
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(initialJob?.status === 'processing');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [livePreviewCount, setLivePreviewCount] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastTranscript, setLastTranscript] = useState<string>(initialJob?.result?.transcript || '');
   const [lowConfidenceKeys, setLowConfidenceKeys] = useState<string[]>(initialJob?.result?.lowConfidenceFields || []);
@@ -173,6 +179,8 @@ export function useAiVoiceTape({
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const liveRecognitionRef = useRef<{ stop?: () => void; abort?: () => void } | null>(null);
+  const liveFilledKeysRef = useRef<Set<string>>(new Set());
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isRecordingRef = useRef(false);
@@ -181,6 +189,7 @@ export function useAiVoiceTape({
   const keyLabelsRef = useRef(keyLabels);
   const shopIdRef = useRef(shopId);
   const onBatchCapturedRef = useRef(onBatchCaptured);
+  const onLivePreviewPointRef = useRef(onLivePreviewPoint);
   const onQuotaDepletedRef = useRef(onQuotaDepleted);
   const persistKeyRef = useRef(effectivePersistKey);
   const draftStorageKeyRef = useRef(draftStorageKey);
@@ -191,11 +200,12 @@ export function useAiVoiceTape({
     keyLabelsRef.current = keyLabels;
     shopIdRef.current = shopId;
     onBatchCapturedRef.current = onBatchCaptured;
+    onLivePreviewPointRef.current = onLivePreviewPoint;
     onQuotaDepletedRef.current = onQuotaDepleted;
     persistKeyRef.current = effectivePersistKey;
     draftStorageKeyRef.current = draftStorageKey;
     getTargetIdRef.current = getTargetId;
-  }, [allowedKeys, keyLabels, shopId, onBatchCaptured, onQuotaDepleted, effectivePersistKey, draftStorageKey, getTargetId]);
+  }, [allowedKeys, keyLabels, shopId, onBatchCaptured, onLivePreviewPoint, onQuotaDepleted, effectivePersistKey, draftStorageKey, getTargetId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -224,7 +234,102 @@ export function useAiVoiceTape({
     refreshQuota();
   }, [refreshQuota]);
 
+  const stopLivePreview = useCallback(() => {
+    const rec = liveRecognitionRef.current;
+    liveRecognitionRef.current = null;
+    if (!rec) return;
+    try {
+      rec.stop?.();
+    } catch {
+      try {
+        rec.abort?.();
+      } catch {
+        // ignore
+      }
+    }
+  }, []);
+
+  /** Runs free on-device SpeechRecognition silently alongside MediaRecorder so tailors see
+   *  clear measurements fill immediately as they speak, while 1-call Gemini AI polishes everything on Stop.
+   *  Fully isolated: if the browser doesn't support concurrent mic access, AI recording continues unaffected. */
+  const startLivePreview = useCallback(() => {
+    if (typeof window === 'undefined' || !onLivePreviewPointRef.current) return;
+    const SpeechRecCtor =
+      (window as unknown as { SpeechRecognition?: new () => Record<string, unknown>; webkitSpeechRecognition?: new () => Record<string, unknown> })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => Record<string, unknown> })
+        .webkitSpeechRecognition;
+    if (!SpeechRecCtor) return;
+
+    liveFilledKeysRef.current = new Set();
+    setLivePreviewCount(0);
+
+    try {
+      const rec = new SpeechRecCtor() as {
+        continuous: boolean;
+        interimResults: boolean;
+        lang: string;
+        onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+        abort: () => void;
+      };
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.lang = 'en-NG';
+
+      rec.onresult = (event) => {
+        if (!isRecordingRef.current || !onLivePreviewPointRef.current) return;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          if (!res?.isFinal) continue;
+          const text = res[0]?.transcript?.trim();
+          if (!text) continue;
+
+          const allowed = allowedKeysRef.current;
+          const labels = keyLabelsRef.current;
+          let parsed = parseVoiceTapeSpeechMultiple(text, allowed, labels);
+          if (parsed.length === 0) {
+            const single = parseVoiceTapeSpeech(text, allowed, labels);
+            if (single) parsed = [single];
+          }
+          for (const item of parsed) {
+            if (item.matchedKey && item.value) {
+              onLivePreviewPointRef.current(item.matchedKey, item.value);
+              liveFilledKeysRef.current.add(item.matchedKey);
+              setLivePreviewCount(liveFilledKeysRef.current.size);
+            }
+          }
+        }
+      };
+
+      rec.onerror = () => {
+        // Silent fallback — MediaRecorder + Gemini AI continues uninterrupted
+        liveRecognitionRef.current = null;
+      };
+
+      rec.onend = () => {
+        // Auto-restart while AI recording is still active
+        if (isRecordingRef.current && liveRecognitionRef.current === rec) {
+          try {
+            rec.start();
+          } catch {
+            liveRecognitionRef.current = null;
+          }
+        }
+      };
+
+      liveRecognitionRef.current = rec;
+      rec.start();
+    } catch {
+      liveRecognitionRef.current = null;
+    }
+  }, []);
+
   const cleanupMedia = useCallback(() => {
+    stopLivePreview();
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -236,7 +341,7 @@ export function useAiVoiceTape({
     mediaRecorderRef.current = null;
     isRecordingRef.current = false;
     setIsRecording(false);
-  }, []);
+  }, [stopLivePreview]);
 
   const deliverJobUpdate = useCallback((job: PersistedAiVoiceJob) => {
     if (job.quota) {
@@ -310,9 +415,20 @@ export function useAiVoiceTape({
     notifyJobSubscribers(jobKey, job);
 
     try {
-      const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
-      const file = new File([blob], `voice-capture-${Date.now()}.${ext}`, {
-        type: mimeType || 'audio/webm',
+      // Strip long silent gaps on-device before upload so 1–3 min measuring sessions
+      // upload faster and process ~2x faster on Gemini at lower token cost.
+      const trimmed = await trimAudioSilence(blob, mimeType || 'audio/webm');
+      const uploadBlob = trimmed.blob;
+      const uploadMime = trimmed.mimeType;
+      const ext = uploadMime.includes('wav')
+        ? 'wav'
+        : uploadMime.includes('mp4')
+        ? 'm4a'
+        : uploadMime.includes('ogg')
+        ? 'ogg'
+        : 'webm';
+      const file = new File([uploadBlob], `voice-capture-${Date.now()}.${ext}`, {
+        type: uploadMime,
       });
 
       const formData = new FormData();
@@ -444,8 +560,10 @@ export function useAiVoiceTape({
       mediaRecorderRef.current = recorder;
       isRecordingRef.current = true;
       setIsRecording(true);
+      setLivePreviewCount(0);
       triggerHaptic('medium');
       recorder.start(1000);
+      startLivePreview();
 
       timerRef.current = setInterval(() => {
         setElapsedSeconds((prev) => {
@@ -468,7 +586,7 @@ export function useAiVoiceTape({
         setErrorMessage('Could not start AI Voice recording. Try again or switch to Standard Mic.');
       }
     }
-  }, [cleanupMedia, isProcessing, isSupported, quota, stopRecording, submitRecording]);
+  }, [cleanupMedia, isProcessing, isSupported, quota, startLivePreview, stopRecording, submitRecording]);
 
   const toggleRecording = useCallback(() => {
     if (isRecordingRef.current) {
@@ -494,6 +612,7 @@ export function useAiVoiceTape({
     isSupported,
     elapsedSeconds,
     maxSeconds: MAX_AI_VOICE_SECONDS,
+    livePreviewCount,
     errorMessage,
     lastTranscript,
     lowConfidenceKeys,

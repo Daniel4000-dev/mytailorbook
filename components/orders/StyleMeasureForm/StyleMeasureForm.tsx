@@ -90,6 +90,11 @@ export default function StyleMeasureForm({
     shopId: resolvedShopId,
     allowedKeys,
     keyLabels,
+    onLivePreviewPoint: (key, val) => {
+      if (!lockedKeys?.has(key)) {
+        onChange(key, val);
+      }
+    },
     onBatchCaptured: (result) => {
       const entries = Object.entries(result.measurements);
       for (const [key, num] of entries) {
@@ -178,6 +183,7 @@ export default function StyleMeasureForm({
         aiProcessing={aiVoice.isProcessing}
         aiElapsedSeconds={aiVoice.elapsedSeconds}
         aiMaxSeconds={aiVoice.maxSeconds}
+        aiLivePreviewCount={aiVoice.livePreviewCount}
         aiQuota={aiVoice.quota}
         aiLowConfidenceCount={aiVoice.lowConfidenceKeys.length}
       />

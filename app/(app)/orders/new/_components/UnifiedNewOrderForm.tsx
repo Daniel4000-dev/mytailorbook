@@ -854,6 +854,11 @@ export default function UnifiedNewOrderForm() {
     persistKey: currentShop?.id ? `order:${currentShop.id}` : undefined,
     draftStorageKey: 'mtb_new_order_draft',
     getTargetId: () => activeVoiceGarmentIdRef.current || garments[0]?.id,
+    onLivePreviewPoint: (key, val) => {
+      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
+      if (!gId) return;
+      handleMeasureChange(gId, key, val);
+    },
     onBatchCaptured: (result, targetId) => {
       const gId = targetId || activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
@@ -2475,6 +2480,11 @@ export default function UnifiedNewOrderForm() {
                         }
                         aiElapsedSeconds={aiVoice.elapsedSeconds}
                         aiMaxSeconds={aiVoice.maxSeconds}
+                        aiLivePreviewCount={
+                          (activeVoiceGarmentId || garments[0]?.id) === garment.id
+                            ? aiVoice.livePreviewCount
+                            : 0
+                        }
                         aiQuota={aiVoice.quota}
                         aiLowConfidenceCount={
                           (activeVoiceGarmentId || garments[0]?.id) === garment.id
