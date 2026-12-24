@@ -1348,3 +1348,58 @@ export async function getClientTrackingLinkUsage(): Promise<ClientTrackingLinkUs
     };
   }
 }
+
+export interface DeletedAccountRecord {
+  id: string;
+  accountType: 'shop' | 'staff';
+  shopId: string | null;
+  orgId: string | null;
+  shopName: string | null;
+  ownerName: string | null;
+  subscriptionStatus: string | null;
+  subscriptionPlan: string | null;
+  ordersCount: number;
+  customersCount: number;
+  staffCount: number;
+  streakCurrent: number;
+  streakBest: number;
+  xp: number;
+  shopCreatedAt: string | null;
+  deletedAt: string;
+}
+
+export async function getDeletedAccounts(limit = 50): Promise<DeletedAccountRecord[]> {
+  const admin = createAdminClient();
+  try {
+    const { data, error } = await admin
+      .from('deleted_accounts_log')
+      .select(
+        'id, account_type, shop_id, org_id, shop_name, owner_name, subscription_status, subscription_plan, orders_count, customers_count, staff_count, streak_current, streak_best, xp, shop_created_at, deleted_at'
+      )
+      .order('deleted_at', { ascending: false })
+      .limit(limit);
+
+    if (error || !data) return [];
+
+    return data.map((row) => ({
+      id: row.id,
+      accountType: row.account_type === 'staff' ? 'staff' : 'shop',
+      shopId: row.shop_id ?? null,
+      orgId: row.org_id ?? null,
+      shopName: row.shop_name ?? null,
+      ownerName: row.owner_name ?? null,
+      subscriptionStatus: row.subscription_status ?? null,
+      subscriptionPlan: row.subscription_plan ?? null,
+      ordersCount: Number(row.orders_count) || 0,
+      customersCount: Number(row.customers_count) || 0,
+      staffCount: Number(row.staff_count) || 0,
+      streakCurrent: Number(row.streak_current) || 0,
+      streakBest: Number(row.streak_best) || 0,
+      xp: Number(row.xp) || 0,
+      shopCreatedAt: row.shop_created_at ?? null,
+      deletedAt: row.deleted_at,
+    }));
+  } catch {
+    return [];
+  }
+}

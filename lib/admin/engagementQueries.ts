@@ -624,8 +624,8 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
         xpPoints: Number(s.xp) || 0,
         lastActiveAt: shopLastActive.get(s.id) ?? null,
       }))
-      .sort((a, b) => b.currentStreak - a.currentStreak || b.xpPoints - a.xpPoints)
-      .slice(0, 15);
+      .sort((a, b) => b.currentStreak - a.currentStreak || b.longestStreak - a.longestStreak || b.xpPoints - a.xpPoints)
+      .slice(0, 100);
 
     const stickinessRatio = monthlyActive > 0 ? Math.round((dailyActive / monthlyActive) * 100) : 0;
 

@@ -3,12 +3,13 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import Symbol from '@/components/ui/Symbol/Symbol';
-import { AdminAuditLogEntry } from '@/lib/admin/queries';
+import { AdminAuditLogEntry, DeletedAccountRecord } from '@/lib/admin/queries';
 import { formatAuditAction, FormattedAuditAction } from '@/lib/admin/auditNarratives';
 import styles from './ActivityClient.module.css';
 
 interface ActivityClientProps {
   initialEntries: AdminAuditLogEntry[];
+  deletedAccounts?: DeletedAccountRecord[];
 }
 
 function timeAgo(dateString: string): string {
@@ -37,7 +38,7 @@ function formatFullTime(dateString: string): string {
   });
 }
 
-export default function ActivityClient({ initialEntries }: ActivityClientProps) {
+export default function ActivityClient({ initialEntries, deletedAccounts = [] }: ActivityClientProps) {
   const [entries] = useState<AdminAuditLogEntry[]>(initialEntries);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -153,7 +154,89 @@ export default function ActivityClient({ initialEntries }: ActivityClientProps) 
           <div className={styles.kpiValue}>{stats.past24h}</div>
           <div className={styles.kpiFooter}>Mutating actions today</div>
         </div>
+
+        <div className={styles.kpiCard}>
+          <div className={styles.kpiTop}>
+            <span className={styles.kpiLabel}>Deleted Accounts</span>
+            <div className={styles.kpiIconWrap}>
+              <Symbol name="delete" size={18} />
+            </div>
+          </div>
+          <div className={styles.kpiValue}>{deletedAccounts.length}</div>
+          <div className={styles.kpiFooter}>
+            {deletedAccounts.filter((d) => d.accountType === 'shop').length} shops ·{' '}
+            {deletedAccounts.filter((d) => d.accountType === 'staff').length} staff
+          </div>
+        </div>
       </div>
+
+      {/* Deleted Accounts Permanent Log */}
+      <section style={{ marginBottom: '24px' }}>
+        <div className={styles.headerRow} style={{ marginBottom: '12px' }}>
+          <div>
+            <h2 style={{ fontSize: '16px', fontWeight: 700, margin: 0, color: 'var(--sf-text-primary)' }}>
+              Deleted Accounts Log
+            </h2>
+            <p style={{ fontSize: '12.5px', margin: '4px 0 0', color: 'var(--sf-text-secondary)' }}>
+              Permanent record of self-deleted workshop and staff accounts (survives shop deletion)
+            </p>
+          </div>
+        </div>
+
+        {deletedAccounts.length === 0 ? (
+          <div className={styles.kpiCard}>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--sf-text-secondary)' }}>
+              No self-deleted accounts recorded yet.
+            </p>
+          </div>
+        ) : (
+          <div className={styles.tableCard}>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Account</th>
+                    <th>Type</th>
+                    <th>Plan</th>
+                    <th>Orders / Clients</th>
+                    <th>Best Streak</th>
+                    <th>Deleted</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deletedAccounts.map((acc) => (
+                    <tr key={acc.id}>
+                      <td>
+                        <strong>{acc.shopName || 'Unnamed Workshop'}</strong>
+                        {acc.ownerName && (
+                          <div style={{ fontSize: '11.5px', color: 'var(--sf-text-secondary)' }}>
+                            {acc.ownerName}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <code>{acc.accountType === 'shop' ? 'Workshop' : 'Staff'}</code>
+                      </td>
+                      <td>{acc.subscriptionPlan || acc.subscriptionStatus || 'free'}</td>
+                      <td>
+                        {acc.accountType === 'shop'
+                          ? `${acc.ordersCount} orders · ${acc.customersCount} clients`
+                          : '—'}
+                      </td>
+                      <td>
+                        {acc.accountType === 'shop' && acc.streakBest > 0
+                          ? `${acc.streakBest}d (was ${acc.streakCurrent}d)`
+                          : '—'}
+                      </td>
+                      <td title={formatFullTime(acc.deletedAt)}>{timeAgo(acc.deletedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* Filter and Search Bar */}
       <div className={styles.filterBar}>

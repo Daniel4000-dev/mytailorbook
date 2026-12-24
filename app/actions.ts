@@ -2073,7 +2073,7 @@ export async function deleteOwnShopAction(): Promise<{ error?: string }> {
 
   const { data: shopRow } = await admin
     .from('shops')
-    .select('name, subscription_status, paystack_subscription_code, paystack_customer_code')
+    .select('name, org_id, subscription_status, subscription_plan, paystack_subscription_code, paystack_customer_code, streak_current, streak_best, xp, created_at')
     .eq('id', shopId)
     .single();
 
@@ -2163,6 +2163,20 @@ export async function deleteOwnShopAction(): Promise<{ error?: string }> {
   const { data: allProfiles } = await admin.from('profiles').select('id').eq('shop_id', shopId);
   const profileIds = (allProfiles || []).map((p) => p.id as string);
 
+  // Capture counts before cascade deletion so Admin retains a permanent deletion record
+  let ordersCount = 0;
+  let customersCount = 0;
+  try {
+    const [ordersRes, customersRes] = await Promise.all([
+      admin.from('orders').select('id', { count: 'exact', head: true }).eq('shop_id', shopId),
+      admin.from('customers').select('id', { count: 'exact', head: true }).eq('shop_id', shopId),
+    ]);
+    ordersCount = ordersRes.count ?? 0;
+    customersCount = customersRes.count ?? 0;
+  } catch {
+    // Non-fatal: continue deletion even if count query fails
+  }
+
   await deleteStorageFolder(admin, 'order-photos', shopId);
   await deleteStorageFolder(admin, 'portfolio-photos', shopId);
   await deleteStorageFolder(admin, 'style-photos', shopId);
@@ -2179,6 +2193,38 @@ export async function deleteOwnShopAction(): Promise<{ error?: string }> {
     entityId: shopId,
     diff: { shopName: shopRow?.name, staffCount: profileIds.length },
   });
+
+  // Persist a permanent, non-cascading deletion summary for Admin visibility
+  try {
+    const sRow = shopRow as {
+      name?: string | null;
+      org_id?: string | null;
+      subscription_status?: string | null;
+      subscription_plan?: string | null;
+      streak_current?: number | null;
+      streak_best?: number | null;
+      xp?: number | null;
+      created_at?: string | null;
+    } | null;
+    await admin.from('deleted_accounts_log').insert({
+      account_type: 'shop',
+      shop_id: shopId,
+      org_id: sRow?.org_id ?? null,
+      shop_name: sRow?.name ?? null,
+      owner_name: requester.name ?? null,
+      subscription_status: sRow?.subscription_status ?? 'free',
+      subscription_plan: sRow?.subscription_plan ?? null,
+      orders_count: ordersCount,
+      customers_count: customersCount,
+      staff_count: profileIds.length,
+      streak_current: Number(sRow?.streak_current) || 0,
+      streak_best: Number(sRow?.streak_best) || 0,
+      xp: Number(sRow?.xp) || 0,
+      shop_created_at: sRow?.created_at ?? null,
+    });
+  } catch {
+    // Non-fatal if migration 0077 has not been applied yet
+  }
 
   const { error: shopDeleteError } = await admin.from('shops').delete().eq('id', shopId);
   if (shopDeleteError) return { error: shopDeleteError.message };
@@ -2219,6 +2265,23 @@ export async function deleteOwnStaffAccountAction(): Promise<{ error?: string }>
     entityId: uid,
     diff: { staffName: requester.name },
   });
+
+  try {
+    const { data: staffShop } = await admin
+      .from('shops')
+      .select('name, org_id')
+      .eq('id', requester.shop_id)
+      .maybeSingle();
+    await admin.from('deleted_accounts_log').insert({
+      account_type: 'staff',
+      shop_id: requester.shop_id,
+      org_id: staffShop?.org_id ?? null,
+      shop_name: staffShop?.name ?? null,
+      owner_name: requester.name ?? null,
+    });
+  } catch {
+    // Non-fatal if migration 0077 has not been applied yet
+  }
 
   const { error } = await admin.auth.admin.deleteUser(uid);
   if (error) return { error: formatUserFriendlyError(error) };
