@@ -447,6 +447,37 @@ export interface OrganizationTeamMember {
   aiCaptures30d: number;
 }
 
+export interface ClientTrackingOpenedOrder {
+  orderId: string;
+  shopId: string;
+  orgId: string;
+  shopName: string;
+  customerName: string;
+  status: string;
+  viewsCount: number;
+  firstViewedAt: string | null;
+  lastViewedAt: string | null;
+}
+
+export interface ClientTrackingTopShop {
+  shopId: string;
+  orgId: string;
+  shopName: string;
+  ordersOpened: number;
+  totalOpens: number;
+  lastOpenedAt: string | null;
+}
+
+export interface ClientTrackingLinkUsageStats {
+  ordersOpenedCount: number;
+  totalClientOpens: number;
+  repeatCheckedOrdersCount: number;
+  opensLast7d: number;
+  avgOpensPerOrder: number;
+  topShops: ClientTrackingTopShop[];
+  recentOpenedOrders: ClientTrackingOpenedOrder[];
+}
+
 export interface OrganizationDetail {
   id: string;
   name: string;
@@ -481,6 +512,12 @@ export interface OrganizationDetail {
   customerCount: number;
   orderCount: number;
   ordersByStatus: Record<string, number>;
+  trackingLinkUsage: {
+    ordersOpenedCount: number;
+    totalClientOpens: number;
+    repeatCheckedOrdersCount: number;
+    orders: ClientTrackingOpenedOrder[];
+  };
   staffCount: number;
   team: OrganizationTeamMember[];
   shopActivity: ShopStaffActivityItem[];
@@ -555,7 +592,7 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
       : Promise.resolve({ data: null as { name: string; email: string | null } | null }),
     admin
       .from('orders')
-      .select('id, shop_id, status, assigned_to, customer_name, total_bill, created_at')
+      .select('id, shop_id, status, assigned_to, customer_name, total_bill, created_at, metadata')
       .eq('org_id', orgId)
       .order('created_at', { ascending: false }),
     admin
@@ -805,6 +842,29 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
 
   shopActivity.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
+  // Client Tracking Link Usage for this organization (confirmed real customer opens only)
+  const openedOrgOrders: ClientTrackingOpenedOrder[] = [];
+  let orgTotalClientOpens = 0;
+  let orgRepeatCheckedCount = 0;
+  for (const o of orders ?? []) {
+    const view = extractTrackingLinkView((o as { metadata?: unknown }).metadata);
+    if (view.viewsCount <= 0) continue;
+    orgTotalClientOpens += view.viewsCount;
+    if (view.viewsCount >= 2) orgRepeatCheckedCount += 1;
+    openedOrgOrders.push({
+      orderId: o.id,
+      shopId: o.shop_id,
+      orgId: org.id,
+      shopName: shopNameById.get(o.shop_id) || org.name,
+      customerName: o.customer_name || 'Client',
+      status: o.status || 'Documented',
+      viewsCount: view.viewsCount,
+      firstViewedAt: view.firstViewedAt,
+      lastViewedAt: view.lastViewedAt,
+    });
+  }
+  openedOrgOrders.sort((a, b) => ((a.lastViewedAt || '') < (b.lastViewedAt || '') ? 1 : -1));
+
   return {
     id: org.id,
     name: org.name,
@@ -839,6 +899,12 @@ export async function getOrganizationDetail(orgId: string): Promise<Organization
     customerCount,
     orderCount: (orders ?? []).length,
     ordersByStatus,
+    trackingLinkUsage: {
+      ordersOpenedCount: openedOrgOrders.length,
+      totalClientOpens: orgTotalClientOpens,
+      repeatCheckedOrdersCount: orgRepeatCheckedCount,
+      orders: openedOrgOrders,
+    },
     staffCount: (teamProfiles ?? []).length,
     team: (teamProfiles ?? []).map((p) => ({
       id: p.id,
@@ -1141,6 +1207,144 @@ export async function getActiveUsersStats(): Promise<ActiveUserStats> {
       globalActionDistribution: [],
       recentActivityFeed: [],
       engagementByRole: []
+    };
+  }
+}
+
+/**
+ * Extracts confirmed client tracking-link view metrics from `orders.metadata`.
+ * Only counts real customer opens recorded by `getPublicOrderView` (bots and
+ * tailor/staff devices are already excluded at write time).
+ */
+export function extractTrackingLinkView(metadata: unknown): {
+  viewsCount: number;
+  firstViewedAt: string | null;
+  lastViewedAt: string | null;
+} {
+  if (!metadata || typeof metadata !== 'object') {
+    return { viewsCount: 0, firstViewedAt: null, lastViewedAt: null };
+  }
+  const m = metadata as Record<string, unknown>;
+  const firstViewedAt = typeof m.clientViewedAt === 'string' && m.clientViewedAt ? m.clientViewedAt : null;
+  const lastViewedAt =
+    typeof m.clientLastViewedAt === 'string' && m.clientLastViewedAt
+      ? m.clientLastViewedAt
+      : firstViewedAt;
+  const rawCount = typeof m.clientViewsCount === 'number' && Number.isFinite(m.clientViewsCount)
+    ? Math.max(0, Math.floor(m.clientViewsCount))
+    : 0;
+  const viewsCount = rawCount > 0 ? rawCount : firstViewedAt ? 1 : 0;
+  return { viewsCount, firstViewedAt, lastViewedAt };
+}
+
+/**
+ * Platform-wide confirmed client tracking-link usage across all active workshops.
+ */
+export async function getClientTrackingLinkUsage(): Promise<ClientTrackingLinkUsageStats> {
+  const admin = createAdminClient();
+  const d7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  try {
+    const { data, error } = await admin
+      .from('orders')
+      .select('id, shop_id, customer_name, status, metadata, shops!inner(id, name, org_id, owner_id)')
+      .not('shops.owner_id', 'is', null)
+      .not('metadata->>clientViewedAt', 'is', null)
+      .limit(1000);
+
+    if (error || !data) {
+      return {
+        ordersOpenedCount: 0,
+        totalClientOpens: 0,
+        repeatCheckedOrdersCount: 0,
+        opensLast7d: 0,
+        avgOpensPerOrder: 0,
+        topShops: [],
+        recentOpenedOrders: [],
+      };
+    }
+
+    const openedOrders: ClientTrackingOpenedOrder[] = [];
+    const shopAgg = new Map<string, ClientTrackingTopShop>();
+    let totalClientOpens = 0;
+    let repeatCheckedOrdersCount = 0;
+    let opensLast7d = 0;
+
+    for (const row of data as unknown as Array<{
+      id: string;
+      shop_id: string;
+      customer_name: string | null;
+      status: string | null;
+      metadata: unknown;
+      shops: { id: string; name: string | null; org_id: string | null } | Array<{ id: string; name: string | null; org_id: string | null }>;
+    }>) {
+      const view = extractTrackingLinkView(row.metadata);
+      if (view.viewsCount <= 0) continue;
+
+      const shopInfo = Array.isArray(row.shops) ? row.shops[0] : row.shops;
+      const shopId = shopInfo?.id || row.shop_id;
+      const orgId = shopInfo?.org_id || '';
+      const shopName = shopInfo?.name || 'Workshop';
+
+      totalClientOpens += view.viewsCount;
+      if (view.viewsCount >= 2) repeatCheckedOrdersCount += 1;
+      if (view.lastViewedAt && view.lastViewedAt >= d7) opensLast7d += 1;
+
+      openedOrders.push({
+        orderId: row.id,
+        shopId,
+        orgId,
+        shopName,
+        customerName: row.customer_name || 'Client',
+        status: row.status || 'Documented',
+        viewsCount: view.viewsCount,
+        firstViewedAt: view.firstViewedAt,
+        lastViewedAt: view.lastViewedAt,
+      });
+
+      const existing = shopAgg.get(shopId);
+      if (!existing) {
+        shopAgg.set(shopId, {
+          shopId,
+          orgId,
+          shopName,
+          ordersOpened: 1,
+          totalOpens: view.viewsCount,
+          lastOpenedAt: view.lastViewedAt,
+        });
+      } else {
+        existing.ordersOpened += 1;
+        existing.totalOpens += view.viewsCount;
+        if (view.lastViewedAt && (!existing.lastOpenedAt || view.lastViewedAt > existing.lastOpenedAt)) {
+          existing.lastOpenedAt = view.lastViewedAt;
+        }
+      }
+    }
+
+    openedOrders.sort((a, b) => ((a.lastViewedAt || '') < (b.lastViewedAt || '') ? 1 : -1));
+    const topShops = Array.from(shopAgg.values())
+      .sort((a, b) => b.totalOpens - a.totalOpens || b.ordersOpened - a.ordersOpened)
+      .slice(0, 8);
+
+    return {
+      ordersOpenedCount: openedOrders.length,
+      totalClientOpens,
+      repeatCheckedOrdersCount,
+      opensLast7d,
+      avgOpensPerOrder: openedOrders.length > 0 ? Number((totalClientOpens / openedOrders.length).toFixed(1)) : 0,
+      topShops,
+      recentOpenedOrders: openedOrders.slice(0, 12),
+    };
+  } catch (error) {
+    console.error('Error fetching client tracking link usage:', error);
+    return {
+      ordersOpenedCount: 0,
+      totalClientOpens: 0,
+      repeatCheckedOrdersCount: 0,
+      opensLast7d: 0,
+      avgOpensPerOrder: 0,
+      topShops: [],
+      recentOpenedOrders: [],
     };
   }
 }

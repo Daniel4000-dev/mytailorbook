@@ -6,6 +6,7 @@ import {
   getAffiliatePerformance,
   getRateLimitHotspots,
   getOrganizations,
+  getClientTrackingLinkUsage,
 } from '@/lib/admin/queries';
 import { ROUTES } from '@/lib/routes';
 import Symbol from '@/components/ui/Symbol/Symbol';
@@ -28,12 +29,13 @@ export default async function AdminOverviewPage({
 }) {
   const { mode = 'all' } = await searchParams;
 
-  const [stats, signupSeries, affiliates, hotspots, recentShopsData] = await Promise.all([
+  const [stats, signupSeries, affiliates, hotspots, recentShopsData, trackingUsage] = await Promise.all([
     getOverviewStats(),
     getSignupSeries(30),
     getAffiliatePerformance(),
     getRateLimitHotspots(),
     getOrganizations({ page: 1, pageSize: 8 }),
+    getClientTrackingLinkUsage(),
   ]);
 
   const conversionRate =
@@ -88,6 +90,13 @@ export default async function AdminOverviewPage({
       icon: 'bolt',
       sub: 'Verified onboarding rate',
       href: `${ROUTES.admin}/active-users`,
+    },
+    {
+      label: 'Client Tracking Opens',
+      value: trackingUsage.totalClientOpens.toLocaleString(),
+      icon: 'visibility',
+      sub: `${trackingUsage.ordersOpenedCount.toLocaleString()} orders opened · ${trackingUsage.avgOpensPerOrder}x avg`,
+      href: '#client-tracking-usage',
     },
   ];
 
@@ -323,6 +332,153 @@ export default async function AdminOverviewPage({
           </Link>
         </div>
         <SignupChart data={signupSeries} />
+      </section>
+
+      {/* ── Client Tracking Link Usage (Confirmed Real Client Opens) ── */}
+      <section id="client-tracking-usage" className={styles.section}>
+        <div className={styles.sectionHeadingRow}>
+          <div>
+            <h2 className={styles.sectionHeading}>Client Tracking Link Usage</h2>
+            <p className={styles.sectionHint}>
+              Confirmed customer opens on public order tracking links (excludes preview bots and workshop staff devices)
+            </p>
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <span className={styles.codePill}>
+              {trackingUsage.ordersOpenedCount.toLocaleString()} orders opened
+            </span>
+            <span className={styles.codePill}>
+              {trackingUsage.totalClientOpens.toLocaleString()} total opens
+            </span>
+            <span className={styles.codePill}>
+              {trackingUsage.repeatCheckedOrdersCount.toLocaleString()} repeat-checked (2+)
+            </span>
+            <span className={styles.codePill}>
+              {trackingUsage.opensLast7d.toLocaleString()} active (7d)
+            </span>
+          </div>
+        </div>
+
+        {trackingUsage.ordersOpenedCount === 0 ? (
+          <p className={styles.empty}>No confirmed client tracking link opens recorded yet.</p>
+        ) : (
+          <div className={styles.splitGrid}>
+            <div>
+              <h3 className={styles.sectionHint} style={{ fontWeight: 700, marginBottom: '10px' }}>
+                Top Workshops by Client Opens
+              </h3>
+              <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Workshop</th>
+                      <th>Orders Opened</th>
+                      <th>Total Opens</th>
+                      <th>Last Client Visit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trackingUsage.topShops.map((shop) => (
+                      <tr key={shop.shopId}>
+                        <td>
+                          {shop.orgId ? (
+                            <Link href={`${ROUTES.admin}/organizations/${shop.orgId}`} className={styles.sectionLink}>
+                              <strong>{shop.shopName}</strong>
+                            </Link>
+                          ) : (
+                            <strong>{shop.shopName}</strong>
+                          )}
+                        </td>
+                        <td className={styles.numCell}>{shop.ordersOpened.toLocaleString()}</td>
+                        <td className={styles.numCell}><strong>{shop.totalOpens.toLocaleString()}</strong></td>
+                        <td>{shop.lastOpenedAt ? formatDate(shop.lastOpenedAt) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileCardList}>
+                {trackingUsage.topShops.map((shop) => (
+                  <div key={shop.shopId} className={styles.mobileSimpleCard}>
+                    <div className={styles.mobileCardTop}>
+                      {shop.orgId ? (
+                        <Link href={`${ROUTES.admin}/organizations/${shop.orgId}`} className={styles.sectionLink}>
+                          <strong>{shop.shopName}</strong>
+                        </Link>
+                      ) : (
+                        <strong>{shop.shopName}</strong>
+                      )}
+                      <span className={styles.badgeActive}>{shop.totalOpens} opens</span>
+                    </div>
+                    <div className={styles.mobileCardMetaRow}>
+                      <span className={styles.mobileMetaStat}>{shop.ordersOpened} orders opened</span>
+                      <span className={styles.mobileMetaStat}>
+                        {shop.lastOpenedAt ? formatDate(shop.lastOpenedAt) : '—'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className={styles.sectionHint} style={{ fontWeight: 700, marginBottom: '10px' }}>
+                Recent Client Tracking Opens
+              </h3>
+              <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th>Workshop</th>
+                      <th>Stage</th>
+                      <th>Opens</th>
+                      <th>Last Opened</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trackingUsage.recentOpenedOrders.map((ord) => (
+                      <tr key={ord.orderId}>
+                        <td><strong>{ord.customerName}</strong></td>
+                        <td>
+                          {ord.orgId ? (
+                            <Link href={`${ROUTES.admin}/organizations/${ord.orgId}`} className={styles.sectionLink}>
+                              {ord.shopName}
+                            </Link>
+                          ) : (
+                            ord.shopName
+                          )}
+                        </td>
+                        <td><code className={styles.codePill}>{ord.status}</code></td>
+                        <td className={styles.numCell}><strong>{ord.viewsCount}x</strong></td>
+                        <td>{ord.lastViewedAt ? formatDate(ord.lastViewedAt) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileCardList}>
+                {trackingUsage.recentOpenedOrders.map((ord) => (
+                  <div key={ord.orderId} className={styles.mobileSimpleCard}>
+                    <div className={styles.mobileCardTop}>
+                      <strong>{ord.customerName}</strong>
+                      <span className={styles.badgeActive}>{ord.viewsCount}x</span>
+                    </div>
+                    <div className={styles.mobileCardMetaRow}>
+                      <span className={styles.mobileMetaStat}>{ord.shopName}</span>
+                      <code className={styles.codePill}>{ord.status}</code>
+                      <span className={styles.mobileMetaStat}>
+                        {ord.lastViewedAt ? formatDate(ord.lastViewedAt) : '—'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ── Secondary Split: Affiliates & Rate-Limit Hotspots ── */}

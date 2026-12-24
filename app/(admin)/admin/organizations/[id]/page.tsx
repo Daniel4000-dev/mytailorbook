@@ -143,6 +143,76 @@ export default async function OrganizationDetailPage({ params }: { params: Promi
         </div>
       </section>
 
+      {/* ── Client Tracking Link Usage ── */}
+      <section className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <div className={styles.sectionTitleGroup}>
+            <h2 className={styles.sectionHeading}>Client Tracking Link Usage</h2>
+            <p className={styles.sectionSubhead}>
+              Orders where clients opened their live tracking link (excludes preview bots and workshop staff devices)
+            </p>
+          </div>
+        </div>
+
+        <div className={styles.pipelineBox} style={{ marginBottom: '12px' }}>
+          <div className={styles.pipelineGrid}>
+            <div className={styles.statusPill}>
+              <span>Orders Opened</span>
+              <span className={styles.statusCount}>{org.trackingLinkUsage.ordersOpenedCount}</span>
+            </div>
+            <div className={styles.statusPill}>
+              <span>Total Client Opens</span>
+              <span className={styles.statusCount}>{org.trackingLinkUsage.totalClientOpens}</span>
+            </div>
+            <div className={styles.statusPill}>
+              <span>Repeat Checks (2+)</span>
+              <span className={styles.statusCount}>{org.trackingLinkUsage.repeatCheckedOrdersCount}</span>
+            </div>
+            <div className={styles.statusPill}>
+              <span>% of Orders Opened</span>
+              <span className={styles.statusCount}>
+                {org.orderCount > 0
+                  ? `${Math.round((org.trackingLinkUsage.ordersOpenedCount / org.orderCount) * 100)}%`
+                  : '0%'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.tableCard}>
+          {org.trackingLinkUsage.orders.length === 0 ? (
+            <p className={styles.empty}>No clients have opened a tracking link for this workshop yet.</p>
+          ) : (
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Client</th>
+                    {org.shops.length > 1 && <th>Branch</th>}
+                    <th>Stage</th>
+                    <th>Client Opens</th>
+                    <th>First Opened</th>
+                    <th>Last Opened</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {org.trackingLinkUsage.orders.map((ord) => (
+                    <tr key={ord.orderId}>
+                      <td><strong>{ord.customerName}</strong></td>
+                      {org.shops.length > 1 && <td>{ord.shopName}</td>}
+                      <td><code>{ord.status}</code></td>
+                      <td><strong>{ord.viewsCount}x</strong></td>
+                      <td>{formatDateTime(ord.firstViewedAt)}</td>
+                      <td>{formatDateTime(ord.lastViewedAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* ── Shop Operational Overrides & Branches ── */}
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
