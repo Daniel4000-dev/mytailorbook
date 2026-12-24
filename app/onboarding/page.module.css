@@ -99,12 +99,6 @@
     max-width: 540px;
   }
 
-  .goalGrid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
   .sampleWorkGrid {
     gap: 14px;
   }
@@ -610,10 +604,11 @@
   color: transparent;
   flex-shrink: 0;
   transition: all 0.2s ease;
-  margin-top: 2px;
 }
 
-.selectionCardActive .checkIndicator {
+.selectionCardActive .checkIndicator,
+.goalCardActive .checkIndicator,
+.checkIndicatorActive {
   border-color: var(--sf-accent-emerald);
   background: var(--sf-accent-emerald);
   color: #FFFFFF;
@@ -700,26 +695,27 @@
   color: var(--sf-accent-emerald);
 }
 
-/* Goal Cards (Step 3) */
+/* Goal Cards (Step 2: Workshop Focus) */
 .goalGrid {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-top: var(--sf-space-xs);
+  margin-top: var(--sf-space-lg);
 }
 
 .goalCard {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 2.5vw, 14px);
-  padding: 12px 14px;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 18px;
   background: var(--sf-bg-surface);
-  border: 1px solid var(--sf-border-light);
-  border-radius: var(--sf-radius-md, 12px);
+  border: 1.5px solid var(--sf-border-light);
+  border-radius: var(--sf-radius-lg, 16px);
   cursor: pointer;
   text-align: left;
-  transition: all 0.18s ease;
-  min-height: 52px;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+  min-height: 56px;
   user-select: none;
 }
 
@@ -728,27 +724,14 @@
   background: var(--sf-bg-surface-hover);
 }
 
+.goalCard:active {
+  transform: scale(0.99);
+}
+
 .goalCardActive {
   border-color: var(--sf-accent-emerald);
   background: var(--sf-accent-emerald-glow);
   box-shadow: 0 0 0 1px var(--sf-accent-emerald);
-}
-
-.goalIconBox {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--sf-radius-sm);
-  background: var(--sf-sand);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--sf-accent-emerald);
-  flex-shrink: 0;
-}
-
-.goalCardActive .goalIconBox {
-  background: var(--sf-accent-emerald);
-  color: #FFFFFF;
 }
 
 .goalText {
@@ -757,7 +740,11 @@
   font-size: var(--sf-text-sm);
   font-weight: var(--sf-weight-medium);
   color: var(--sf-text-primary);
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+.goalCardActive .goalText {
+  font-weight: var(--sf-weight-semibold);
 }
 
 /* ── Actions & Navigation Buttons ── */

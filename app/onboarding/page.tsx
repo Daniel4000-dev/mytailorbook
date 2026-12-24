@@ -659,71 +659,60 @@ export default function OnboardingPage() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.22, ease: 'easeOut' }}
               >
-                <h2 className={styles.cardTitle}>Set your workshop focus</h2>
+                <h2 className={styles.cardTitle}>What do you want clients to know you for?</h2>
                 <p className={styles.cardSubtitle}>
-                  Choose the core reputation you want clients to praise you for.
+                  Pick one focus to keep front and center on your dashboard.
                 </p>
 
-                {/* Section A: Studio Reputation / Main Goal */}
-                <div className={styles.sectionBlock}>
-                  <div className={styles.sectionHeader}>
-                    <Symbol name="auto_awesome" size={18} />
-                    <span>What do you want clients to know you for?</span>
-                  </div>
-                  <p className={styles.sectionSubtext}>
-                    Displayed on your daily studio dashboard to keep your team aligned.
-                  </p>
-
-                  <div className={styles.goalGrid}>
-                    {(watchedBusinessMode === 'rtw' ? [
-                      {
-                        val: 'Instant off-the-rack availability',
-                        icon: 'checkroom',
-                        label: 'Always having popular sizes in stock',
-                      },
-                      {
-                        val: 'Fast delivery & instant WhatsApp ordering',
-                        icon: 'bolt',
-                        label: 'Fast delivery & instant WhatsApp ordering',
-                      },
-                      {
-                        val: 'High quality ready-to-wear finishes',
-                        icon: 'verified',
-                        label: 'High quality ready-to-wear finishes',
-                      },
-                      {
-                        val: 'Running a more organised business',
-                        icon: 'storefront',
-                        label: 'Running a more organised retail business',
-                      },
-                    ] : [
-                      {
-                        val: 'Always knowing what is happening with their order',
-                        icon: 'visibility',
-                        label: 'Always knowing what is happening with their order',
-                      },
-                      {
-                        val: 'Keeping my word on delivery dates',
-                        icon: 'schedule',
-                        label: 'Keeping my word on delivery dates',
-                      },
-                      {
-                        val: 'Remembering every customer details',
-                        icon: 'assignment',
-                        label: "Remembering every customer's details",
-                      },
-                      {
-                        val: 'Running a more organised business',
-                        icon: 'storefront',
-                        label: 'Running a more organised business',
-                      },
-                    ]).map((g) => (
+                <div
+                  className={styles.goalGrid}
+                  role="radiogroup"
+                  aria-label="Workshop focus"
+                >
+                  {(watchedBusinessMode === 'rtw' ? [
+                    {
+                      val: 'Instant off-the-rack availability',
+                      label: 'Always having popular sizes in stock',
+                    },
+                    {
+                      val: 'Fast delivery & instant WhatsApp ordering',
+                      label: 'Fast delivery & instant WhatsApp ordering',
+                    },
+                    {
+                      val: 'High quality ready-to-wear finishes',
+                      label: 'High quality ready-to-wear finishes',
+                    },
+                    {
+                      val: 'Running a more organised business',
+                      label: 'Running a more organised retail business',
+                    },
+                  ] : [
+                    {
+                      val: 'Always knowing what is happening with their order',
+                      label: 'Always knowing what is happening with their order',
+                    },
+                    {
+                      val: 'Keeping my word on delivery dates',
+                      label: 'Keeping my word on delivery dates',
+                    },
+                    {
+                      val: 'Remembering every customer details',
+                      label: "Remembering every customer's details",
+                    },
+                    {
+                      val: 'Running a more organised business',
+                      label: 'Running a more organised business',
+                    },
+                  ]).map((g) => {
+                    const isSelected = watchedGoal === g.val;
+                    return (
                       <div
                         key={g.val}
-                        role="button"
+                        role="radio"
+                        aria-checked={isSelected}
                         tabIndex={0}
                         className={`${styles.goalCard} ${
-                          watchedGoal === g.val ? styles.goalCardActive : ''
+                          isSelected ? styles.goalCardActive : ''
                         }`}
                         onClick={() => setValue('goal', g.val, { shouldValidate: true })}
                         onKeyDown={(e) => {
@@ -733,16 +722,18 @@ export default function OnboardingPage() {
                           }
                         }}
                       >
-                        <div className={styles.goalIconBox}>
-                          <Symbol name={g.icon} size={18} />
-                        </div>
                         <span className={styles.goalText}>{g.label}</span>
-                        <div className={styles.checkIndicator}>
-                          {watchedGoal === g.val && <Symbol name="check" size={14} />}
+                        <div
+                          className={`${styles.checkIndicator} ${
+                            isSelected ? styles.checkIndicatorActive : ''
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isSelected && <Symbol name="check" size={14} />}
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
 
                 {isGoogleAccount && (
