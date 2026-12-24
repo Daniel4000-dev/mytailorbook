@@ -64,15 +64,18 @@ export default function VoiceTapeHUD({
   };
 
   const quotaPillText = aiQuota
-    ? aiQuota.monthlyLimit !== null
-      ? `${aiQuota.remaining} of ${aiQuota.monthlyLimit} left`
-      : `${aiQuota.remaining} left today`
+    ? `${aiQuota.dailyRemaining}/${aiQuota.dailyLimit} left today`
     : null;
+
+  const dailyPct = aiQuota && aiQuota.dailyLimit > 0
+    ? Math.max(0, Math.min(100, Math.round((aiQuota.dailyRemaining / aiQuota.dailyLimit) * 100)))
+    : 100;
+  const isLowDailyQuota = Boolean(aiQuota && aiQuota.canCapture && aiQuota.dailyRemaining <= 1);
 
   const subText = errorMessage
     ? errorMessage
     : aiProcessing
-      ? 'Extracting measurements from your recording...'
+      ? 'Extracting measurements — safe to keep working or leave this page'
       : isAiMode
         ? isListening
           ? `Speak naturally (${formatTimer(aiElapsedSeconds)} / ${formatTimer(aiMaxSeconds)}) — tap Stop & Fill when done`
@@ -121,8 +124,8 @@ export default function VoiceTapeHUD({
               <Symbol name="auto_awesome" size={13} />
               <span>AI Voice</span>
               {aiQuota && (
-                <span className={styles.modeCount}>
-                  {aiQuota.remaining}
+                <span className={styles.modeCount} title={`${aiQuota.dailyRemaining} of ${aiQuota.dailyLimit} AI Voice captures left today`}>
+                  {aiQuota.dailyRemaining}/{aiQuota.dailyLimit}
                 </span>
               )}
             </button>
@@ -228,6 +231,30 @@ export default function VoiceTapeHUD({
           )}
         </div>
       </div>
+
+      {showModeToggle && isAiMode && aiQuota && !quotaDepleted && (
+        <div
+          className={`${styles.quotaMeterRow} ${isLowDailyQuota ? styles.quotaMeterRowLow : ''}`}
+          aria-label="Daily AI Tape usage"
+        >
+          <div className={styles.quotaMeterTop}>
+            <span className={styles.quotaMeterLabel}>
+              AI Tape today: <strong>{aiQuota.dailyRemaining} of {aiQuota.dailyLimit}</strong> left
+            </span>
+            <span className={styles.quotaMeterMeta}>
+              {aiQuota.monthlyLimit !== null
+                ? `${aiQuota.monthlyRemaining ?? aiQuota.remaining} of ${aiQuota.monthlyLimit} left this month`
+                : 'Resets daily'}
+            </span>
+          </div>
+          <div className={styles.quotaMeterTrack} aria-hidden="true">
+            <div
+              className={`${styles.quotaMeterFill} ${isLowDailyQuota ? styles.quotaMeterFillLow : ''}`}
+              style={{ width: `${dailyPct}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {showModeToggle && quotaDepleted && aiQuota && (
         <div className={styles.quotaBanner} role="status">

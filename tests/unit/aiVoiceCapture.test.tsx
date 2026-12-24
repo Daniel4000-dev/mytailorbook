@@ -21,6 +21,7 @@ vi.mock('@/contexts/DataContext', () => ({
 
 import { getSmartCaptureTierLimits } from '@/lib/subscription';
 import { normalizeVoiceExtractionPayload } from '@/lib/ai/notebookExtractor';
+import { resetAiVoiceJobStoreForTests } from '@/hooks/useAiVoiceTape';
 import StyleMeasureForm from '@/components/orders/StyleMeasureForm/StyleMeasureForm';
 import type { StyleMeasureSpec } from '@/lib/constants';
 
@@ -39,6 +40,7 @@ const KAFTAN_SPEC: StyleMeasureSpec = {
 describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetAiVoiceJobStoreForTests();
     // Simulate MediaRecorder + getUserMedia support in happy-dom
     (globalThis as unknown as Record<string, unknown>).MediaRecorder = class MockMediaRecorder {
       static isTypeSupported = () => true;
@@ -68,6 +70,7 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
 
   afterEach(() => {
     cleanup();
+    resetAiVoiceJobStoreForTests();
   });
 
   it('Tier Quota Matrix & Voice Normalizer: enforces Free 8/mo (max 4/day), Pro 20/day, Business 40/day and parses spoken Nigerian tailoring terms', () => {
@@ -161,7 +164,8 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
 
     await waitFor(() => {
       expect(screen.getByText('AI Voice Capture')).toBeDefined();
-      expect(screen.getByText(/4 of 8 left/i)).toBeDefined();
+      expect(screen.getByText(/4\/4 left today/i)).toBeDefined();
+      expect(screen.getByText(/7 of 8 left this month/i)).toBeDefined();
     });
 
     // Tap to start recording, then tap to stop & fill
@@ -211,7 +215,8 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/17 left today/i)).toBeDefined();
+      expect(screen.getByText(/17\/20 left today/i)).toBeDefined();
+      expect(screen.getByText(/Resets daily/i)).toBeDefined();
     });
   });
 
@@ -244,6 +249,98 @@ describe('Smart Captures Tier Quotas & 1-Call Gemini AI Voice Capture', () => {
       expect(screen.getByText('Speak Measurements')).toBeDefined();
       expect(screen.getByText(/0 of 8 Smart Captures left this month — using Standard Mic/i)).toBeDefined();
       expect(screen.getByRole('link', { name: /Upgrade to Pro/i })).toBeDefined();
+    });
+  });
+
+  it('Persistence Across Page Navigation: continues AI extraction after unmount and delivers measurements on return', async () => {
+    mockGetSmartCaptureQuotaAction.mockResolvedValue({
+      success: true,
+      quota: {
+        tier: 'pro',
+        dailyUsed: 1,
+        dailyLimit: 20,
+        dailyRemaining: 19,
+        monthlyUsed: 1,
+        monthlyLimit: null,
+        monthlyRemaining: null,
+        remaining: 19,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
+
+    let resolveExtraction!: (val: unknown) => void;
+    mockExtractVoiceMeasurementsAction.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveExtraction = resolve;
+        })
+    );
+
+    const onChangeBeforeLeave = vi.fn();
+    const { unmount } = render(
+      <StyleMeasureForm
+        spec={KAFTAN_SPEC}
+        values={{ chest: '', waist: '', thigh: '', sleeveLength: '' }}
+        onChange={onChangeBeforeLeave}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Capture')).toBeDefined();
+    });
+
+    // Start recording and tap Stop & Fill (extraction now in-flight)
+    fireEvent.click(screen.getByRole('button', { name: /Start AI Voice Capture/i }));
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Recording')).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Stop and fill measurements/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('AI Voice Processing')).toBeDefined();
+    });
+
+    // User leaves the page while extraction is still running
+    unmount();
+
+    // Server finishes extraction while user is on another page
+    resolveExtraction({
+      success: true,
+      measurements: { chest: 44, waist: 38 },
+      notes: 'Relaxed fit',
+      lowConfidenceFields: ['waist'],
+      transcript: 'Chest 44, waist 38',
+      quota: {
+        tier: 'pro',
+        dailyUsed: 2,
+        dailyLimit: 20,
+        dailyRemaining: 18,
+        monthlyUsed: 2,
+        monthlyLimit: null,
+        monthlyRemaining: null,
+        remaining: 18,
+        canCapture: true,
+        blockedReason: null,
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // User navigates back — form remounts and immediately receives extracted measurements
+    const onChangeAfterReturn = vi.fn();
+    render(
+      <StyleMeasureForm
+        spec={KAFTAN_SPEC}
+        values={{ chest: '', waist: '', thigh: '', sleeveLength: '' }}
+        onChange={onChangeAfterReturn}
+      />
+    );
+
+    await waitFor(() => {
+      expect(onChangeAfterReturn).toHaveBeenCalledWith('chest', '44');
+      expect(onChangeAfterReturn).toHaveBeenCalledWith('waist', '38');
+      expect(screen.getByText(/Verify 1 amber field/i)).toBeDefined();
     });
   });
 });

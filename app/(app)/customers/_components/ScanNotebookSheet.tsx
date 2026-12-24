@@ -18,6 +18,7 @@ import {
   type NotebookScanRecord,
   type SmartCaptureQuotaStatus,
 } from '@/app/actions/notebookImport';
+import { MEASUREMENT_LABELS } from '@/lib/constants';
 import type { ExtractedNotebookClient } from '@/lib/ai/notebookExtractor';
 import type { Customer, Measurements } from '@/lib/types';
 import styles from './ScanNotebookSheet.module.css';
@@ -43,34 +44,6 @@ interface EditableClientDraft {
   matchedCustomerName: string | null;
   mergeMode: 'update' | 'create';
 }
-
-const MEASUREMENT_LABELS: Record<string, string> = {
-  neck: 'Neck',
-  shoulder: 'Shoulder',
-  chest: 'Chest',
-  bust: 'Bust',
-  underBust: 'Under Bust',
-  waist: 'Waist',
-  stomach: 'Stomach',
-  hips: 'Hips',
-  armhole: 'Armhole',
-  bicep: 'Bicep',
-  sleeveLength: 'Sleeve Length',
-  shortSleeve: 'Short Sleeve',
-  roundSleeve: 'Round Sleeve',
-  wrist: 'Wrist',
-  halfLength: 'Half Length',
-  shirtLength: 'Top / Shirt Length',
-  kaftanLength: 'Kaftan / Agbada Length',
-  dressLength: 'Dress Length',
-  gownLength: 'Gown Length',
-  trouserLength: 'Trouser Length',
-  skirtLength: 'Skirt Length',
-  inseam: 'Inseam',
-  thigh: 'Thigh / Lap',
-  knee: 'Knee',
-  ankle: 'Ankle / Bottom',
-};
 
 function findExistingCustomerMatch(
   customers: Customer[],

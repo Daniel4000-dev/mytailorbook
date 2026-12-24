@@ -311,4 +311,111 @@ describe('AI Notebook Migration: Swappable Provider & ScanNotebookSheet Suite', 
       expect(screen.getByText(/Upload timed out or connection dropped/i)).toBeDefined();
     });
   });
+
+  it('Extended Tailor Shorthand & 50-Field Sheet Mapping: decodes female dressmaking, native wear, slash pairs, and renders full sheet labels in ScanNotebookSheet', async () => {
+    const normalized = normalizeRawExtractionPayload(
+      JSON.stringify({
+        pageNumber: '22',
+        clients: [
+          {
+            fullName: 'Mrs. Amina Bello',
+            phone: '08033334444',
+            gender: 'female',
+            measurements: {
+              'N-N': '7.5',
+              'S-BP': '10½',
+              'U/B': '31',
+              'H/L': '16 1/2',
+              CF: '14',
+              CB: '15',
+              '3/4 SL': '18',
+              RE: '11',
+              'W-K': '23',
+              L: '59',
+              Heel: '3',
+            },
+            notes: 'Corset bridal reception gown',
+            lowConfidenceFields: ['N-N'],
+          },
+          {
+            fullName: 'Chief Emeka',
+            phone: '08055556666',
+            gender: 'male',
+            measurements: {
+              Buba: '33',
+              Sokoto: '42',
+              'S/L': '25/10',
+              'R/S': '15/9',
+              Mouth: '14',
+              Cr: '28',
+              Calf: '16',
+              Fila: '23',
+              L: '45',
+            },
+            notes: 'White guinea brocade',
+            lowConfidenceFields: [],
+          },
+        ],
+      })
+    );
+
+    expect(normalized.clients[0].measurements).toEqual({
+      nippleToNipple: 7.5,
+      shoulderToBustPoint: 10.5,
+      underBust: 31,
+      halfLength: 16.5,
+      crossFront: 14,
+      crossBack: 15,
+      threeQuarterSleeve: 18,
+      roundElbow: 11,
+      kneeLength: 23,
+      gownLength: 59,
+      heelHeight: 3,
+    });
+    expect(normalized.clients[0].lowConfidenceFields).toContain('nippleToNipple');
+
+    expect(normalized.clients[1].measurements).toEqual({
+      shirtLength: 33,
+      trouserLength: 42,
+      sleeveLength: 25,
+      shortSleeve: 10,
+      roundSleeve: 15,
+      wrist: 9,
+      trouserBottom: 14,
+      crotch: 28,
+      calf: 16,
+      headCircumference: 23,
+      kaftanLength: 45,
+    });
+
+    // Verify ScanNotebookSheet renders the full 50-field labels from lib/constants.ts
+    mockScanNotebookPageAction.mockResolvedValueOnce({
+      success: true,
+      scanId: 'scan-shorthand-1',
+      imageUrl: 'https://storage.example/page-22.jpg',
+      notebookLabel: 'Main Ledger',
+      pageNumber: '22',
+      provider: 'gemini',
+      model: 'gemini-2.5-flash-lite',
+      clients: normalized.clients,
+    });
+
+    render(
+      <ToastProvider>
+        <ScanNotebookSheet isOpen={true} onClose={vi.fn()} />
+      </ToastProvider>
+    );
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['img'], 'page22.jpg', { type: 'image/jpeg' })] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Bust Span measurement')).toBeDefined();
+      expect(screen.getByLabelText('Shoulder to Bust Point measurement')).toBeDefined();
+      expect(screen.getByLabelText('Trouser Bottom (Opening) measurement')).toBeDefined();
+      expect(screen.getByLabelText('Cap / Hat Size measurement')).toBeDefined();
+    });
+  });
 });

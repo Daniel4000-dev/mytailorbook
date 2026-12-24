@@ -78,70 +78,255 @@ export function resolveNotebookProviderConfig(): NotebookProviderConfig {
 
 /**
  * Canonical measurement shorthand dictionary tuned for Nigerian & bespoke
- * tailoring notebooks (Kaftan, Senator, Agbada, Bridal, Gowns, Suits).
+ * tailoring notebooks (Kaftan, Senator, Agbada, Bridal, Gowns, Trousers, Suits).
+ * Covers all 50 canonical fields in `MEASUREMENT_LABELS` (`lib/constants.ts`).
  */
 const MEASUREMENT_ALIASES: Record<string, keyof Measurements> = {
+  // Upper Body
   neck: 'neck',
   n: 'neck',
+  nk: 'neck',
   collar: 'neck',
+  roundneck: 'neck',
   shoulder: 'shoulder',
+  s: 'shoulder',
   sh: 'shoulder',
   shd: 'shoulder',
+  shld: 'shoulder',
+  shldr: 'shoulder',
   back: 'shoulder',
   chest: 'chest',
+  c: 'chest',
   ch: 'chest',
   bust: 'bust',
   b: 'bust',
+  roundbust: 'bust',
   underbust: 'underBust',
   ub: 'underBust',
+  underb: 'underBust',
+  rib: 'underBust',
   waist: 'waist',
   w: 'waist',
   wa: 'waist',
+  wst: 'waist',
   stomach: 'stomach',
+  st: 'stomach',
   tummy: 'stomach',
+  belly: 'stomach',
   hips: 'hips',
   hip: 'hips',
   h: 'hips',
+  seat: 'hips',
   armhole: 'armhole',
   ah: 'armhole',
+  armh: 'armhole',
+  crossfront: 'crossFront',
+  acrossfront: 'crossFront',
+  cf: 'crossFront',
+  af: 'crossFront',
+  frontchest: 'crossFront',
+  crossback: 'crossBack',
+  acrossback: 'crossBack',
+  cb: 'crossBack',
+  ab: 'crossBack',
+  backwidth: 'crossBack',
+
+  // Sleeves & Arms
   bicep: 'bicep',
-  roundsleeve: 'roundSleeve',
-  rs: 'roundSleeve',
+  muscle: 'bicep',
+  armlength: 'armLength',
   sleeve: 'sleeveLength',
+  slv: 'sleeveLength',
   sleevelength: 'sleeveLength',
+  longsleeve: 'sleeveLength',
+  longsleevelength: 'sleeveLength',
   sl: 'sleeveLength',
+  ls: 'sleeveLength',
   hand: 'sleeveLength',
+  handlength: 'sleeveLength',
   shortsleeve: 'shortSleeve',
+  shortslv: 'shortSleeve',
+  shortsleevelength: 'shortSleeve',
   ss: 'shortSleeve',
+  threequartersleeve: 'threeQuarterSleeve',
+  threequarter: 'threeQuarterSleeve',
+  '34': 'threeQuarterSleeve',
+  '34sl': 'threeQuarterSleeve',
+  '34slv': 'threeQuarterSleeve',
+  '34sleeve': 'threeQuarterSleeve',
+  roundsleeve: 'roundSleeve',
+  rndslv: 'roundSleeve',
+  rs: 'roundSleeve',
+  roundhand: 'roundSleeve',
+  roundelbow: 'roundElbow',
+  elbow: 'roundElbow',
+  re: 'roundElbow',
   wrist: 'wrist',
+  wr: 'wrist',
+  rw: 'wrist',
   cuff: 'wrist',
+  roundwrist: 'wrist',
+
+  // Female / Dressmaking & Torso Points
+  napetowaist: 'napeToWaist',
+  nw: 'napeToWaist',
+  backwaist: 'napeToWaist',
+  backwaistlength: 'napeToWaist',
+  shouldertobustpoint: 'shoulderToBustPoint',
+  shouldertobust: 'shoulderToBustPoint',
+  shouldertonipple: 'shoulderToBustPoint',
+  bustpoint: 'shoulderToBustPoint',
+  bp: 'shoulderToBustPoint',
+  sbp: 'shoulderToBustPoint',
+  shbp: 'shoulderToBustPoint',
+  shb: 'shoulderToBustPoint',
+  sb: 'shoulderToBustPoint',
+  apex: 'shoulderToBustPoint',
+  nippletonipple: 'nippleToNipple',
+  bustspan: 'nippleToNipple',
+  nn: 'nippleToNipple',
+  nton: 'nippleToNipple',
+  nipnip: 'nippleToNipple',
+  bpbp: 'nippleToNipple',
+  bs: 'nippleToNipple',
+  shouldertowaist: 'shoulderToWaist',
+  sw: 'shoulderToWaist',
+  shw: 'shoulderToWaist',
+  shouldertohips: 'shoulderToHips',
+  shouldertohip: 'shoulderToHips',
+  shh: 'shoulderToHips',
   halflength: 'halfLength',
+  halfl: 'halfLength',
   hl: 'halfLength',
+  bodice: 'halfLength',
+  frontlength: 'frontLength',
+  frontl: 'frontLength',
+  fl: 'frontLength',
+  backlength: 'backLength',
+  backl: 'backLength',
+  bl: 'backLength',
+
+  // Garment Lengths
   toplength: 'shirtLength',
+  topl: 'shirtLength',
   tl: 'shirtLength',
   top: 'shirtLength',
+  shirt: 'shirtLength',
   shirtlength: 'shirtLength',
+  shirtl: 'shirtLength',
+  buba: 'shirtLength',
+  bubalength: 'shirtLength',
+  bubal: 'shirtLength',
+  blouse: 'shirtLength',
+  blouselength: 'shirtLength',
   kaftanlength: 'kaftanLength',
+  kaftanl: 'kaftanLength',
   kaftan: 'kaftanLength',
-  agbada: 'kaftanLength',
-  agbadalength: 'kaftanLength',
+  senator: 'kaftanLength',
+  senatorlength: 'kaftanLength',
+  kl: 'kaftanLength',
   dresslength: 'dressLength',
+  dressl: 'dressLength',
+  dress: 'dressLength',
+  dl: 'dressLength',
   gownlength: 'gownLength',
+  gownl: 'gownLength',
   gown: 'gownLength',
   gl: 'gownLength',
+  agbada: 'gownLength',
+  agbadalength: 'gownLength',
+  agbadal: 'gownLength',
+  skirtlength: 'skirtLength',
+  skirtl: 'skirtLength',
+  skirt: 'skirtLength',
+  sk: 'skirtLength',
+  skl: 'skirtLength',
+  shortskirtlength: 'shortSkirtLength',
+  shortskirt: 'shortSkirtLength',
+  miniskirt: 'shortSkirtLength',
+
+  // Trousers & Lower Body
   trouser: 'trouserLength',
   trouserlength: 'trouserLength',
+  trouserl: 'trouserLength',
   tr: 'trouserLength',
   trl: 'trouserLength',
-  skirtlength: 'skirtLength',
+  t: 'trouserLength',
+  pant: 'trouserLength',
+  pants: 'trouserLength',
+  pantlength: 'trouserLength',
+  pt: 'trouserLength',
+  sokoto: 'trouserLength',
+  sokotolength: 'trouserLength',
+  shorttrouserlength: 'shortTrouserLength',
+  shorttrouser: 'shortTrouserLength',
+  shorttr: 'shortTrouserLength',
+  shorts: 'shortTrouserLength',
+  shortslength: 'shortTrouserLength',
+  knicker: 'shortTrouserLength',
+  knickers: 'shortTrouserLength',
   inseam: 'inseam',
+  il: 'inseam',
+  insideleg: 'inseam',
+  outseam: 'outseam',
+  os: 'outseam',
+  sideseam: 'outseam',
   thigh: 'thigh',
   th: 'thigh',
   lap: 'thigh',
   laps: 'thigh',
+  thighcircumference: 'thighCircumference',
+  roundthigh: 'thighCircumference',
+  roundlap: 'thighCircumference',
+  thighlength: 'thighLength',
+  waisttothigh: 'thighLength',
+  wth: 'thighLength',
+  thighl: 'thighLength',
   knee: 'knee',
+  kn: 'knee',
+  roundknee: 'knee',
+  kneecircumference: 'kneeCircumference',
+  kneelength: 'kneeLength',
+  waisttoknee: 'kneeLength',
+  wk: 'kneeLength',
+  kneel: 'kneeLength',
+  calf: 'calf',
+  roundcalf: 'calf',
+  rc: 'calf',
   ankle: 'ankle',
-  bottom: 'ankle',
+  ank: 'ankle',
+  roundankle: 'ankle',
+  trouserbottom: 'trouserBottom',
+  tb: 'trouserBottom',
+  bottom: 'trouserBottom',
+  base: 'trouserBottom',
+  mouth: 'trouserBottom',
+  trousermouth: 'trouserBottom',
+  opening: 'trouserBottom',
+  legopening: 'trouserBottom',
+  hem: 'trouserBottom',
+  foot: 'trouserBottom',
+  crotch: 'crotch',
+  crotchdepth: 'crotch',
+  cr: 'crotch',
+  rise: 'crotch',
+  fly: 'crotch',
+
+  // Headwear & Finishing
+  headcircumference: 'headCircumference',
+  head: 'headCircumference',
+  hc: 'headCircumference',
+  cap: 'headCircumference',
+  capsize: 'headCircumference',
+  hat: 'headCircumference',
+  hatsize: 'headCircumference',
+  fila: 'headCircumference',
+  capheight: 'capHeight',
+  caph: 'capHeight',
+  filah: 'capHeight',
+  filaheight: 'capHeight',
+  heelheight: 'heelHeight',
+  heel: 'heelHeight',
 };
 
 const VALID_MEASUREMENT_KEYS = new Set<string>(
@@ -181,15 +366,26 @@ export function parseTailorNumber(raw: unknown): number | null {
   return Number.isFinite(val) && val > 0 && val < 200 ? Math.round(val * 100) / 100 : null;
 }
 
-export function normalizeMeasurementKey(rawKey: string): keyof Measurements | null {
-  const compact = rawKey.trim().toLowerCase().replace(/[^a-z]/g, '');
+export function normalizeMeasurementKey(
+  rawKey: string,
+  gender?: 'male' | 'female'
+): keyof Measurements | null {
+  const trimmed = rawKey.trim();
+  if (!trimmed) return null;
+  if (VALID_MEASUREMENT_KEYS.has(trimmed)) return trimmed as keyof Measurements;
+
+  const compact = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!compact) return null;
   if (MEASUREMENT_ALIASES[compact]) return MEASUREMENT_ALIASES[compact];
-  if (VALID_MEASUREMENT_KEYS.has(rawKey.trim())) return rawKey.trim() as keyof Measurements;
+
+  // Contextual single-letter / generic full-length shorthand (e.g. "L", "Len", "Full L")
+  if (compact === 'l' || compact === 'len' || compact === 'length' || compact === 'fulllength' || compact === 'fulll') {
+    return gender === 'female' ? 'gownLength' : 'kaftanLength';
+  }
   return null;
 }
 
-const EXTRACTION_PROMPT = `You are an expert bespoke tailoring assistant reading a photograph of a handwritten tailor's measurement notebook page (commonly Nigerian/West African bespoke tailoring: Kaftan, Senator, Agbada, Bridal, Gowns, Trousers, Suits).
+const EXTRACTION_PROMPT = `You are an expert bespoke tailoring assistant reading a photograph of a handwritten tailor's measurement notebook page (especially Nigerian & West African bespoke tailoring: Kaftan, Senator, Agbada, Buba & Sokoto, Bridal, Gowns, Skirts, Trousers, Suits, Caps/Fila).
 
 Extract EVERY client written on this page into a strict JSON object with this exact shape:
 {
@@ -198,40 +394,40 @@ Extract EVERY client written on this page into a strict JSON object with this ex
     {
       "fullName": "Client's full name (or best legible name)",
       "phone": "Phone number if written, otherwise empty string",
-      "gender": "male or female (infer from name, garment style, or measurements like bust/underBust vs chest/kaftan; default to male if unclear)",
+      "gender": "male or female (infer from name, garment style, or measurements like bust/underBust/nippleToNipple vs chest/kaftan/sokoto; default to male if unclear)",
       "measurements": {
         "neck": 16,
-        "shoulder": 18.5,
-        "chest": 42,
-        "bust": 38,
-        "underBust": 32,
-        "waist": 36,
-        "hips": 42,
-        "sleeveLength": 25,
-        "shortSleeve": 10.5,
-        "roundSleeve": 14,
-        "wrist": 9,
-        "armhole": 18,
-        "halfLength": 17,
-        "shirtLength": 34,
-        "kaftanLength": 44,
-        "gownLength": 58,
-        "trouserLength": 41,
-        "skirtLength": 24,
-        "thigh": 24,
-        "knee": 17,
-        "ankle": 14
+        "shoulder": 18.5
       },
-      "notes": "Capture ALL non-measurement details written about the customer here: style/garment preferences (e.g. Agbada, Senator, bridal gown), fabric/color/embroidery notes, posture/fit adjustments (e.g. sloping shoulder, tight cuff, loose waist), event dates, address, referral name, deposit/balance notes, or any unmapped measurements so nothing written on the page is lost.",
+      "notes": "Capture ALL non-measurement details written about the customer here: style/garment preferences (e.g. Agbada, Senator, bridal gown), fabric/color/embroidery notes, posture/fit adjustments (e.g. sloping shoulder, tight cuff, loose waist), event dates, address, referral name, deposit/balance notes, or any truly custom measurement not in the allowed keys below so nothing written on the page is lost.",
       "lowConfidenceFields": ["array of field names like 'chest', 'fullName', 'phone' where handwriting is messy, smudged, or ambiguous"]
     }
   ]
 }
 
+Allowed measurement keys (use ONLY these exact camelCase keys inside "measurements"):
+- Upper body: neck, shoulder, chest, bust, underBust, waist, stomach, hips, armhole, crossFront, crossBack
+- Sleeves & arms: sleeveLength, shortSleeve, threeQuarterSleeve, roundSleeve, bicep, roundElbow, wrist, armLength
+- Female / dressmaking & torso points: shoulderToBustPoint, nippleToNipple, shoulderToWaist, shoulderToHips, napeToWaist, halfLength, frontLength, backLength
+- Garment lengths: shirtLength, kaftanLength, dressLength, gownLength, skirtLength, shortSkirtLength
+- Trousers & lower body: trouserLength, shortTrouserLength, inseam, outseam, thigh, thighLength, knee, kneeLength, calf, ankle, trouserBottom, crotch
+- Headwear & finishing: headCircumference, capHeight, heelHeight
+
+Tailor shorthand mapping guide (decode dots, slashes, and dashes like R/S, H/L, U/B, N-N, S-BP):
+- N / Nk / Collar -> neck
+- S / Sh / Shd / Back (14-22") -> shoulder; CF / AF / Across Front -> crossFront; CB / AB / Across Back -> crossBack
+- C / Ch -> chest; B -> bust; UB / U/B / Rib -> underBust; W / Wa -> waist; St / Tummy -> stomach; H / Hip / Seat -> hips; AH / A/H -> armhole
+- BP / S-BP / Sh-B / Apex -> shoulderToBustPoint; N-N / NN / N to N / BS / Bust Span -> nippleToNipple; HL / H/L / Bodice -> halfLength; S-W / Sh-W -> shoulderToWaist; S-H / Sh-H -> shoulderToHips; N-W / NW -> napeToWaist; FL -> frontLength; BL -> backLength
+- SL / S/L / L/S / Hand / Slv -> sleeveLength; SS / S/S -> shortSleeve; 3/4 / 3/4 SL -> threeQuarterSleeve; RS / R/S / Muscle -> roundSleeve; RE / Elbow -> roundElbow; Cuff / Wr / R/W -> wrist
+- TL / Top / Buba / Blouse -> shirtLength; KL / Kaftan / Senator -> kaftanLength; DL / Dress -> dressLength; GL / Gown / Agbada L -> gownLength; Sk / Skirt -> skirtLength; Short Skirt / Mini -> shortSkirtLength
+- Tr / TrL / T / Sokoto / Pant / PT -> trouserLength; Short Tr / Shorts / Knicker -> shortTrouserLength; IL -> inseam; OS -> outseam; Lap / Laps / Th -> thigh; W-Th / Thigh L -> thighLength; Kn -> knee; W-K / Knee L -> kneeLength; Calf / RC -> calf; Ank -> ankle; TB / Base / Mouth / Bottom / Opening / Hem -> trouserBottom; Cr / Crotch / Rise / Fly -> crotch
+- Cap / Fila / Head / HC -> headCircumference; Cap H / Fila H -> capHeight; Heel -> heelHeight
+- Generic "L" or "Full L": map to kaftanLength (or shirtLength if under 38") for male native tops, or gownLength/dressLength for female garments based on context.
+
 Rules:
 - Only include measurement keys that are actually written on the page. Do NOT invent or guess missing measurements.
-- Convert handwritten fractions (e.g. 17 1/2, 17½) into decimals (17.5).
-- Map common Nigerian tailor shorthand accurately: Sh/Back -> shoulder, SL/Hand -> sleeveLength, SS -> shortSleeve, RS -> roundSleeve, Ch -> chest, B -> bust, UB -> underBust, W/Wa -> waist, H -> hips, TL/Top -> shirtLength, Kaftan/Agbada L -> kaftanLength, GL -> gownLength, Tr/TrL -> trouserLength, Lap/Th -> thigh, N -> neck.
+- Convert handwritten fractions (e.g. 17 1/2, 17½, 17 1/4, 17 3/4) into decimals (17.5, 17.25, 17.75).
+- Split paired slash shorthand when two distinct measurements are written together: e.g. "SL 24/10" -> sleeveLength: 24, shortSleeve: 10; "RS 14/9" -> roundSleeve: 14, wrist: 9 (never confuse a fraction like "17 1/2" with a slash pair).
 - If a digit is unclear or smudged, provide your best reading AND include that key in lowConfidenceFields so the tailor can verify it.
 - Return ONLY valid JSON with no markdown code fences or extra commentary.`;
 
@@ -239,6 +435,48 @@ function stripJsonFences(text: string): string {
   const trimmed = text.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   return fenced ? fenced[1].trim() : trimmed;
+}
+
+/**
+ * Splits paired slash shorthand written on a single line in tailor notebooks
+ * (e.g. `SL: "24/10"` -> sleeveLength 24 + shortSleeve 10, `RS: "14/9"` -> roundSleeve 14 + wrist 9).
+ * Never matches mixed fractions like `"17 1/2"` (which carry a leading whole number + space).
+ */
+export function parseTailorSlashPair(
+  canonicalKey: keyof Measurements | null,
+  raw: unknown
+): Partial<Record<keyof Measurements, number>> | null {
+  if (!canonicalKey || typeof raw !== 'string') return null;
+  const cleaned = raw
+    .trim()
+    .replace(/inches|inch|in\.?|cm|["'″]/gi, '')
+    .replace(/½/g, '.5')
+    .replace(/¼/g, '.25')
+    .replace(/¾/g, '.75')
+    .trim();
+
+  const match = cleaned.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+  if (!match) return null;
+
+  const first = Number(match[1]);
+  const second = Number(match[2]);
+  if (!Number.isFinite(first) || !Number.isFinite(second) || first <= 0 || second <= 0 || first >= 200 || second >= 200) {
+    return null;
+  }
+
+  if (canonicalKey === 'sleeveLength' && first >= 15 && second >= 5 && first > second) {
+    return {
+      sleeveLength: Math.round(first * 100) / 100,
+      shortSleeve: Math.round(second * 100) / 100,
+    };
+  }
+  if (canonicalKey === 'roundSleeve' && first >= 8 && second >= 5 && first > second) {
+    return {
+      roundSleeve: Math.round(first * 100) / 100,
+      wrist: Math.round(second * 100) / 100,
+    };
+  }
+  return null;
 }
 
 export function normalizeRawExtractionPayload(rawText: string): {
@@ -280,7 +518,16 @@ export function normalizeRawExtractionPayload(rawText: string): {
 
     if (obj.measurements && typeof obj.measurements === 'object') {
       for (const [k, v] of Object.entries(obj.measurements as Record<string, unknown>)) {
-        const canonicalKey = normalizeMeasurementKey(k);
+        const canonicalKey = normalizeMeasurementKey(k, gender);
+        const slashPair = parseTailorSlashPair(canonicalKey, v);
+        if (slashPair) {
+          for (const [pairKey, pairVal] of Object.entries(slashPair)) {
+            if (typeof pairVal === 'number') {
+              normalizedMeasurements[pairKey as keyof Measurements] = pairVal;
+            }
+          }
+          continue;
+        }
         const numericVal = parseTailorNumber(v);
         if (canonicalKey && numericVal !== null) {
           normalizedMeasurements[canonicalKey] = numericVal;
@@ -293,7 +540,7 @@ export function normalizeRawExtractionPayload(rawText: string): {
     const lowConfidenceFields: string[] = Array.isArray(obj.lowConfidenceFields)
       ? obj.lowConfidenceFields
           .filter((f): f is string => typeof f === 'string' && f.trim().length > 0)
-          .map((f) => String(normalizeMeasurementKey(f) || f.trim()))
+          .map((f) => String(normalizeMeasurementKey(f, gender) || f.trim()))
       : [];
 
     const combinedNotes = [rawNotes, unmappedNotes.length > 0 ? unmappedNotes.join(', ') : '']
@@ -760,7 +1007,7 @@ Rules:
 - Ignore shop chatter, greetings, phone calls, and non-measurement speech.
 - If the tailor corrects themselves (e.g. "waist 36... no, make it 37"), keep ONLY the final corrected number (37).
 - Convert spoken fractions ("half", "quarter", "three quarters", "point five") to decimals (e.g. "17 and half" -> 17.5).
-- Map common Nigerian tailoring terms: "lap"/"laps" -> thigh, "hand"/"sleeve" -> sleeveLength, "round sleeve" -> roundSleeve, "back"/"shoulder" -> shoulder, "top length" -> shirtLength, "half length" -> halfLength, "bottom"/"ankle" -> ankle.
+- Map common Nigerian tailoring terms: "lap"/"laps" -> thigh, "hand"/"long sleeve" -> sleeveLength, "short sleeve" -> shortSleeve, "three quarter sleeve" -> threeQuarterSleeve, "round sleeve"/"muscle" -> roundSleeve, "elbow" -> roundElbow, "cuff"/"wrist" -> wrist, "back"/"shoulder" -> shoulder, "across front" -> crossFront, "across back" -> crossBack, "bust point"/"apex" -> shoulderToBustPoint, "nipple to nipple"/"bust span" -> nippleToNipple, "under bust" -> underBust, "half length"/"bodice" -> halfLength, "top length"/"buba" -> shirtLength, "kaftan"/"senator length" -> kaftanLength, "gown"/"agbada length" -> gownLength, "sokoto"/"trouser length" -> trouserLength, "shorts"/"knicker" -> shortTrouserLength, "waist to knee" -> kneeLength, "calf" -> calf, "mouth"/"base"/"trouser bottom" -> trouserBottom, "crotch"/"rise" -> crotch, "cap"/"fila"/"head" -> headCircumference.
 - Only include measurements that were actually spoken. Do NOT guess or invent values.
 - Flag any ambiguous or out-of-range number in lowConfidenceFields so the tailor can verify it.
 - Return ONLY valid JSON with no markdown code fences.`;

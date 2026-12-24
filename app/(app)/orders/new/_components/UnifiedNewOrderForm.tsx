@@ -851,8 +851,11 @@ export default function UnifiedNewOrderForm() {
     shopId: currentShop?.id,
     allowedKeys: voiceAllowedKeys,
     keyLabels: voiceKeyLabels,
-    onBatchCaptured: (result) => {
-      const gId = activeVoiceGarmentIdRef.current || garments[0]?.id;
+    persistKey: currentShop?.id ? `order:${currentShop.id}` : undefined,
+    draftStorageKey: 'mtb_new_order_draft',
+    getTargetId: () => activeVoiceGarmentIdRef.current || garments[0]?.id,
+    onBatchCaptured: (result, targetId) => {
+      const gId = targetId || activeVoiceGarmentIdRef.current || garments[0]?.id;
       if (!gId) return;
       const entries = Object.entries(result.measurements);
       for (const [key, num] of entries) {
@@ -862,6 +865,7 @@ export default function UnifiedNewOrderForm() {
         setGarments((prev) =>
           prev.map((g) => {
             if (g.id !== gId) return g;
+            if (g.measurementNotes && g.measurementNotes.includes(result.notes)) return g;
             const currentNotes = g.measurementNotes ? `${g.measurementNotes}. ` : '';
             return { ...g, measurementNotes: `${currentNotes}${result.notes}` };
           })
@@ -2417,6 +2421,7 @@ export default function UnifiedNewOrderForm() {
                           const currentActiveId = activeVoiceGarmentId || garments[0]?.id;
                           if (isAiVoiceActive) {
                             if (aiVoice.isRecording && currentActiveId === garment.id) {
+                              saveCurrentOrderDraft();
                               aiVoice.stopRecording();
                             } else {
                               setActiveVoiceGarmentId(garment.id);

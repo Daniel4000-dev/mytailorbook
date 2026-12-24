@@ -24,8 +24,106 @@ interface UseAiVoiceTapeOptions {
   shopId?: string | null;
   allowedKeys?: string[];
   keyLabels?: Record<string, string>;
-  onBatchCaptured: (result: AiVoiceBatchResult) => void;
+  onBatchCaptured: (result: AiVoiceBatchResult, targetId?: string) => void;
   onQuotaDepleted?: (quota: SmartCaptureQuotaStatus) => void;
+  /** Stable key (e.g. `order:${shopId}`) so in-flight AI extraction survives page navigation */
+  persistKey?: string;
+  /** Optional localStorage draft key (e.g. `mtb_new_order_draft`) to patch directly if extraction finishes while away */
+  draftStorageKey?: string;
+  /** Resolves the active garment/target ID when a recording is submitted */
+  getTargetId?: () => string | undefined;
+}
+
+interface PersistedAiVoiceJob {
+  key: string;
+  targetId?: string;
+  status: 'processing' | 'completed' | 'error';
+  startedAt: number;
+  result?: AiVoiceBatchResult;
+  quota?: SmartCaptureQuotaStatus;
+  error?: string;
+  delivered: boolean;
+}
+
+const activeVoiceJobs = new Map<string, PersistedAiVoiceJob>();
+const jobSubscribers = new Map<string, Set<(job: PersistedAiVoiceJob) => void>>();
+
+function notifyJobSubscribers(key: string, job: PersistedAiVoiceJob) {
+  const subs = jobSubscribers.get(key);
+  if (!subs) return;
+  subs.forEach((cb) => cb(job));
+}
+
+function subscribeToVoiceJob(key: string, cb: (job: PersistedAiVoiceJob) => void): () => void {
+  let subs = jobSubscribers.get(key);
+  if (!subs) {
+    subs = new Set();
+    jobSubscribers.set(key, subs);
+  }
+  subs.add(cb);
+  return () => {
+    subs?.delete(cb);
+    if (subs && subs.size === 0) {
+      jobSubscribers.delete(key);
+    }
+  };
+}
+
+/** Merges completed AI voice measurements directly into the saved order draft in localStorage
+ *  so even a full page leave or reload while extracting never loses the tailor's measurements. */
+function patchOrderDraftWithVoiceResult(
+  draftStorageKey: string,
+  targetId: string | undefined,
+  result: AiVoiceBatchResult
+) {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = localStorage.getItem(draftStorageKey);
+    if (!raw) return;
+    const draft = JSON.parse(raw) as {
+      garments?: Array<{
+        id: string;
+        measures?: Record<string, string>;
+        measurementNotes?: string;
+        [key: string]: unknown;
+      }>;
+      timestamp?: number;
+      [key: string]: unknown;
+    };
+    if (!Array.isArray(draft.garments) || draft.garments.length === 0) return;
+
+    const targetIdx = targetId
+      ? draft.garments.findIndex((g) => g.id === targetId)
+      : 0;
+    const resolvedIdx = targetIdx >= 0 ? targetIdx : 0;
+    const target = draft.garments[resolvedIdx];
+    if (!target) return;
+
+    const nextMeasures: Record<string, string> = { ...(target.measures || {}) };
+    for (const [k, num] of Object.entries(result.measurements)) {
+      nextMeasures[k] = String(num);
+    }
+
+    let nextNotes = target.measurementNotes || '';
+    if (result.notes && !nextNotes.includes(result.notes)) {
+      nextNotes = nextNotes ? `${nextNotes}. ${result.notes}` : result.notes;
+    }
+
+    draft.garments[resolvedIdx] = {
+      ...target,
+      measures: nextMeasures,
+      measurementNotes: nextNotes,
+    };
+    draft.timestamp = Date.now();
+    localStorage.setItem(draftStorageKey, JSON.stringify(draft));
+  } catch {
+    // Non-fatal: in-memory job store still delivers result on return
+  }
+}
+
+export function resetAiVoiceJobStoreForTests() {
+  activeVoiceJobs.clear();
+  jobSubscribers.clear();
 }
 
 function pickBestAudioMimeType(): string {
@@ -56,14 +154,20 @@ export function useAiVoiceTape({
   keyLabels,
   onBatchCaptured,
   onQuotaDepleted,
+  persistKey,
+  draftStorageKey,
+  getTargetId,
 }: UseAiVoiceTapeOptions) {
+  const effectivePersistKey = persistKey || (shopId ? `voice:${shopId}` : undefined);
+  const initialJob = effectivePersistKey ? activeVoiceJobs.get(effectivePersistKey) : undefined;
+
   const [isRecording, setIsRecording] = useState(false);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(initialJob?.status === 'processing');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [lastTranscript, setLastTranscript] = useState<string>('');
-  const [lowConfidenceKeys, setLowConfidenceKeys] = useState<string[]>([]);
-  const [quota, setQuota] = useState<SmartCaptureQuotaStatus | null>(null);
+  const [lastTranscript, setLastTranscript] = useState<string>(initialJob?.result?.transcript || '');
+  const [lowConfidenceKeys, setLowConfidenceKeys] = useState<string[]>(initialJob?.result?.lowConfidenceFields || []);
+  const [quota, setQuota] = useState<SmartCaptureQuotaStatus | null>(initialJob?.quota || null);
   const [quotaLoading, setQuotaLoading] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
 
@@ -78,6 +182,9 @@ export function useAiVoiceTape({
   const shopIdRef = useRef(shopId);
   const onBatchCapturedRef = useRef(onBatchCaptured);
   const onQuotaDepletedRef = useRef(onQuotaDepleted);
+  const persistKeyRef = useRef(effectivePersistKey);
+  const draftStorageKeyRef = useRef(draftStorageKey);
+  const getTargetIdRef = useRef(getTargetId);
 
   useEffect(() => {
     allowedKeysRef.current = allowedKeys;
@@ -85,7 +192,10 @@ export function useAiVoiceTape({
     shopIdRef.current = shopId;
     onBatchCapturedRef.current = onBatchCaptured;
     onQuotaDepletedRef.current = onQuotaDepleted;
-  }, [allowedKeys, keyLabels, shopId, onBatchCaptured, onQuotaDepleted]);
+    persistKeyRef.current = effectivePersistKey;
+    draftStorageKeyRef.current = draftStorageKey;
+    getTargetIdRef.current = getTargetId;
+  }, [allowedKeys, keyLabels, shopId, onBatchCaptured, onQuotaDepleted, effectivePersistKey, draftStorageKey, getTargetId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -128,6 +238,50 @@ export function useAiVoiceTape({
     setIsRecording(false);
   }, []);
 
+  const deliverJobUpdate = useCallback((job: PersistedAiVoiceJob) => {
+    if (job.quota) {
+      setQuota(job.quota);
+      if (!job.quota.canCapture) {
+        onQuotaDepletedRef.current?.(job.quota);
+      }
+    }
+
+    if (job.status === 'processing') {
+      setIsProcessing(true);
+      setErrorMessage(null);
+      return;
+    }
+
+    setIsProcessing(false);
+
+    if (job.delivered) return;
+    job.delivered = true;
+
+    if (job.status === 'error') {
+      setErrorMessage(job.error || 'Could not extract measurements from this recording.');
+      return;
+    }
+
+    if (job.status === 'completed' && job.result) {
+      setLastTranscript(job.result.transcript);
+      setLowConfidenceKeys(job.result.lowConfidenceFields);
+      triggerHaptic('success');
+      onBatchCapturedRef.current(job.result, job.targetId);
+    }
+  }, []);
+
+  // Re-attach to any in-flight or recently completed background extraction on mount
+  useEffect(() => {
+    if (!effectivePersistKey) return;
+    const existing = activeVoiceJobs.get(effectivePersistKey);
+    if (existing) {
+      if (existing.status === 'processing' || !existing.delivered) {
+        deliverJobUpdate(existing);
+      }
+    }
+    return subscribeToVoiceJob(effectivePersistKey, deliverJobUpdate);
+  }, [effectivePersistKey, deliverJobUpdate]);
+
   const submitRecording = useCallback(async (chunks: Blob[], mimeType: string) => {
     const activeShopId = shopIdRef.current;
     if (!activeShopId) {
@@ -141,8 +295,20 @@ export function useAiVoiceTape({
       return;
     }
 
-    setIsProcessing(true);
-    setErrorMessage(null);
+    const jobKey = persistKeyRef.current || `voice:${activeShopId}`;
+    const targetId = getTargetIdRef.current?.();
+    const draftKey = draftStorageKeyRef.current;
+
+    const job: PersistedAiVoiceJob = {
+      key: jobKey,
+      targetId,
+      status: 'processing',
+      startedAt: Date.now(),
+      delivered: false,
+    };
+    activeVoiceJobs.set(jobKey, job);
+    notifyJobSubscribers(jobKey, job);
+
     try {
       const ext = mimeType.includes('mp4') ? 'm4a' : mimeType.includes('ogg') ? 'ogg' : 'webm';
       const file = new File([blob], `voice-capture-${Date.now()}.${ext}`, {
@@ -161,14 +327,14 @@ export function useAiVoiceTape({
 
       const res = await extractVoiceMeasurementsAction(formData);
       if (res.quota) {
-        setQuota(res.quota);
-        if (!res.quota.canCapture) {
-          onQuotaDepletedRef.current?.(res.quota);
-        }
+        job.quota = res.quota;
       }
 
       if (!res.success) {
-        setErrorMessage(res.error || 'Could not extract measurements from this recording.');
+        job.status = 'error';
+        job.error = res.error || 'Could not extract measurements from this recording.';
+        activeVoiceJobs.set(jobKey, job);
+        notifyJobSubscribers(jobKey, job);
         return;
       }
 
@@ -177,25 +343,36 @@ export function useAiVoiceTape({
       const lowConfidence = res.lowConfidenceFields || [];
       const transcript = res.transcript || '';
 
-      setLastTranscript(transcript);
-      setLowConfidenceKeys(lowConfidence);
-
       if (Object.keys(measurements).length === 0 && !notes) {
-        setErrorMessage('No measurements were detected in that clip. Try speaking numbers clearly, e.g. "Chest 42, Waist 36".');
+        job.status = 'error';
+        job.error = 'No measurements were detected in that clip. Try speaking numbers clearly, e.g. "Chest 42, Waist 36".';
+        activeVoiceJobs.set(jobKey, job);
+        notifyJobSubscribers(jobKey, job);
         return;
       }
 
-      triggerHaptic('success');
-      onBatchCapturedRef.current({
+      const batchResult: AiVoiceBatchResult = {
         measurements,
         notes,
         lowConfidenceFields: lowConfidence,
         transcript,
-      });
+      };
+
+      // Always patch the saved order draft in localStorage immediately so leaving or
+      // reloading the page while extracting never loses the tailor's measurements.
+      if (draftKey) {
+        patchOrderDraftWithVoiceResult(draftKey, targetId, batchResult);
+      }
+
+      job.status = 'completed';
+      job.result = batchResult;
+      activeVoiceJobs.set(jobKey, job);
+      notifyJobSubscribers(jobKey, job);
     } catch (err) {
-      setErrorMessage(formatFriendlyNetworkError(err));
-    } finally {
-      setIsProcessing(false);
+      job.status = 'error';
+      job.error = formatFriendlyNetworkError(err);
+      activeVoiceJobs.set(jobKey, job);
+      notifyJobSubscribers(jobKey, job);
     }
   }, []);
 
