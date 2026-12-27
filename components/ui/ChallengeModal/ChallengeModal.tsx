@@ -5,6 +5,7 @@ import Modal from '@/components/ui/Modal/Modal';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import Button from '@/components/ui/Button/Button';
 import { APP_CONFIG } from '@/lib/config';
+import { hasActiveProAccess } from '@/lib/subscription';
 import FlameIcon from '@/components/ui/FlameIcon/FlameIcon';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -33,7 +34,7 @@ interface ChallengeModalProps {
 }
 
 export default function ChallengeModal({ isOpen, onClose }: ChallengeModalProps) {
-  const { currentShop, customers, orders, refreshShop } = useData();
+  const { currentShop, shops, customers, orders, refreshShop } = useData();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'grand' | 'sprint' | 'badges' | 'community' | 'tasks'>('grand');
   const [leaderboard, setLeaderboard] = useState<ChallengeLeaderboardEntry[]>([]);
@@ -50,7 +51,8 @@ export default function ChallengeModal({ isOpen, onClose }: ChallengeModalProps)
   const xp = currentShop?.xp || 0;
   const currentTier = getTierForXp(xp);
   const progressPercent = Math.min(100, (xp / CHALLENGE_GOAL_XP) * 100);
-  const isPremium = currentShop?.subscriptionStatus === 'active' || currentShop?.subscriptionStatus === 'trialing';
+  const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+  const isPremium = hasActiveProAccess(billingShop);
 
   // Compute live badges with strict on-time tracking, customer counts, and verified tracking link opens
   const evaluatedBadges = evaluateAtelierBadges({

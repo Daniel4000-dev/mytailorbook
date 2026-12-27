@@ -1010,3 +1010,22 @@
   text-overflow: ellipsis;
   max-width: 100%;
 }
+
+.mobileSkeletonOnly {
+  display: block;
+}
+
+.desktopSkeletonOnly {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileSkeletonOnly {
+    display: none;
+  }
+
+  .desktopSkeletonOnly {
+    display: block;
+    width: 100%;
+  }
+}

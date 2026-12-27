@@ -30,12 +30,13 @@ describe('StaffRolesGuideModal Component Mount & Integration Tests', () => {
     expect(screen.getByText('Workshop Floor Roles')).toBeDefined();
 
     // App Permissions content
-    expect(screen.getByText('Workshop Owner / Manager')).toBeDefined();
-    expect(screen.getByText('Full Shop Access')).toBeDefined();
-    expect(screen.getByText('Staff / Tailor')).toBeDefined();
-    expect(screen.getByText('Workshop Floor Access')).toBeDefined();
+    expect(screen.getByText('Workshop Owner')).toBeDefined();
+    expect(screen.getByText('Full Business Control')).toBeDefined();
+    expect(screen.getByText('Workshop Staff')).toBeDefined();
+    expect(screen.getByText('Orders, Measurements & Production')).toBeDefined();
     expect(screen.getByText('Accountant')).toBeDefined();
-    expect(screen.getByText(/Hidden: Total revenue, profits/i)).toBeDefined();
+    expect(screen.getByText('Branch Manager')).toBeDefined();
+    expect(screen.getByText(/Hidden: Total shop revenue, profit margins/i)).toBeDefined();
 
     // Verify plain English, zero forbidden terms
     const containerText = document.body.textContent || '';
@@ -54,19 +55,20 @@ describe('StaffRolesGuideModal Component Mount & Integration Tests', () => {
     render(<StaffRolesGuideModal isOpen={true} onClose={handleClose} />);
 
     // Switch to Workshop Floor Roles
-    const floorTabBtn = screen.getByRole('button', { name: /Workshop Floor Roles/i });
+    const floorTabBtn = screen.getByRole('tab', { name: /Workshop Floor Roles/i });
     fireEvent.click(floorTabBtn);
 
-    // Floor Specialties
-    expect(screen.getByText(/Cutter \(Pattern & Cutting\)/i)).toBeDefined();
-    expect(screen.getByText(/Pattern Master/i)).toBeDefined();
-    expect(screen.getByText(/Tailor \(Sewing & Assembly\)/i)).toBeDefined();
-    expect(screen.getByText(/Beading & Embroidery Specialist/i)).toBeDefined();
-    expect(screen.getByText(/Finisher \/ Presser/i)).toBeDefined();
-    expect(screen.getByText(/Apprentice \/ Trainee/i)).toBeDefined();
-    expect(screen.getByText(/General Assistant/i)).toBeDefined();
+    // Floor Specialties (Pro + Business)
+    expect(screen.getByText(/Front Desk \/ Shop Assistant/i)).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Workshop Assistant/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /^Apprentice$/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /^Cutter$/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Tailor \/ Machinist/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Beading & Embroidery/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Finisher \/ Presser/i })).toBeDefined();
+    expect(screen.getByRole('heading', { name: /Storekeeper \/ Inventory/i })).toBeDefined();
 
-    // Verify zero artisan jargon
+    // Verify zero forbidden jargon
     const floorText = document.body.textContent || '';
     expect(floorText.toLowerCase()).not.toContain('artisan');
   });

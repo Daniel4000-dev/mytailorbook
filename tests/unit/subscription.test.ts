@@ -174,10 +174,11 @@ describe('checkOrderQuota', () => {
   });
 
   it('treats trialing the same as active — unlimited, matching the DB triggers added in migration 0042', async () => {
+    const futureTrialEnd = new Date(Date.now() + 15 * 86400000).toISOString();
     const client = makeFakeClient({
       shops: [
         { data: { org_id: 'org-1' }, error: null },
-        { data: { org_id: 'org-1', subscription_status: 'trialing', is_primary: true }, error: null },
+        { data: { org_id: 'org-1', subscription_status: 'trialing', trial_ends_at: futureTrialEnd, is_primary: true }, error: null },
       ],
     });
     const result = await checkOrderQuota(client, 'shop-1');
@@ -187,9 +188,10 @@ describe('checkOrderQuota', () => {
 
 describe('isOrgPremium / isOrgPremiumByOrgId', () => {
   it('isOrgPremium is true for every PREMIUM_STATUSES entry, false otherwise', async () => {
+    const futureDate = new Date(Date.now() + 15 * 86400000).toISOString();
     for (const status of PREMIUM_STATUSES) {
       const client = makeFakeClient({
-        shops: [{ data: { org_id: 'org-1', subscription_status: status, is_primary: true }, error: null }],
+        shops: [{ data: { org_id: 'org-1', subscription_status: status, trial_ends_at: futureDate, grace_expires_at: futureDate, is_primary: true }, error: null }],
       });
       expect(await isOrgPremium(client, 'shop-1'), `expected "${status}" to be premium`).toBe(true);
     }

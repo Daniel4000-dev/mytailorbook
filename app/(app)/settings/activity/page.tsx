@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useData } from '@/contexts/DataContext';
-import { useAuth } from '@/contexts/AuthContext';
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { getAuditLogAction } from '@/app/actions';
+import { BUSINESS_MONTHLY_PRICE_NGN, hasBusinessAccess } from '@/lib/subscription';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
+import Button from '@/components/ui/Button/Button';
 import EmptyState from '@/components/ui/EmptyState/EmptyState';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import type { AuditLogEntry } from '@/lib/types';
@@ -43,12 +44,14 @@ function describeEntry(entry: AuditLogEntry, currency?: string): string {
 
 export default function ActivityLogPage() {
   const router = useRouter();
-  const { currentShop } = useData();
+  const { currentShop, shops } = useData();
+  const billingShop = (shops ?? []).find((s) => s.isPrimary) ?? currentShop;
+  const isBusiness = hasBusinessAccess(billingShop);
   const isDesktop = useIsDesktop();
   const [entries, setEntries] = useState<AuditLogEntry[] | null>(null);
 
   useEffect(() => {
-    if (!currentShop?.id) {
+    if (!currentShop?.id || !isBusiness) {
       setEntries([]);
       return;
     }
@@ -59,18 +62,81 @@ export default function ActivityLogPage() {
       }
       setEntries(result);
     }).catch(() => setEntries([]));
-  }, [currentShop?.id]);
+  }, [currentShop?.id, isBusiness]);
 
   return (
-    <PageLayout width="narrow" header={<TopBar title="Activity Log" showBack={!isDesktop} onBack={() => router.push(ROUTES.settings)} />}>
-      <p className={styles.intro}>Recent account activity — who did what, and when.</p>
+    <PageLayout
+      width={isDesktop ? 'full' : 'narrow'}
+      header={
+        !isDesktop ? (
+          <TopBar
+            title="Activity Log"
+            showBack
+            onBack={() => router.push(ROUTES.settings)}
+          />
+        ) : undefined
+      }
+    >
+      {isDesktop ? (
+        <header className={styles.desktopHeader}>
+          <div>
+            <div className={styles.desktopTitleRow}>
+              <h1 className={styles.desktopTitle}>Activity Log</h1>
+              {isBusiness && entries && (
+                <span className={styles.countPill}>{entries.length} events</span>
+              )}
+            </div>
+            <p className={styles.desktopSubtitle}>
+              Recent workshop audit trail — who made each change, and when.
+            </p>
+          </div>
+        </header>
+      ) : (
+        <p className={styles.intro}>Recent account activity — who did what, and when.</p>
+      )}
 
-      {entries === null ? (
+      {!isBusiness ? (
+        <div
+          data-testid="activity-business-gate"
+          style={{
+            background: 'var(--sf-bg-surface-elevated)',
+            border: '1px solid var(--sf-border-light)',
+            borderRadius: '16px',
+            padding: '32px 24px',
+            maxWidth: isDesktop ? '640px' : undefined,
+            margin: isDesktop ? '12px auto' : undefined,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+            textAlign: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Symbol name="verified_user" size={32} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <h2 style={{ margin: 0, fontSize: '18px', color: 'var(--sf-text-primary)' }}>
+              Anti-Theft Activity Log is a Business Feature
+            </h2>
+            <p style={{ margin: 0, fontSize: '14px', color: 'var(--sf-text-secondary)', lineHeight: 1.5 }}>
+              Track every payment recorded, price edit, order deletion, and staff change across your workshop on Bespoke Business (₦{BUSINESS_MONTHLY_PRICE_NGN.toLocaleString()}/mo).
+            </p>
+          </div>
+          <Button variant="primary" onClick={() => router.push(ROUTES.settingsBilling)}>
+            Upgrade to Business
+          </Button>
+        </div>
+      ) : entries === null ? (
         <p className={styles.intro}>Loading…</p>
       ) : entries.length === 0 ? (
         <EmptyState icon={<Symbol name="history" size={40} />} title="No activity yet" description="Actions taken on your shop will show up here." />
       ) : (
         <div className={styles.card}>
+          {isDesktop && (
+            <div className={styles.cardHeader}>
+              <span>Event &amp; Team Member</span>
+              <span>Timestamp</span>
+            </div>
+          )}
           {entries.map((entry) => (
             <div key={entry.id} className={styles.row}>
               <div className={styles.rowMain}>

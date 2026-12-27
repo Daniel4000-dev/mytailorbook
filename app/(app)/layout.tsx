@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -12,6 +12,7 @@ import { useTheme, syncThemeColor } from '@/contexts/ThemeContext';
 import BottomNav from '@/components/layout/BottomNav/BottomNav';
 import FAB from '@/components/ui/FAB/FAB';
 import SidebarMenu from '@/components/layout/SidebarMenu/SidebarMenu';
+import DesktopTopNav from '@/components/layout/DesktopTopNav/DesktopTopNav';
 import LogoutOverlay from '@/components/layout/LogoutOverlay/LogoutOverlay';
 import InstallPrompt from '@/components/pwa/InstallPrompt/InstallPrompt';
 import NotificationPrompt from '@/components/notifications/NotificationPrompt/NotificationPrompt';
@@ -21,6 +22,12 @@ import CraftSpark from '@/components/ui/CraftSpark/CraftSpark';
 import BadgeCelebrationModal from '@/components/gamification/BadgeCelebrationModal/BadgeCelebrationModal';
 import OfflineSyncManager from '@/components/pwa/OfflineSyncManager/OfflineSyncManager';
 import NavigationGuard from '@/components/layout/NavigationGuard/NavigationGuard';
+import DeactivatedStaffScreen from '@/components/layout/DeactivatedStaffScreen/DeactivatedStaffScreen';
+import {
+  SubscriptionExpiryScreen,
+  SubscriptionPastDueBanner,
+  useSubscriptionExpiryGate,
+} from '@/components/layout/SubscriptionNotice/SubscriptionNotice';
 import styles from './layout.module.css';
 
 /** Plays the 360ms entrance animation, then drops it entirely (not just
@@ -34,6 +41,14 @@ import styles from './layout.module.css';
  *  does; without this, any `position: fixed` element a page renders itself
  *  (e.g. the order detail page's WhatsApp shortcut) stays permanently
  *  unpinned from the viewport. */
+const KEEP_ALIVE_TAB_PATHS = new Set<string>([
+  ROUTES.dashboard,
+  ROUTES.production,
+  ROUTES.customers,
+  ROUTES.calendar,
+  ROUTES.settings,
+]);
+
 function PageEnter({ children }: { children: ReactNode }) {
   const [settled, setSettled] = useState(false);
   return (
@@ -50,15 +65,32 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
   const { isMenuOpen, setMenuOpen, isCollapsed } = useSidebar();
   const pathname = usePathname();
   const router = useRouter();
-  const { needsOnboarding, loading: authLoading, isLoggingOut } = useAuth();
+  const { user, needsOnboarding, loading: authLoading, isLoggingOut } = useAuth();
   const { preference } = useTheme();
   const { currentShop } = useData();
   const isRtw = currentShop?.businessMode === 'rtw';
+  const expiryGate = useSubscriptionExpiryGate();
 
   // The new-client wizard is a focused, transactional flow — global nav
   // and the create-FAB get out of its way (it brings its own action bar).
   const isTransactional = pathname === '/orders/new';
   const isDashboard = pathname === '/' || pathname === '/dashboard';
+  const isKeepAliveTab = KEEP_ALIVE_TAB_PATHS.has(pathname);
+
+  // WhatsApp-style Keep-Alive tab cache: once a primary bottom-nav tab is visited,
+  // keep it mounted and toggle visibility instead of destroying/rebuilding the DOM
+  // on every switch. Flushed automatically whenever the active user changes.
+  const cachedTabsRef = useRef<Map<string, ReactNode>>(new Map());
+  const cachedTabsOwnerRef = useRef<string | null>(null);
+  const currentUid = user?.uid ?? null;
+  if (cachedTabsOwnerRef.current !== currentUid) {
+    cachedTabsRef.current.clear();
+    cachedTabsOwnerRef.current = currentUid;
+  }
+  if (isKeepAliveTab) {
+    cachedTabsRef.current.set(pathname, children);
+  }
+  const cachedTabEntries = Array.from(cachedTabsRef.current.entries());
   // The FAB creates orders/customers — not a relevant action on Settings
   // (it would float over the Register Employee form), on the Dashboard
   // (which already has its own primary New Order button), or on an order's own
@@ -92,6 +124,7 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
     const ping = () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (typeof window === 'undefined') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const now = Date.now();
       const lastPing = parseInt(sessionStorage.getItem('mtb_last_heartbeat') || '0', 10);
       if (now - lastPing < 15 * 60 * 1000) return;
@@ -121,6 +154,28 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
     return null;
   }
 
+  // Lock out deactivated non-owner team members immediately and offer a
+  // one-tap path to open their own workshop with the same email & password.
+  if (!authLoading && user && user.active === false && user.role !== 'OrgAdmin') {
+    return <DeactivatedStaffScreen shopName={currentShop?.name} />;
+  }
+
+  // Explicitly notify the workshop when a paid plan, trial, or pause has ended
+  // before falling back to the Free tier so nothing happens silently.
+  if (expiryGate.shouldBlock && expiryGate.notice.kind === 'expired') {
+    return (
+      <SubscriptionExpiryScreen
+        notice={expiryGate.notice}
+        shopName={expiryGate.shopName}
+        isOwner={expiryGate.isOwner}
+        onContinueFree={expiryGate.handleContinueFree}
+        onRenew={expiryGate.handleRenew}
+        onCheckAgain={expiryGate.handleCheckAgain}
+        onLogout={expiryGate.handleLogout}
+      />
+    );
+  }
+
   return (
     <div className={`${styles.outerWrapper} ${isCollapsed ? styles.sidebarCollapsed : ''}`}>
       {/* 1. Fixed sidebar menu sitting behind the appShell */}
@@ -133,8 +188,29 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
       <div
         className={`${styles.appShell} ${isMenuOpen ? styles.menuOpen : ''} ${isCollapsed ? styles.sidebarCollapsed : ''}`}
       >
+        {/* Vercel-style Desktop Top Navigation (strictly hidden below 1024px) */}
+        <DesktopTopNav />
+        <SubscriptionPastDueBanner />
         <main className={`${styles.main} ${isTransactional ? styles.mainTransactional : ''}`}>
-          <PageEnter key={pathname}>{children}</PageEnter>
+          {cachedTabEntries.map(([tabPath, tabNode]) => {
+            const isActiveTab = tabPath === pathname;
+            return (
+              <div
+                key={tabPath}
+                style={{
+                  display: isActiveTab ? 'flex' : 'none',
+                  flexDirection: 'column',
+                  flex: 1,
+                  minHeight: '100%',
+                  width: '100%',
+                }}
+                aria-hidden={!isActiveTab}
+              >
+                {tabNode}
+              </div>
+            );
+          })}
+          {!isKeepAliveTab && <PageEnter key={pathname}>{children}</PageEnter>}
         </main>
         {/* Sits on top of the shrunk page while the menu is open, so a tap
            anywhere just restores the view — it must intercept the click

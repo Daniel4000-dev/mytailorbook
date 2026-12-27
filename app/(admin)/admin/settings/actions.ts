@@ -19,7 +19,11 @@ export async function savePlatformSettingsAction(
   try {
     const admin = await requireAdmin();
 
-    const res = await savePlatformSettings(settings, admin.email ?? undefined);
+    const res = await savePlatformSettings(
+      settings,
+      admin.name || admin.email || 'Platform Admin',
+      admin.userId
+    );
     if (!res.success) {
       return {
         success: false,
@@ -63,7 +67,8 @@ export async function resetPlatformSettingsAction(): Promise<ActionResult> {
 
     const res = await savePlatformSettings(
       DEFAULT_PLATFORM_SETTINGS,
-      admin.email ?? undefined
+      admin.name || admin.email || 'Platform Admin',
+      admin.userId
     );
     if (!res.success) {
       return {

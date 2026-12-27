@@ -157,7 +157,7 @@ export default function HomePageContent() {
             </h1>
             <p>
               Never lose a client&apos;s measurement. Never mix up fabrics on the cutting table. Never chase
-              awkward balances in the dark. Run your fashion business with calm, unmistakable control — even
+              awkward balances in the dark. Run your fashion business with calm, unmistakable control, even
               without internet.
             </p>
             <div className={styles.actions}>
@@ -201,7 +201,7 @@ export default function HomePageContent() {
           <SectionHeading
             eyebrow="The product behind the promise"
             title="Your workshop, easier to keep in view."
-            body="Real tools for the work you already do — from remembering a returning client's fit to showing a customer where an outfit has reached."
+            body="Real tools for the work you already do, from remembering a returning client's fit to showing a customer where an outfit has reached."
           />
           <ProductShowcase />
         </div>
@@ -268,7 +268,7 @@ export default function HomePageContent() {
           <SectionHeading
             eyebrow="Built around workshop reality"
             title="Engineered for a workshop, not an office desk."
-            body="Technology should fit the way your fashion business works — not force you to work like an office."
+            body="Technology should fit the way your fashion business works, not force you to work like an office."
           />
           <div className={styles.whyGrid}>
             {WHY_PILLARS.map((pillar) => (
@@ -291,7 +291,7 @@ export default function HomePageContent() {
           </h2>
           <p>
             We built MyStitchBook for the talented designer carrying too many orders, promises, and
-            measurements in one overworked memory — and for the customer who deserves to know what is
+            measurements in one overworked memory, and for the customer who deserves to know what is
             happening.
           </p>
           <Link href={ROUTES.about} className={`${styles.button} ${styles.buttonGhost}`}>
@@ -325,7 +325,7 @@ export default function HomePageContent() {
         eyebrow="Your craft deserves this"
         title="Stop running on panic."
         titleEm="Start running like a fashion house."
-        body="Set up your shop, keep customer records close, and give every order a clear place to live. Start free — no debit card required."
+        body="Set up your shop, keep customer records close, and give every order a clear place to live. Start free with no debit card required."
         primaryCta={{ label: 'Start free — no card needed →', href: ROUTES.signup }}
       />
     </div>

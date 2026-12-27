@@ -8,7 +8,13 @@ import { getOrderRatingsAction, setOrderRatingModerationAction, type OrderRating
 import { formatDate } from '@/lib/formatters';
 import styles from './ReviewsSection.module.css';
 
-export default function ReviewsSection({ shopId }: { shopId: string }) {
+export default function ReviewsSection({
+  shopId,
+  onUpdated,
+}: {
+  shopId: string;
+  onUpdated?: () => void;
+}) {
   const { showToast } = useToast();
   const [ratings, setRatings] = useState<OrderRating[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -33,6 +39,7 @@ export default function ReviewsSection({ shopId }: { shopId: string }) {
     setRatings((prev) => prev.map((r) => (r.id === rating.id ? next : r)));
     try {
       await setOrderRatingModerationAction(rating.id, updates);
+      onUpdated?.();
     } catch {
       showToast('Could not update this review', 'error');
       setRatings((prev) => prev.map((r) => (r.id === reverted.id ? reverted : r)));

@@ -4,8 +4,10 @@ import { useState, useMemo, useDeferredValue } from 'react';
 import { useRouter } from 'next/navigation';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
+import { useIsDesktop } from '@/lib/hooks/useIsDesktop';
 import { triggerHaptic } from '@/lib/haptics';
 import { ROUTES } from '@/lib/routes';
+import { hasActiveProAccess, PREMIUM_MONTHLY_PRICE_NGN } from '@/lib/subscription';
 import PageLayout from '@/components/layout/PageLayout/PageLayout';
 import TopBar from '@/components/layout/TopBar/TopBar';
 import NotificationBell from '@/components/layout/NotificationBell/NotificationBell';
@@ -28,8 +30,11 @@ function getMaterialCategory(item: InventoryItem): 'fabric' | 'haberdashery' | '
 
 export default function InventoryPage() {
   const router = useRouter();
-  const { inventory: activeItems, isLoaded, updateInventoryItem } = useData();
+  const { inventory: activeItems, isLoaded, updateInventoryItem, shops, currentShop } = useData();
   const { showToast } = useToast();
+  const isDesktop = useIsDesktop();
+  const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+  const isPro = hasActiveProAccess(billingShop);
 
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
@@ -101,19 +106,73 @@ export default function InventoryPage() {
     });
   }, [activeItems, deferredSearch, categoryFilter]);
 
+  if (isLoaded && !isPro) {
+    return (
+      <PageLayout
+        header={
+          <TopBar
+            title="Inventory"
+            subtitle="Materials, lining, threads & workshop stock"
+            showBack
+            onBack={handleBack}
+            rightAction={<NotificationBell />}
+          />
+        }
+      >
+        <div className={styles.container}>
+          <EmptyState
+            icon="inventory_2"
+            title="Materials Stockroom is a Pro Feature"
+            description={`Track fabric bolts, satin linings, thread cones, and low-stock restock alerts on Bespoke Pro (₦${PREMIUM_MONTHLY_PRICE_NGN.toLocaleString()}/mo).`}
+            action={{
+              label: 'View Pro Plans',
+              onClick: () => router.push(`${ROUTES.settingsBilling}?from=inventory_stockroom`),
+            }}
+          />
+        </div>
+      </PageLayout>
+    );
+  }
+
   return (
     <PageLayout
+      width={isDesktop ? 'full' : undefined}
       header={
-        <TopBar
-          title="Inventory"
-          subtitle="Materials, lining, threads & workshop stock"
-          showBack
-          onBack={handleBack}
-          rightAction={<NotificationBell />}
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Inventory"
+            subtitle="Materials, lining, threads & workshop stock"
+            showBack
+            onBack={handleBack}
+            rightAction={<NotificationBell />}
+          />
+        ) : undefined
       }
     >
       <div className={styles.container}>
+        {isDesktop && (
+          <header className={styles.desktopHeader}>
+            <div>
+              <div className={styles.desktopTitleRow}>
+                <h1 className={styles.desktopTitle}>Materials Stockroom</h1>
+                {lowStockCount > 0 && (
+                  <span className={styles.alertPill}>{lowStockCount} Low Stock</span>
+                )}
+              </div>
+              <p className={styles.desktopSubtitle}>
+                Track cloth bolts, linings, canvas, thread cones, zippers, and restock alerts.
+              </p>
+            </div>
+            <button
+              type="button"
+              className={styles.desktopPrimaryBtn}
+              onClick={() => setSelectedItem('new')}
+            >
+              <Symbol name="add" size={16} />
+              <span>Add Material</span>
+            </button>
+          </header>
+        )}
         {/* 1. Executive Material Health Overview Card */}
         {activeItems.length > 0 && (
           <div className={styles.heroCard}>
@@ -250,9 +309,18 @@ export default function InventoryPage() {
               return (
                 <div key={item.id} className={styles.itemCard} onClick={() => setSelectedItem(item)}>
                   <div className={styles.cardLeftRow}>
-                    <div className={`${styles.categoryAvatar} ${avatarClass}`}>
-                      <Symbol name={avatarIcon} size={18} />
-                    </div>
+                    {item.imageUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={item.imageUrl}
+                        alt={item.itemName}
+                        className={styles.itemThumb}
+                      />
+                    ) : (
+                      <div className={`${styles.categoryAvatar} ${avatarClass}`}>
+                        <Symbol name={avatarIcon} size={18} />
+                      </div>
+                    )}
                     <div className={styles.itemInfo}>
                       <span className={styles.itemName}>{item.itemName}</span>
                       <div className={styles.itemMeta}>

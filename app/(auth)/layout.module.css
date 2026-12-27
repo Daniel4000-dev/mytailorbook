@@ -173,7 +173,7 @@
 .loginContent {
   width: 100%;
   max-width: 360px;
-  margin: 0 auto;
+  margin: auto;
   z-index: 1;
 }
 
@@ -217,13 +217,33 @@
 .formPane {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: var(--sf-space-md) var(--sf-space-lg);
+  justify-content: flex-start;
+  padding: 72px var(--sf-space-lg) 28px;
   background-color: var(--sf-bg-primary);
   min-height: 100dvh;
   max-height: 100dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 639px) {
+  .topLeftBrandLink {
+    top: 12px;
+    left: 14px;
+    padding: 5px 11px 5px 8px;
+    gap: 8px;
+  }
+
+  .topRightThemeWrap {
+    top: 12px;
+    right: 14px;
+  }
+
+  .formPane {
+    padding: 64px 16px 24px;
+  }
 }
 
 .editorialPane {

@@ -8,7 +8,7 @@ import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { createClient } from '@/lib/supabase/client';
 import { compressImage } from '@/lib/compressImage';
-import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, PREMIUM_STATUSES } from '@/lib/subscription';
+import { FREE_ORDER_PROGRESS_PHOTO_LIMIT, hasActiveProAccess } from '@/lib/subscription';
 import { truncateText, formatNumber, formatCurrency } from '@/lib/formatters';
 import { isOverdue, isDueSoon, hasUnreadComment, isOwnerLikeRole, getBalanceOwed, CRAFT_ROLE_LABELS } from '@/lib/types';
 import { getNextStatus, getPreviousStatus } from '@/lib/constants';
@@ -31,6 +31,8 @@ interface OrderListCardProps {
   /** Desktop Kanban columns replace Move Back/Move to X with drag-and-drop
    *  between columns — the footer buttons would be redundant there. */
   hideFooterActions?: boolean;
+  /** Compact desktop Kanban card layout (shorter photo + sleek 1-click advance bar). */
+  compactDesktop?: boolean;
   draggable?: boolean;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragEnd?: () => void;
@@ -53,6 +55,7 @@ export default function OrderListCard({
   onBatchClick,
   index = 0,
   hideFooterActions = false,
+  compactDesktop = false,
   draggable = false,
   onDragStart,
   onDragEnd,
@@ -61,7 +64,7 @@ export default function OrderListCard({
 }: OrderListCardProps) {
   const { user } = useAuth();
   const router = useRouter();
-  const { currentShop, updateOrder, exceptions, resolveException } = useData();
+  const { currentShop, shops, updateOrder, exceptions, resolveException } = useData();
   const { showToast } = useToast();
   const next = getNextStatus(order.status);
   const prev = getPreviousStatus(order.status);
@@ -111,7 +114,8 @@ export default function OrderListCard({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const file = files[0];
-    const isPremium = !!currentShop && PREMIUM_STATUSES.includes(currentShop.subscriptionStatus);
+    const billingShop = shops?.find((s) => s.isPrimary) ?? currentShop;
+    const isPremium = hasActiveProAccess(billingShop);
     if (!isPremium && (order.images?.length || 0) >= FREE_ORDER_PROGRESS_PHOTO_LIMIT) {
       showToast(`Free plan limit: ${FREE_ORDER_PROGRESS_PHOTO_LIMIT} progress photos per order. Upgrade to add more.`, 'error');
       e.target.value = '';
@@ -239,7 +243,7 @@ export default function OrderListCard({
       )}
 
       <div
-        className={`${styles.card} ${draggable ? styles.draggableCard : ''}`}
+        className={`${styles.card} ${draggable ? styles.draggableCard : ''} ${compactDesktop ? styles.compactDesktopCard : ''}`}
         style={{
           transform: swipeOffset ? `translate3d(${swipeOffset}px, 0, 0)` : undefined,
           transition: isSwiping ? 'none' : 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)',
@@ -262,7 +266,7 @@ export default function OrderListCard({
                 <Symbol name="content_cut" size={24} />
               </div>
               <span className={styles.fallbackStyleName}>{order.styleName || 'Custom Garment'}</span>
-              <span className={styles.fallbackHint}>Tap to view details</span>
+              <span className={styles.fallbackHint}>{compactDesktop ? 'View details' : 'Tap to view details'}</span>
             </div>
           )}
 
@@ -283,7 +287,7 @@ export default function OrderListCard({
                 tabIndex={0}
               >
                 <Symbol name="warning" size={10} fill />
-                <span>{activeException.reason ? truncateText(activeException.reason, 14) : 'ON HOLD'}</span>
+                <span>{activeException.reason ? truncateText(activeException.reason, 12) : 'ON HOLD'} · Tap to clear</span>
               </span>
             )}
             {isOverdue(order) && (
@@ -309,8 +313,8 @@ export default function OrderListCard({
                 className={styles.artisanBadge}
                 title={
                   isCraftOutsourced
-                    ? `At External Artisan: ${craftVendorName || 'Vendor'}. Expected return: ${order.craftTask?.expectedReturnDate || 'Pending'}`
-                    : `Craft Artisan: ${craftType}. Status: ${craftStatus || 'Active'}`
+                    ? `At External Craft Vendor: ${craftVendorName || 'Vendor'}. Expected return: ${order.craftTask?.expectedReturnDate || 'Pending'}`
+                    : `Craft Work: ${craftType}. Status: ${craftStatus || 'Active'}`
                 }
               >
                 <Symbol name="palette" size={10} fill />
@@ -353,9 +357,10 @@ export default function OrderListCard({
             >
               <Symbol
                 name={isUploadingPhoto ? 'progress_activity' : 'photo_camera'}
-                size={14}
+                size={13}
                 className={isUploadingPhoto ? styles.spinner : undefined}
               />
+              <span className={styles.cardActionLabel}>Photo</span>
             </button>
             <input
               ref={fileInputRef}
@@ -376,7 +381,8 @@ export default function OrderListCard({
                 aria-label="View cutting slip"
                 title="View Cutting Slip & Measurements"
               >
-                <Symbol name="content_cut" size={14} />
+                <Symbol name="content_cut" size={13} />
+                <span className={styles.cardActionLabel}>Slip</span>
               </button>
             )}
             {onWhatsApp && (
@@ -390,7 +396,8 @@ export default function OrderListCard({
                 aria-label="WhatsApp customer"
                 title="WhatsApp Customer"
               >
-                <WhatsappIcon size={14} />
+                <WhatsappIcon size={13} />
+                <span className={styles.cardActionLabel}>Chat</span>
               </button>
             )}
             {hasUnreadComment(order) && (
@@ -493,6 +500,24 @@ export default function OrderListCard({
             </span>
           </div>
         </div>
+
+        {/* Compact desktop Kanban 1-click advance bar (keyboard & trackpad friendly) */}
+        {compactDesktop && next && onAdvance && order.status !== 'Delivered' && (
+          <div className={styles.kanbanQuickFooter}>
+            <button
+              type="button"
+              className={styles.kanbanAdvanceBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAdvance();
+              }}
+              title={`Move to ${next}`}
+            >
+              <span>{next === 'Delivered' ? 'Mark Delivered' : `Move to ${next}`}</span>
+              <Symbol name="arrow_forward" size={13} />
+            </button>
+          </div>
+        )}
 
         {/* Move actions */}
         {!hideFooterActions && (prev || next) && order.status !== 'Delivered' && (

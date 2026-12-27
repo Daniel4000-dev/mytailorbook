@@ -1,7 +1,7 @@
 'use server';
 
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getRequestIp, checkRateLimit } from '@/lib/rateLimit';
@@ -161,94 +161,117 @@ export async function getPublicOrderView(
     return { order, customer: null, shop: null };
   }
 
-  if (options?.recordView && !orderMetadata.clientViewedAt && row.shop_id) {
-    (async () => {
+  const recordClientViewIfEligible = async () => {
+    if (!options?.recordView || !row.shop_id) return;
+    try {
+      // Skip automated link-preview crawlers (WhatsApp, Facebook, Telegram, Twitter, Slack)
+      // so chat link unfurling never triggers false notifications or consumes cooldown.
+      let userAgent = '';
       try {
-        // 1. Check persistent device cookies (`mtb_shop_devices`, `mtb_staff_device`, `mtb_tailor_uid`)
-        //    and any active Supabase session. These device cookies have a 10-year max-age and are NEVER
-        //    cleared on logout, so the tailor's or staff member's phone/laptop is always recognized.
-        let isShopOrTailorDevice = false;
-        let viewerUid: string | null = null;
-        try {
-          const cookieStore = await cookies();
-          const shopDevicesRaw = cookieStore.get('mtb_shop_devices')?.value || '';
-          const shopDevices = decodeURIComponent(shopDevicesRaw).split(',').filter(Boolean);
-          if (shopDevices.includes(row.shop_id)) {
-            isShopOrTailorDevice = true;
-          }
-          if (cookieStore.get('mtb_staff_device')?.value === '1') {
-            isShopOrTailorDevice = true;
-          }
-          viewerUid = cookieStore.get('mtb_tailor_uid')?.value || null;
-          if (!viewerUid) {
-            const serverSupabase = await createClient();
-            const { data: authData } = await serverSupabase.auth.getUser();
-            viewerUid = authData?.user?.id || null;
-          }
-        } catch {
-          // No session/cookies available
-        }
+        const hdrs = await headers();
+        userAgent = (hdrs.get('user-agent') || '').toLowerCase();
+      } catch {
+        // Headers unavailable in unit test context
+      }
+      if (
+        /whatsapp|facebookexternalhit|facebot|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|bot|crawler|spider|preview/i.test(
+          userAgent
+        )
+      ) {
+        return;
+      }
 
-        if (isShopOrTailorDevice) {
+      // 1. Check persistent device cookies (`mtb_shop_devices`, `mtb_staff_device`, `mtb_tailor_uid`)
+      //    and any active Supabase session. These device cookies have a 10-year max-age and are NEVER
+      //    cleared on logout, so the tailor's or staff member's own phone/laptop never triggers a ping.
+      //    NOTE: Intentionally NOT blocking by IP address because customers inside a shop often share
+      //    the same Wi-Fi hotspot or Nigerian mobile carrier CGNAT IP as the tailor.
+      let isShopOrTailorDevice = false;
+      let viewerUid: string | null = null;
+      try {
+        const cookieStore = await cookies();
+        const shopDevicesRaw = cookieStore.get('mtb_shop_devices')?.value || '';
+        const shopDevices = decodeURIComponent(shopDevicesRaw).split(',').filter(Boolean);
+        if (shopDevices.includes(row.shop_id)) {
+          isShopOrTailorDevice = true;
+        }
+        if (cookieStore.get('mtb_staff_device')?.value === '1') {
+          isShopOrTailorDevice = true;
+        }
+        viewerUid = cookieStore.get('mtb_tailor_uid')?.value || null;
+        if (!viewerUid) {
+          const serverSupabase = await createClient();
+          const { data: authData } = await serverSupabase.auth.getUser();
+          viewerUid = authData?.user?.id || null;
+        }
+      } catch {
+        // No session/cookies available
+      }
+
+      if (isShopOrTailorDevice) {
+        return;
+      }
+
+      if (viewerUid) {
+        const { data: viewerProfile } = await admin
+          .from('profiles')
+          .select('id, shop_id')
+          .eq('id', viewerUid)
+          .maybeSingle();
+        if (viewerProfile) {
           return;
         }
-
-        // Cross-container PWA / Capacitor App Store & Play Store / WhatsApp WebView check:
-        // If this IP recently sent an authenticated heartbeat for this shop (within 6 hours),
-        // treat the visit as the tailor or workshop staff checking their own link.
-        if (ip && ip !== 'unknown') {
-          const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
-          const { count: staffIpHits } = await admin
-            .from('rate_limit_hits')
-            .select('id', { count: 'exact', head: true })
-            .eq('key', `staff_ip:${row.shop_id}:${ip}`)
-            .gte('created_at', sixHoursAgo);
-          if ((staffIpHits ?? 0) > 0) {
-            return;
-          }
+        const { data: ownedShop } = await admin
+          .from('shops')
+          .select('id')
+          .eq('id', row.shop_id)
+          .eq('owner_id', viewerUid)
+          .maybeSingle();
+        if (ownedShop) {
+          return;
         }
+      }
 
-        if (viewerUid) {
-          const { data: viewerProfile } = await admin
-            .from('profiles')
-            .select('id, shop_id')
-            .eq('id', viewerUid)
-            .maybeSingle();
-          if (viewerProfile) {
-            return;
-          }
-          const { data: ownedShop } = await admin
-            .from('shops')
-            .select('id')
-            .eq('id', row.shop_id)
-            .eq('owner_id', viewerUid)
-            .maybeSingle();
-          if (ownedShop) {
-            return;
-          }
+      // Cooldown (15 minutes) so accidental double-loads don't spam, while repeat customer visits still notify
+      const lastNotifiedAt =
+        typeof orderMetadata.clientLastNotifiedAt === 'string'
+          ? orderMetadata.clientLastNotifiedAt
+          : typeof orderMetadata.clientViewedAt === 'string'
+          ? orderMetadata.clientViewedAt
+          : null;
+      const VIEW_NOTIFY_COOLDOWN_MS = 15 * 60 * 1000;
+      const isWithinCooldown =
+        lastNotifiedAt &&
+        Date.now() - new Date(lastNotifiedAt).getTime() < VIEW_NOTIFY_COOLDOWN_MS;
+
+      const isFirstView = !orderMetadata.clientViewedAt;
+      const nowIso = new Date().toISOString();
+      const prevCount =
+        typeof orderMetadata.clientViewsCount === 'number' ? orderMetadata.clientViewsCount : 0;
+
+      const updatedMeta = {
+        ...orderMetadata,
+        clientViewedAt: isFirstView ? nowIso : orderMetadata.clientViewedAt,
+        clientLastViewedAt: nowIso,
+        clientViewsCount: prevCount + 1,
+        ...(!isWithinCooldown ? { clientLastNotifiedAt: nowIso } : {}),
+      };
+      await admin.from('orders').update({ metadata: updatedMeta }).eq('id', row.id);
+
+      if (isFirstView && isXpSystemEnabled()) {
+        const { data: currentShop } = await admin.from('shops').select('xp').eq('id', row.shop_id).single();
+        if (currentShop) {
+          await admin.from('shops').update({ xp: (currentShop.xp || 0) + 15 }).eq('id', row.shop_id);
+          await admin.from('xp_ledger').insert({
+            shop_id: row.shop_id,
+            action_type: 'verified_tracking_opened',
+            xp_awarded: 15,
+            order_id: row.id,
+          });
         }
+      }
 
-        const nowIso = new Date().toISOString();
-        const updatedMeta = {
-          ...orderMetadata,
-          clientViewedAt: nowIso,
-          clientViewsCount: 1,
-        };
-        await admin.from('orders').update({ metadata: updatedMeta }).eq('id', row.id);
-
-        if (isXpSystemEnabled()) {
-          const { data: currentShop } = await admin.from('shops').select('xp').eq('id', row.shop_id).single();
-          if (currentShop) {
-            await admin.from('shops').update({ xp: (currentShop.xp || 0) + 15 }).eq('id', row.shop_id);
-            await admin.from('xp_ledger').insert({
-              shop_id: row.shop_id,
-              action_type: 'verified_tracking_opened',
-              xp_awarded: 15,
-              order_id: row.id,
-            });
-          }
-        }
-
+      if (!isWithinCooldown) {
         await createAtelierNotification({
           shopId: row.shop_id,
           category: 'clients',
@@ -259,15 +282,18 @@ export async function getPublicOrderView(
           actionLabel: 'View Order',
           actionHref: `/production/${row.id}`,
         });
-      } catch (err) {
-        console.error('[track] Failed to record client view ping:', err);
       }
-    })();
-  }
+    } catch (err) {
+      console.error('[track] Failed to record client view ping:', err);
+    }
+  };
 
+  // Run view-notification check in parallel with customer/shop lookups so Vercel serverless
+  // never freezes/kills the notification before it writes to Postgres.
   const [{ data: customerRow }, { data: shopRow }] = await Promise.all([
     admin.from('customers').select('*').eq('id', order.customerId).single(),
     admin.from('shops').select('*').eq('id', order.shopId).single(),
+    recordClientViewIfEligible(),
   ]);
 
   const isPremium = shopRow ? await isOrgPremiumByOrgId(admin, shopRow.org_id) : false;
@@ -839,6 +865,13 @@ export const getPublicShopPortfolio = cache(async (slug: string): Promise<Public
 });
 
 import type { CalendarEvent, CalendarEventType } from '@/lib/types';
+import {
+  FITTING_TIME_SLOTS,
+  resolveFittingDateWindow,
+  isDateInFittingWindow,
+  formatShortFittingDate,
+  type FittingTimeSlotId,
+} from '@/lib/fittingWindow';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapEventRow(row: any): CalendarEvent {
@@ -875,3 +908,137 @@ export const getPublicOrderEvents = cache(async (orderIdOrSlug: string): Promise
   
   return (data || []).map(mapEventRow);
 });
+
+export interface PendingFittingRequest {
+  date: string;
+  timeSlot: FittingTimeSlotId;
+  timeLabel: string;
+  note?: string;
+  requestedAt: string;
+  eventId?: string;
+}
+
+/**
+ * Allows a customer on `/track/[orderId]` to request a preferred fitting date
+ * within the tailor's allowed fitting window. Creates a pending fitting event
+ * on the workshop Schedule and notifies the tailor to confirm or reschedule.
+ */
+export async function submitFittingRequestAction(
+  orderIdOrSlug: string,
+  payload: {
+    preferredDate: string;
+    timeSlot: FittingTimeSlotId;
+    note?: string;
+  }
+): Promise<{ success: boolean; error?: string; request?: PendingFittingRequest }> {
+  const ip = await getRequestIp();
+  const { allowed } = await checkRateLimit(`fitting:${ip}`, WRITE_LIMIT);
+  if (!allowed) {
+    return { success: false, error: 'Too many requests. Please try again later.' };
+  }
+
+  const slot = FITTING_TIME_SLOTS.find((s) => s.id === payload.timeSlot);
+  if (!slot) {
+    return { success: false, error: 'Please select a valid time of day.' };
+  }
+
+  const admin = createAdminClient();
+  const row = await resolvePublicOrderRow(admin, orderIdOrSlug);
+  if (!row) {
+    return { success: false, error: 'Order not found.' };
+  }
+
+  const currentMetadata = (row.metadata as Record<string, unknown>) || {};
+  const window = resolveFittingDateWindow({
+    status: row.status,
+    dueDate: row.due_date || undefined,
+    metadata: currentMetadata,
+  });
+
+  if (row.status !== 'Sewing' && row.status !== 'Ready' && !window.isCustom) {
+    return {
+      success: false,
+      error: 'Fitting requests open once your outfit enters Sewing or Ready stage.',
+    };
+  }
+
+  if (!isDateInFittingWindow(payload.preferredDate, window)) {
+    return {
+      success: false,
+      error: `Please choose a date between ${formatShortFittingDate(window.minDate)} and ${formatShortFittingDate(window.maxDate)}.`,
+    };
+  }
+
+  if (!window.allowedSlots.includes(payload.timeSlot)) {
+    return {
+      success: false,
+      error: 'Please choose one of the time slots offered by your tailor.',
+    };
+  }
+
+  const cleanNote = payload.note?.trim().slice(0, 200) || undefined;
+  const description = [
+    `Client requested ${slot.label}`,
+    cleanNote ? `Note: ${cleanNote}` : null,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+
+  const { data: insertedEvent, error: eventError } = await admin
+    .from('calendar_events')
+    .insert({
+      shop_id: row.shop_id,
+      title: `Fitting Request: ${row.customer_name}`,
+      description,
+      type: 'fitting',
+      date: payload.preferredDate,
+      start_time: slot.startTime,
+      related_order_id: row.id,
+      related_customer_id: row.customer_id,
+      assigned_to: row.assigned_to || null,
+      status: 'pending',
+    })
+    .select('id')
+    .single();
+
+  if (eventError) {
+    console.error('Failed creating fitting request event:', eventError);
+    return { success: false, error: 'Could not save your fitting request. Please try again.' };
+  }
+
+  const requestRecord: PendingFittingRequest = {
+    date: payload.preferredDate,
+    timeSlot: slot.id,
+    timeLabel: slot.label,
+    note: cleanNote,
+    requestedAt: new Date().toISOString(),
+    eventId: insertedEvent?.id,
+  };
+
+  await admin
+    .from('orders')
+    .update({
+      metadata: {
+        ...currentMetadata,
+        pendingFittingRequest: requestRecord,
+      },
+    })
+    .eq('id', row.id);
+
+  await createAtelierNotification({
+    shopId: row.shop_id,
+    category: 'clients',
+    tone: 'info',
+    actorName: row.customer_name,
+    badgeIcon: 'event_available',
+    badgeBg: '#E0E7FF',
+    badgeColor: '#4F46E5',
+    title: `Fitting Request from ${row.customer_name}`,
+    subtitle: `Requested ${formatShortFittingDate(payload.preferredDate)} (${slot.label}) for ${row.order_details}. Open Schedule to confirm.`,
+    orderId: row.id,
+    actionLabel: 'Open Schedule',
+    actionHref: '/calendar',
+  });
+
+  return { success: true, request: requestRecord };
+}

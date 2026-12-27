@@ -6,9 +6,9 @@ import styles from './Toast.module.css';
 import Symbol from '@/components/ui/Symbol/Symbol';
 
 const ICONS = {
-  success: <Symbol name="check_circle" />,
-  error: <Symbol name="error" />,
-  info: <Symbol name="info" />,
+  success: <Symbol name="check_circle" size={17} />,
+  error: <Symbol name="error" size={17} />,
+  info: <Symbol name="info" size={17} />,
 };
 
 export default function ToastViewport({
@@ -24,7 +24,7 @@ export default function ToastViewport({
     <div className={styles.viewport} role="status" aria-live="polite">
       {toasts.map((toast) => (
         <div key={toast.id} className={`${styles.toast} ${styles[toast.type]}`}>
-          <span className={styles.icon}>{ICONS[toast.type]}</span>
+          <span className={styles.iconBadge}>{ICONS[toast.type]}</span>
           <span className={styles.message}>{toast.message}</span>
           {toast.action && (
             <button
@@ -44,7 +44,7 @@ export default function ToastViewport({
             onClick={() => onDismiss(toast.id)}
             aria-label="Dismiss notification"
           >
-            <Symbol name="close" />
+            <Symbol name="close" size={14} />
           </button>
         </div>
       ))}

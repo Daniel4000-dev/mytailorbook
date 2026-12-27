@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${APP_CONFIG.name} — Your sewing is already great. Now your shop runs like it.`,
     description:
-      'Never lose a client’s measurement, mix up fabrics on the cutting table, or chase awkward balances. Run your fashion business with calm, unmistakable control — even offline.',
+      'Never lose a client’s measurement, mix up fabrics on the cutting table, or chase awkward balances. Run your fashion business with calm, unmistakable control, even offline.',
     type: 'website',
     images: [{ url: '/images/marketing/hero-tailor-tablet.jpg' }],
   },
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: `${APP_CONFIG.name} — Your sewing is already great. Now your shop runs like it.`,
     description:
-      'Never lose a client’s measurement, mix up fabrics on the cutting table, or chase awkward balances. Run your fashion business with calm, unmistakable control — even offline.',
+      'Never lose a client’s measurement, mix up fabrics on the cutting table, or chase awkward balances. Run your fashion business with calm, unmistakable control, even offline.',
     images: ['/images/marketing/hero-tailor-tablet.jpg'],
   },
 };

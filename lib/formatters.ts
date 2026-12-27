@@ -4,7 +4,7 @@
    Utility functions for formatting display values.
    ============================================================ */
 
-import { PHONE_PREFIX } from './constants';
+import { PHONE_PREFIX, MEASUREMENT_ALIAS_FALLBACKS, MEASUREMENT_LABELS } from './constants';
 import { APP_CONFIG } from './config';
 import type { OrderStatus, Order, Customer } from './types';
 import { validatePhoneNumber } from './phoneValidation';
@@ -319,12 +319,43 @@ export function formatMeasurementsSummary(params: {
     lines.push(`Gender: ${gender.charAt(0).toUpperCase() + gender.slice(1)}`);
   }
 
-  const entries = Object.entries(measurements)
-    .filter(([, val]) => val !== undefined && val !== null && val !== '')
-    .map(([key, val]) => {
-      const label = labels[key] || key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1');
-      return { key, label, val };
-    });
+  // Build reverse lookup from retired alias keys -> canonical keys so WhatsApp
+  // summaries never print duplicate rows or raw camelCase keys for legacy prod records.
+  const aliasToCanonical = new Map<string, string>();
+  for (const [canonical, aliases] of Object.entries(MEASUREMENT_ALIAS_FALLBACKS)) {
+    for (const alias of aliases) {
+      aliasToCanonical.set(alias, canonical);
+    }
+  }
+
+  const normalizedMap = new Map<string, number | string>();
+  // First pass: direct (canonical or non-alias) keys
+  for (const [key, val] of Object.entries(measurements)) {
+    if (val === undefined || val === null || val === '') continue;
+    if (!aliasToCanonical.has(key)) {
+      normalizedMap.set(key, val);
+    }
+  }
+  // Second pass: legacy alias keys only when canonical key is not already populated
+  for (const [key, val] of Object.entries(measurements)) {
+    if (val === undefined || val === null || val === '') continue;
+    const canonical = aliasToCanonical.get(key);
+    if (canonical && !normalizedMap.has(canonical)) {
+      normalizedMap.set(canonical, val);
+    }
+  }
+
+  const entries = Array.from(normalizedMap.entries()).map(([key, val]) => {
+    const aliasLabel = MEASUREMENT_ALIAS_FALLBACKS[key]
+      ?.map((alias) => labels[alias])
+      .find(Boolean);
+    const label =
+      labels[key] ||
+      aliasLabel ||
+      MEASUREMENT_LABELS[key] ||
+      key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1');
+    return { key, label, val };
+  });
 
   lines.push('');
   if (entries.length > 0) {
@@ -332,7 +363,7 @@ export function formatMeasurementsSummary(params: {
     const topKeys = new Set(['headCircumference', 'capHeight', 'neck', 'shoulder', 'chest', 'bust', 'underBust', 'shoulderToBustPoint', 'nippleToNipple', 'stomach', 'waist', 'hips']);
     const armKeys = new Set(['armhole', 'bicep', 'roundSleeve', 'roundElbow', 'shortSleeve', 'threeQuarterSleeve', 'sleeveLength', 'wrist', 'armLength']);
     const bottomKeys = new Set(['trouserLength', 'shortTrouserLength', 'skirtLength', 'shortSkirtLength', 'thigh', 'thighCircumference', 'thighLength', 'knee', 'kneeLength', 'kneeCircumference', 'calf', 'ankle', 'trouserBottom', 'crotch', 'inseam', 'outseam']);
-    const lengthKeys = new Set(['shirtLength', 'dressLength', 'gownLength', 'napeToWaist', 'halfLength', 'frontLength', 'backLength', 'shoulderToWaist', 'shoulderToHips']);
+    const lengthKeys = new Set(['shirtLength', 'kaftanLength', 'dressLength', 'gownLength', 'napeToWaist', 'halfLength', 'frontLength', 'backLength', 'shoulderToWaist', 'shoulderToHips']);
 
     const topItems = entries.filter((e) => topKeys.has(e.key));
     const armItems = entries.filter((e) => armKeys.has(e.key));

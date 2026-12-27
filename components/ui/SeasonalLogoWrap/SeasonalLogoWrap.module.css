@@ -1,0 +1,61 @@
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+/* Give the desktop pom-pom subtle breathing room before the "/" divider */
+.wrapSmChristmas {
+  margin-right: 8px;
+}
+
+.christmasCap {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  filter: drop-shadow(0 2px 3.5px rgba(15, 23, 42, 0.24));
+}
+
+/* Mobile TopBar (42px outer glass circle):
+   Concentric 1:1 geometry: SVG (34, 44) maps to exact glass circle center (21, 21).
+   The arched cuff curves downward around both temples of the glass circle while the
+   tapered tail + pom-pom drape freely to the right with zero top-edge clipping. */
+.christmasCapMd {
+  width: 88px;
+  height: 72px;
+  top: -22px;
+  left: -13px;
+  transform-origin: 34px 44px;
+  transform: rotate(12deg);
+}
+
+/* DesktopTopNav (26px open-book BrandIcon):
+   Concentric 0.56x scale around the 26px logo center (13, 13) */
+.christmasCapSm {
+  width: 49px;
+  height: 40px;
+  top: -13px;
+  left: -7px;
+  transform-origin: 19px 25px;
+  transform: rotate(10deg);
+}
+
+/* Larger brand marks (64px+) */
+.christmasCapLg {
+  width: 134px;
+  height: 110px;
+  top: -34px;
+  left: -20px;
+  transform-origin: 52px 67px;
+  transform: rotate(12deg);
+}
+
+:global([data-theme='dark']) .christmasCap {
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+}
+

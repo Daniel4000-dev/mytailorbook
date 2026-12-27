@@ -19,6 +19,34 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
+function isAppShellRoute(pathname: string): boolean {
+  return (
+    pathname === '/dashboard' ||
+    pathname === '/customers' ||
+    pathname.startsWith('/customers/') ||
+    pathname === '/production' ||
+    pathname.startsWith('/production/') ||
+    pathname === '/orders/new' ||
+    pathname === '/fabrics' ||
+    pathname === '/calendar' ||
+    pathname === '/inventory' ||
+    pathname === '/stock' ||
+    pathname === '/notes' ||
+    pathname === '/collections' ||
+    pathname === '/reconciliation' ||
+    pathname === '/reports' ||
+    pathname === '/quotes' ||
+    pathname === '/portfolio' ||
+    pathname === '/catalogues' ||
+    pathname.startsWith('/catalogues/') ||
+    pathname === '/styles' ||
+    pathname.startsWith('/styles/') ||
+    pathname === '/notifications' ||
+    pathname === '/settings' ||
+    pathname.startsWith('/settings/')
+  );
+}
+
 const imageRuntimeCache = [
   // 1. Supabase Storage User Uploads (avatars, fabric swatches, inspiration lookbooks)
   // CacheFirst provides the 0ms instant Instagram feed experience once loaded
@@ -84,36 +112,42 @@ const imageRuntimeCache = [
       ],
     }),
   },
-  // 4. App Shell & PWA Route Documents (Dashboard, Customers, Production, Fabrics, Settings)
-  // MUST use NetworkFirst (never StaleWhileRevalidate) for Next.js HTML documents:
-  // Serving stale HTML after a Vercel deploy causes JS chunk / Server Action hash mismatches
-  // and forces Next.js into a continuous reload loop. NetworkFirst serves fresh HTML when online
-  // and falls back to cache within 3s when offline.
+  // 4. App Shell & PWA Route Documents (all internal workshop routes)
+  // Uses NetworkFirst with a fast 1.5s offline fallback so online deploys never serve stale HTML
+  // while offline or slow-data opens load any visited workshop page from device cache.
   {
     matcher({ request, url }: { request: Request; url: URL }) {
       if (request.destination !== 'document') return false;
-      const pathname = url.pathname;
-      return (
-        pathname === '/dashboard' ||
-        pathname === '/customers' ||
-        pathname.startsWith('/customers/') ||
-        pathname === '/production' ||
-        pathname.startsWith('/production/') ||
-        pathname === '/fabrics' ||
-        pathname === '/calendar' ||
-        pathname === '/inventory' ||
-        pathname === '/settings' ||
-        pathname.startsWith('/settings/') ||
-        pathname === '/reconciliation' ||
-        pathname === '/reports'
-      );
+      return isAppShellRoute(url.pathname);
     },
     handler: new NetworkFirst({
-      cacheName: 'app-shell-documents-v2',
-      networkTimeoutSeconds: 3,
+      cacheName: 'app-shell-documents-v3',
+      networkTimeoutSeconds: 1.5,
       plugins: [
         new ExpirationPlugin({
-          maxEntries: 40,
+          maxEntries: 80,
+          maxAgeSeconds: 14 * 24 * 60 * 60, // 14 days
+          purgeOnQuotaError: true,
+        }),
+        new CacheableResponsePlugin({
+          statuses: [200],
+        }),
+      ],
+    }),
+  },
+  // 5. Internal App RSC Flight Payloads (0ms instant PWA & offline tab switching)
+  // Static app route shells carry zero private shop data (all data lives in DataContext/IndexedDB),
+  // so StaleWhileRevalidate serves cached tab payloads in <5ms while refreshing silently in background.
+  {
+    matcher({ request, url }: { request: Request; url: URL }) {
+      if (request.headers.get('rsc') !== '1') return false;
+      return isAppShellRoute(url.pathname);
+    },
+    handler: new StaleWhileRevalidate({
+      cacheName: 'app-rsc-payloads-v1',
+      plugins: [
+        new ExpirationPlugin({
+          maxEntries: 80,
           maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
           purgeOnQuotaError: true,
         }),

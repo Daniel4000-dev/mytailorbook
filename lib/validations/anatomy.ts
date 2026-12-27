@@ -32,6 +32,7 @@ const BOUNDS_INCHES: Record<string, Bounds> = {
   roundSleeve: { min: 8, max: 30 },
   roundElbow: { min: 7, max: 24 },
   shirtLength: { min: 18, max: 65 },
+  kaftanLength: { min: 24, max: 65 },
   trouserLength: { min: 25, max: 55 },
   shortTrouserLength: { min: 12, max: 36 },
   skirtLength: { min: 15, max: 60 },

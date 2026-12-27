@@ -4,6 +4,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import { resolveMeasurementValue } from '@/lib/constants';
+import { handleMeasurementGridKeyDown } from '@/lib/measurementKeyboardNav';
 import type { AnatomyZone } from './ThreeMannequin';
 import styles from './MeasurementAnatomy.module.css';
 
@@ -43,15 +45,15 @@ export const FEMALE_MEASUREMENT_POINTS: MeasurementPoint[] = [
   { id: 'waist', name: 'Waist', x: 50, y: 45 },
   { id: 'hips', name: 'Hips', x: 50, y: 58 },
   { id: 'armhole', name: 'Armhole', x: 35, y: 29 },
-  { id: 'bicep', name: 'Bicep', x: 33, y: 34 },
   { id: 'roundSleeve', name: 'Round Sleeve (Muscle)', x: 33, y: 34 },
   { id: 'roundElbow', name: 'Round Elbow', x: 28, y: 44 },
   { id: 'shortSleeve', name: 'Short Sleeve Length', x: 29, y: 38 },
   { id: 'threeQuarterSleeve', name: '3/4 Sleeve Length', x: 24, y: 56 },
   { id: 'sleeveLength', name: 'Long Sleeve Length', x: 25, y: 50 },
   { id: 'wrist', name: 'Wrist', x: 21, y: 66 },
-  { id: 'napeToWaist', name: 'Nape to Waist', x: 58, y: 45 },
+  { id: 'backLength', name: 'Back Length', x: 58, y: 45 },
   { id: 'frontLength', name: 'Front Length', x: 50, y: 65 },
+  { id: 'kaftanLength', name: 'Kaftan Length', x: 50, y: 66 },
   { id: 'dressLength', name: 'Dress Length', x: 50, y: 75 },
   { id: 'gownLength', name: 'Gown / Agbada Length', x: 50, y: 92 },
   { id: 'skirtLength', name: 'Skirt Length (Full)', x: 37, y: 90 },
@@ -59,21 +61,16 @@ export const FEMALE_MEASUREMENT_POINTS: MeasurementPoint[] = [
   { id: 'trouserLength', name: 'Trouser Length', x: 37, y: 90 },
   { id: 'shortTrouserLength', name: 'Shorts Length', x: 37, y: 76 },
   { id: 'thigh', name: 'Thigh (Lap)', x: 42, y: 68 },
-  { id: 'thighCircumference', name: 'Round Thigh (Lap)', x: 42, y: 68 },
   { id: 'thighLength', name: 'Waist to Thigh', x: 37, y: 68 },
   { id: 'kneeLength', name: 'Waist to Knee', x: 37, y: 78 },
-  { id: 'knee', name: 'Knee Circumference', x: 42, y: 78 },
-  { id: 'kneeCircumference', name: 'Round Knee', x: 42, y: 78 },
+  { id: 'knee', name: 'Round Knee', x: 42, y: 78 },
   { id: 'calf', name: 'Calf', x: 42, y: 87 },
-  { id: 'ankle', name: 'Ankle', x: 42, y: 96 },
   { id: 'trouserBottom', name: 'Trouser Bottom / Opening', x: 42, y: 96 },
   { id: 'inseam', name: 'Inseam', x: 47.5, y: 79 },
-  { id: 'outseam', name: 'Outseam', x: 36.5, y: 77 },
   { id: 'crotch', name: 'Crotch Depth', x: 44, y: 63 },
   { id: 'halfLength', name: 'Half Length', x: 30, y: 72 },
   { id: 'shoulderToBustPoint', name: 'Shoulder to Bust Point', x: 37, y: 24, endX: 43, endY: 34, midX: 44, midY: 25 },
   { id: 'nippleToNipple', name: 'Bust Span', x: 43, y: 34, endX: 57, endY: 34, midX: 44, midY: 31 },
-  { id: 'shoulderToWaist', name: 'Shoulder to Waist', x: 64, y: 24, endX: 63, endY: 45, midX: 70, midY: 34 },
   { id: 'shoulderToHips', name: 'Shoulder to Hips', x: 64, y: 24, endX: 66, endY: 58, midX: 72, midY: 45 },
 ];
 
@@ -90,7 +87,6 @@ export const MALE_MEASUREMENT_POINTS: MeasurementPoint[] = [
   { id: 'hips', name: 'Hips', x: 50, y: 58 },
   { id: 'crotch', name: 'Crotch Depth', x: 50, y: 63 },
   { id: 'armhole', name: 'Armhole', x: 31, y: 28.5 },
-  { id: 'bicep', name: 'Bicep', x: 29, y: 34 },
   { id: 'roundSleeve', name: 'Round Sleeve (Muscle)', x: 29, y: 34 },
   { id: 'roundElbow', name: 'Round Elbow', x: 25, y: 44 },
   { id: 'shortSleeve', name: 'Short Sleeve Length', x: 26, y: 38 },
@@ -99,19 +95,16 @@ export const MALE_MEASUREMENT_POINTS: MeasurementPoint[] = [
   { id: 'wrist', name: 'Wrist', x: 19, y: 65 },
   { id: 'backLength', name: 'Back Length', x: 58, y: 48 },
   { id: 'shirtLength', name: 'Shirt / Top Length', x: 58, y: 60 },
+  { id: 'kaftanLength', name: 'Kaftan Length', x: 58, y: 66 },
   { id: 'trouserLength', name: 'Trouser Length', x: 37, y: 90 },
   { id: 'shortTrouserLength', name: 'Shorts Length', x: 37, y: 76 },
   { id: 'thigh', name: 'Thigh (Lap)', x: 43, y: 70 },
-  { id: 'thighCircumference', name: 'Round Thigh (Lap)', x: 43, y: 70 },
   { id: 'thighLength', name: 'Waist to Thigh', x: 37, y: 68 },
   { id: 'kneeLength', name: 'Waist to Knee', x: 37, y: 78 },
-  { id: 'knee', name: 'Knee Circumference', x: 42, y: 78 },
-  { id: 'kneeCircumference', name: 'Round Knee', x: 42, y: 78 },
+  { id: 'knee', name: 'Round Knee', x: 42, y: 78 },
   { id: 'calf', name: 'Calf', x: 42, y: 87 },
-  { id: 'ankle', name: 'Ankle', x: 42, y: 96 },
   { id: 'trouserBottom', name: 'Trouser Bottom / Opening', x: 42, y: 96 },
   { id: 'inseam', name: 'Inseam', x: 47.5, y: 79.5 },
-  { id: 'outseam', name: 'Outseam', x: 37.5, y: 77 },
 ];
 
 type CategoryGroupKey = Exclude<AnatomyZone, 'all'>;
@@ -129,27 +122,26 @@ const CATEGORY_META: Array<{
   {
     key: 'arms',
     title: 'Arms & Sleeves',
-    pointIds: ['armhole', 'bicep', 'roundSleeve', 'roundElbow', 'shortSleeve', 'threeQuarterSleeve', 'sleeveLength', 'wrist'],
+    pointIds: ['armhole', 'roundSleeve', 'roundElbow', 'shortSleeve', 'threeQuarterSleeve', 'sleeveLength', 'wrist'],
   },
   {
     key: 'lower',
     title: 'Lower Body & Trousers',
-    pointIds: ['crotch', 'thigh', 'thighCircumference', 'thighLength', 'knee', 'kneeLength', 'kneeCircumference', 'calf', 'ankle', 'trouserBottom', 'trouserLength', 'shortTrouserLength', 'skirtLength', 'shortSkirtLength', 'inseam', 'outseam'],
+    pointIds: ['crotch', 'thigh', 'thighLength', 'knee', 'kneeLength', 'calf', 'trouserBottom', 'trouserLength', 'shortTrouserLength', 'skirtLength', 'shortSkirtLength', 'inseam'],
   },
   {
     key: 'spans',
     title: 'Lengths & Spans',
     pointIds: [
       'shirtLength',
+      'kaftanLength',
       'frontLength',
       'backLength',
-      'napeToWaist',
       'halfLength',
       'dressLength',
       'gownLength',
       'shoulderToBustPoint',
       'nippleToNipple',
-      'shoulderToWaist',
       'shoulderToHips',
     ],
   },
@@ -190,7 +182,11 @@ export default function MeasurementAnatomy({
   const points = gender === 'male' ? MALE_MEASUREMENT_POINTS : FEMALE_MEASUREMENT_POINTS;
 
   const filledCount = useMemo(
-    () => points.filter((p) => measurements[p.id] && String(measurements[p.id]).trim() !== '').length,
+    () =>
+      points.filter((p) => {
+        const val = resolveMeasurementValue(measurements, p.id);
+        return val !== undefined && String(val).trim() !== '';
+      }).length,
     [points, measurements]
   );
   const totalCount = points.length;
@@ -202,9 +198,10 @@ export default function MeasurementAnatomy({
       const catPoints = cat.pointIds
         .map((id) => pointMap.get(id))
         .filter((p): p is MeasurementPoint => Boolean(p));
-      const catFilled = catPoints.filter(
-        (p) => measurements[p.id] && String(measurements[p.id]).trim() !== ''
-      ).length;
+      const catFilled = catPoints.filter((p) => {
+        const val = resolveMeasurementValue(measurements, p.id);
+        return val !== undefined && String(val).trim() !== '';
+      }).length;
       return {
         ...cat,
         points: catPoints,
@@ -249,7 +246,7 @@ export default function MeasurementAnatomy({
 
   const adjustStudioValue = (delta: number) => {
     if (!activeStudioPoint) return;
-    const raw = parseFloat(measurements[activeStudioPoint.id] || '0');
+    const raw = parseFloat(resolveMeasurementValue(measurements, activeStudioPoint.id) || '0');
     const base = Number.isFinite(raw) && raw > 0 ? raw : 14;
     const nextVal = Math.max(0.5, Math.round((base + delta) * 4) / 4);
     const formatted = String(nextVal);
@@ -364,8 +361,8 @@ export default function MeasurementAnatomy({
 
                 {isExpanded && (
                   <div className={styles.categoryGrid}>
-                    {group.points.map((point) => {
-                      const val = measurements[point.id] || '';
+                    {group.points.map((point, pointIdx) => {
+                      const val = resolveMeasurementValue(measurements, point.id) || '';
                       const hasValue = val.trim() !== '';
                       const globalIdx = points.findIndex((p) => p.id === point.id);
 
@@ -390,15 +387,24 @@ export default function MeasurementAnatomy({
                               onChange={(e) => onValueChange?.(point.id, e.target.value)}
                               onBlur={(e) => onValueBlur?.(point.id, e.target.value)}
                               onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  const nextPoint = points[globalIdx + 1];
-                                  if (nextPoint) {
-                                    document.getElementById(`list-${nextPoint.id}`)?.focus();
-                                  } else {
-                                    (e.target as HTMLInputElement).blur();
-                                  }
-                                }
+                                handleMeasurementGridKeyDown(e, {
+                                  getInputs: () =>
+                                    group.points.map(
+                                      (p) => document.getElementById(`list-${p.id}`) as HTMLInputElement | null
+                                    ),
+                                  currentIndex: pointIdx,
+                                  onLastEnter: (ev) => {
+                                    const nextPoint = points[globalIdx + 1];
+                                    const nextEl = nextPoint
+                                      ? (document.getElementById(`list-${nextPoint.id}`) as HTMLInputElement | null)
+                                      : null;
+                                    if (nextEl) {
+                                      nextEl.focus();
+                                    } else {
+                                      ev.currentTarget.blur();
+                                    }
+                                  },
+                                });
                               }}
                             />
                             <span className={styles.fieldUnit}>in</span>
@@ -505,7 +511,7 @@ export default function MeasurementAnatomy({
                             inputMode="decimal"
                             className={styles.activePointInput}
                             placeholder="--"
-                            value={measurements[activeStudioPoint.id] || ''}
+                            value={resolveMeasurementValue(measurements, activeStudioPoint.id) || ''}
                             onChange={(e) => onValueChange?.(activeStudioPoint.id, e.target.value)}
                             onBlur={(e) => onValueBlur?.(activeStudioPoint.id, e.target.value)}
                             onKeyDown={(e) => {
@@ -539,7 +545,7 @@ export default function MeasurementAnatomy({
                         return cat ? cat.pointIds.includes(p.id) : true;
                       })
                       .map((pt) => {
-                        const val = measurements[pt.id] || '';
+                        const val = resolveMeasurementValue(measurements, pt.id) || '';
                         const isCurrent = activeStudioPoint?.id === pt.id;
                         return (
                           <button

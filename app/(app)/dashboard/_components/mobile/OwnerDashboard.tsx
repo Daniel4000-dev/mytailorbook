@@ -15,6 +15,7 @@ import ProfileSetupProgress from '../ProfileSetupProgress';
 import PodCoOpBanner from '../PodCoOpBanner';
 import AtelierFirstWinCard from '../AtelierFirstWinCard';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import EarningsContextHint from '../EarningsContextHint';
 import { ROUTES } from '@/lib/routes';
 import styles from '../../page.module.css';
 
@@ -44,6 +45,12 @@ export default function OwnerDashboard({
     hideProjected,
     toggleHideCollected,
     collected,
+    collectedFromThisMonthOrders,
+    collectedFromEarlierOrders,
+    lastMonthCollected,
+    lifetimeCollected,
+    currentMonthLabel,
+    lastMonthLabel,
     monthlyRevenue,
     urgentCount,
     dueTodayCount,
@@ -155,6 +162,19 @@ export default function OwnerDashboard({
             >
               {hideCollected ? '******' : formatCurrency(collected, currentShop?.currency)}
             </div>
+            <EarningsContextHint
+              collected={collected}
+              collectedFromThisMonthOrders={collectedFromThisMonthOrders}
+              collectedFromEarlierOrders={collectedFromEarlierOrders}
+              lastMonthCollected={lastMonthCollected}
+              lifetimeCollected={lifetimeCollected}
+              currentMonthLabel={currentMonthLabel}
+              lastMonthLabel={lastMonthLabel}
+              currency={currentShop?.currency}
+              hideFigures={hideCollected}
+              compact
+              onOpenReports={() => onNavigate(ROUTES.reports)}
+            />
           </div>
         </div>
 
@@ -304,13 +324,13 @@ export default function OwnerDashboard({
             <button
               type="button"
               className={styles.operationsCard}
-              onClick={() => onNavigate('/production')}
-              aria-label="View active sewing production queue"
+              onClick={() => onNavigate('/production?op=in_progress')}
+              aria-label="View active orders in progress"
             >
               <div className={styles.metricTop}>
                 <span className={styles.metricNum}>{inProductionCount}</span>
               </div>
-              <span className={styles.metricLabel}>Sewing</span>
+              <span className={styles.metricLabel}>In Progress</span>
             </button>
 
             <button
@@ -323,13 +343,13 @@ export default function OwnerDashboard({
                 <span className={styles.metricNum}>{uncutFabricsCount}</span>
                 {uncutFabricsCount > 0 && <span className={styles.metricAlertDot} />}
               </div>
-              <span className={styles.metricLabel}>Cutting</span>
+              <span className={styles.metricLabel}>To Cut</span>
             </button>
 
             <button
               type="button"
               className={`${styles.operationsCard} ${urgentCount > 0 ? styles.metricAlertItem : ''}`}
-              onClick={() => onNavigate('/production')}
+              onClick={() => onNavigate('/production?op=overdue')}
               aria-label="View overdue and urgent orders"
             >
               <div className={styles.metricTop}>
@@ -343,7 +363,7 @@ export default function OwnerDashboard({
             <button
               type="button"
               className={`${styles.operationsCard} ${styles.operationsCardWide}`}
-              onClick={() => onNavigate('/production?status=Ready')}
+              onClick={() => onNavigate('/production?stage=Ready')}
               aria-label="View ready garments for pickup"
             >
               <div className={styles.metricTop}>

@@ -257,8 +257,8 @@ describe('Dashboard Delegation Section & Badges Integration Suite', () => {
 
     expect(screen.getByText('Team Workload')).toBeDefined();
     expect(screen.getByText('Master Cutter Bello')).toBeDefined();
-    expect(screen.getByText('3 Active')).toBeDefined();
-    expect(screen.getByText('1 Overdue')).toBeDefined();
+    expect(screen.getByText('3 active')).toBeDefined();
+    expect(screen.getByText('1 late')).toBeDefined();
   });
 
   // ── 2. SPARSE / MINIMAL DATA STATE ──

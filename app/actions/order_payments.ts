@@ -21,12 +21,25 @@ export async function addPayment(
   const { data: profile } = await supabase.from('profiles').select('org_id, shop_id').eq('id', userData.user.id).single();
   if (!profile?.shop_id) return { error: 'No active shop context' };
 
+  // Resolve the order's actual shop_id so multi-branch payments always land in the
+  // right branch's cash register (/reconciliation), not just the user's home branch.
+  const { data: orderRow, error: orderFetchErr } = await supabase
+    .from('orders')
+    .select('id, shop_id, deposit_paid')
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (orderFetchErr || !orderRow) {
+    return { error: 'Order not found or not accessible.' };
+  }
+
+  const targetShopId = orderRow.shop_id || profile.shop_id;
   const safePaymentId =
     typeof clientPaymentId === 'string' && UUID_RE.test(clientPaymentId) ? clientPaymentId : undefined;
 
   const row = {
     ...(safePaymentId ? { id: safePaymentId } : {}),
-    shop_id: profile.shop_id,
+    shop_id: targetShopId,
     order_id: orderId,
     amount,
     method,
@@ -79,17 +92,97 @@ export async function addPayment(
 
   // Only increment orders.deposit_paid when a brand-new payment row was actually inserted
   // so retried / replayed submissions can never double-count paid balances.
+  let updatedDepositPaid = orderRow.deposit_paid || 0;
   if (wasNewlyInserted) {
-    const { data: orderData } = await supabase.from('orders').select('deposit_paid').eq('id', orderId).single();
-    const currentPaid = orderData?.deposit_paid || 0;
+    const { data: freshOrder } = await supabase.from('orders').select('deposit_paid').eq('id', orderId).single();
+    const currentPaid = freshOrder?.deposit_paid ?? updatedDepositPaid;
+    updatedDepositPaid = currentPaid + amount;
 
     await supabase
       .from('orders')
-      .update({ deposit_paid: currentPaid + amount })
+      .update({ deposit_paid: updatedDepositPaid })
       .eq('id', orderId);
   }
 
-  return { data };
+  return { data, updatedDepositPaid };
+}
+
+/**
+ * Voids / removes a mistyped payment entry (owner-like & Accountant roles only)
+ * and atomically recalculates `orders.deposit_paid` on the server.
+ */
+export async function deletePaymentAction(
+  paymentId: string
+): Promise<{
+  success: boolean;
+  error?: string;
+  updatedDepositPaid?: number;
+  refundedMethod?: PaymentMethod;
+  refundedAmount?: number;
+}> {
+  try {
+    if (!paymentId || !UUID_RE.test(paymentId)) {
+      return { success: false, error: 'Invalid payment ID.' };
+    }
+
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return { success: false, error: 'Not authenticated' };
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+
+    if (!profile || (!isOwnerLikeRole(profile.role) && profile.role !== 'Accountant')) {
+      return { success: false, error: 'Only workshop owners or accountants can void payments.' };
+    }
+
+    const { data: paymentRow, error: fetchErr } = await supabase
+      .from('payments')
+      .select('id, order_id, amount, method')
+      .eq('id', paymentId)
+      .maybeSingle();
+
+    if (fetchErr || !paymentRow) {
+      return { success: false, error: 'Payment entry not found.' };
+    }
+
+    const { error: deleteErr } = await supabase
+      .from('payments')
+      .delete()
+      .eq('id', paymentId);
+
+    if (deleteErr) {
+      console.error('Error deleting payment:', deleteErr);
+      return { success: false, error: 'Could not remove payment entry.' };
+    }
+
+    const { data: freshOrder } = await supabase
+      .from('orders')
+      .select('deposit_paid')
+      .eq('id', paymentRow.order_id)
+      .single();
+
+    const currentPaid = freshOrder?.deposit_paid || 0;
+    const updatedDepositPaid = Math.max(0, currentPaid - (paymentRow.amount || 0));
+
+    await supabase
+      .from('orders')
+      .update({ deposit_paid: updatedDepositPaid })
+      .eq('id', paymentRow.order_id);
+
+    return {
+      success: true,
+      updatedDepositPaid,
+      refundedMethod: paymentRow.method as PaymentMethod,
+      refundedAmount: paymentRow.amount || 0,
+    };
+  } catch (err) {
+    console.error('deletePaymentAction failed:', err);
+    return { success: false, error: 'Failed to void payment.' };
+  }
 }
 
 export async function getOrderPayments(orderId: string): Promise<{ data: Payment[] | null; error?: string }> {

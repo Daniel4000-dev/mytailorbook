@@ -1,6 +1,6 @@
 /* ============================================================
-   Public Atelier Lookbook Styles
-   Pinterest Visual Discovery • Apple Atelier Aesthetics
+   Public Workshop Lookbook Styles
+   Pinterest Visual Discovery • Bespoke Studio Aesthetics
    Continuous Liquid Glass • Strictly Zero Emojis
    ============================================================ */
 
@@ -37,7 +37,7 @@
 }
 
 .headerInner {
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -120,6 +120,45 @@
   line-height: 1.2;
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.headerStudioBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--sf-radius-full, 9999px);
+  border: 1px solid var(--sf-border, rgba(15, 23, 42, 0.12));
+  background: var(--sf-bg-surface, #ffffff);
+  color: var(--sf-text-primary, #1C1A28);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  min-height: 40px;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.headerStudioBtn:hover {
+  background: var(--sf-bg-surface-hover, #f8fafc);
+  border-color: var(--sf-brand-indigo, #4338CA);
+  color: var(--sf-brand-indigo, #4338CA);
+}
+
+@media (max-width: 600px) {
+  .headerStudioBtn span {
+    display: none;
+  }
+
+  .headerStudioBtn {
+    padding: 8px 10px;
+  }
+}
+
 .headerContactBtn {
   display: inline-flex;
   align-items: center;
@@ -149,7 +188,7 @@
 /* ── Category Pill Bar (Apple Segmented / Pinterest Chips) ── */
 /* ── View Mode Switcher (Showroom vs Lookbook) ── */
 .viewModeBar {
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 16px auto 0;
   padding: 0 20px;
   width: 100%;
@@ -230,7 +269,7 @@
 :root[data-theme="dark"] .pillBarWrapper,
 :root:not([data-theme="light"]) /* ── View Mode Switcher (Showroom vs Lookbook) ── */
 .viewModeBar {
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 16px auto 0;
   padding: 0 20px;
   width: 100%;
@@ -305,7 +344,7 @@
 }
 
 .pillBar {
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 0 20px;
   display: flex;
@@ -371,7 +410,7 @@
 /* ── Main Content Area ── */
 .main {
   flex: 1;
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 0 auto;
   width: 100%;
   padding: 24px 20px 64px;
@@ -1221,7 +1260,7 @@
   border-color: var(--sf-border);
 }
 
-/* ── Luxury Atelier Footer ── */
+/* ── Workshop Footer ── */
 .footer {
   border-top: 1px solid var(--sf-border-light);
   padding: 32px 20px 48px;

@@ -13,6 +13,26 @@ import StyleProfileSheet from '@/app/(app)/customers/_components/StyleProfileShe
 import FabricDetailSheet from '@/app/(app)/fabrics/_components/FabricDetailSheet';
 import type { Order, Customer, Shop } from '@/lib/types';
 
+vi.mock('server-only', () => ({}));
+vi.mock('@/app/actions/notebookImport', () => ({
+  getSmartCaptureQuotaAction: vi.fn().mockResolvedValue({
+    success: true,
+    quota: {
+      tier: 'pro',
+      dailyUsed: 0,
+      dailyLimit: 20,
+      dailyRemaining: 20,
+      monthlyUsed: 0,
+      monthlyLimit: null,
+      monthlyRemaining: null,
+      remaining: 20,
+      canCapture: true,
+      blockedReason: null,
+    },
+  }),
+  extractVoiceMeasurementsAction: vi.fn().mockResolvedValue({ success: false, error: 'mocked' }),
+}));
+
 // Mock next/navigation
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -62,6 +82,7 @@ const mockDataContextValue = {
 
 vi.mock('@/contexts/DataContext', () => ({
   useData: () => mockDataContextValue,
+  useOptionalData: () => mockDataContextValue,
   DataProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
@@ -287,7 +308,7 @@ describe('Bespoke Flow Modals & Drawers Component Mount Suite', () => {
       );
 
       expect(screen.getByText(/Message Alhaji/i)).toBeDefined();
-      expect(screen.getAllByText(/Send Progress Report/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Share Tracking Link/i).length).toBeGreaterThan(0);
       expect(screen.getByText(/Request Client Event Photos/i)).toBeDefined();
     });
 
@@ -309,7 +330,7 @@ describe('Bespoke Flow Modals & Drawers Component Mount Suite', () => {
         </ToastProvider>
       );
 
-      expect(screen.getAllByText(/Send Progress Report/i).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(/Share Tracking Link/i).length).toBeGreaterThan(0);
       expect(screen.queryByText(/Request Client Event Photos/i)).toBeNull();
     });
   });

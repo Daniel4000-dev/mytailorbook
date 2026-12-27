@@ -12,6 +12,7 @@ interface KanbanColumnsProps {
   staffMembers: User[];
   dragOverStatus: OrderStatus | null;
   onOpen: (orderId: string) => void;
+  onAdvance?: (orderId: string) => void;
   onReassign: (orderId: string, staffUid: string, staffName: string) => void;
   onDragStart: (orderId: string) => void;
   onDragEnd: () => void;
@@ -20,6 +21,9 @@ interface KanbanColumnsProps {
   onBatchClick?: (batchId: string) => void;
   onViewCuttingSlip?: (order: Order) => void;
   onWhatsApp?: (order: Order) => void;
+  showDelivered?: boolean;
+  totalDeliveredCount?: number;
+  onOpenDeliveredArchive?: () => void;
 }
 
 /** Real Kanban columns — every stage visible side by side, drag a card
@@ -35,6 +39,7 @@ export default function KanbanColumns({
   staffMembers,
   dragOverStatus,
   onOpen,
+  onAdvance,
   onReassign,
   onDragStart,
   onDragEnd,
@@ -43,10 +48,15 @@ export default function KanbanColumns({
   onBatchClick,
   onViewCuttingSlip,
   onWhatsApp,
+  showDelivered = false,
+  totalDeliveredCount = 0,
+  onOpenDeliveredArchive,
 }: KanbanColumnsProps) {
+  const statuses = showDelivered ? ORDER_STATUSES : ORDER_STATUSES.filter((s) => s !== 'Delivered');
+
   return (
-    <div className={styles.columnsRow}>
-      {ORDER_STATUSES.map((status) => {
+    <div className={`${styles.columnsRow} ${showDelivered ? styles.columnsRowFive : ''}`}>
+      {statuses.map((status) => {
         const stageOrders = getOrdersByStatus(status);
         const visibleCount = stageVisibleCounts[status] ?? stagePageSize;
         return (
@@ -60,6 +70,7 @@ export default function KanbanColumns({
             staffMembers={staffMembers}
             isDropTarget={dragOverStatus === status}
             onOpen={onOpen}
+            onAdvance={onAdvance}
             onReassign={onReassign}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
@@ -68,6 +79,8 @@ export default function KanbanColumns({
             onBatchClick={onBatchClick}
             onViewCuttingSlip={onViewCuttingSlip}
             onWhatsApp={onWhatsApp}
+            archiveFooterCount={status === 'Delivered' ? totalDeliveredCount : undefined}
+            onOpenArchive={status === 'Delivered' ? onOpenDeliveredArchive : undefined}
           />
         );
       })}

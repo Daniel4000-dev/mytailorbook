@@ -9,15 +9,15 @@ import styles from '@/components/marketing/marketing.module.css';
 const PRICING_FAQS: FaqEntry[] = [
   {
     q: 'What happens if my payment fails?',
-    a: "You keep every Premium feature for a 3-day grace period, with reminders along the way, so a temporary card issue never catches you off guard. If payment still hasn't gone through after that, your shop reverts to the Free plan — your data is never locked or deleted, paid or not.",
+    a: "You keep every Premium feature for a 3-day grace period, with reminders along the way, so a temporary card issue never catches you off guard. If payment still hasn't gone through after that, your shop reverts to the Free plan. Your data is never locked or deleted, paid or not.",
   },
   {
     q: 'Is there really no limit on customers?',
-    a: `Correct — unlimited customers and unlimited custom style templates, on the Free plan, forever. The only thing the Free plan limits is order volume, at ${FREE_MONTHLY_ORDER_LIMIT} orders a month, because that's the point where a shop has genuinely grown busy enough to justify the cost.`,
+    a: `Correct. You get unlimited customers and unlimited custom style templates on the Free plan, forever. The only thing the Free plan limits is order volume, at ${FREE_MONTHLY_ORDER_LIMIT} orders a month, because that's the point where a shop has genuinely grown busy enough to justify the cost.`,
   },
   {
     q: 'Can I cancel anytime?',
-    a: 'Yes. There is no lock-in contract. If you cancel, your shop simply reverts to the Free plan at the end of your current billing period — your customer records, order history, and everything else stays exactly where it is.',
+    a: 'Yes. There is no lock-in contract. If you cancel, your shop simply reverts to the Free plan at the end of your current billing period. Your customer records, order history, and everything else stays exactly where it is.',
   },
   {
     q: 'What do I actually lose if I stay on Free forever?',

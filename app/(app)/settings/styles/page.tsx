@@ -196,20 +196,42 @@ export default function CustomStylesSettingsPage() {
 
   return (
     <PageLayout
-      width="narrow"
+      width={isDesktop ? 'full' : 'narrow'}
       header={
-        <TopBar
-          title="Garment Styles & Prices"
-          showBack={!isDesktop}
-          onBack={handleBack}
-          rightAction={
-            <Button variant="primary" size="sm" onClick={() => setIsCreatingStyle(true)}>
-              + New Style
-            </Button>
-          }
-        />
+        !isDesktop ? (
+          <TopBar
+            title="Garment Styles & Prices"
+            showBack
+            onBack={handleBack}
+            rightAction={
+              <Button variant="primary" size="sm" onClick={() => setIsCreatingStyle(true)}>
+                + New Style
+              </Button>
+            }
+          />
+        ) : undefined
       }
     >
+      {isDesktop && (
+        <header className={styles.desktopHeader}>
+          <div>
+            <div className={styles.desktopTitleRow}>
+              <h1 className={styles.desktopTitle}>Garment Styles &amp; Prices</h1>
+              <span className={styles.countPill}>{displayStyles.length} styles</span>
+            </div>
+            <p className={styles.desktopSubtitle}>
+              Configure signature garments, starting sewing prices, and custom measurement fields.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={styles.primaryActionBtn}
+            onClick={() => setIsCreatingStyle(true)}
+          >
+            + New Style
+          </button>
+        </header>
+      )}
       {!isLoaded ? (
         <div className={styles.grid}>
           <Skeleton height={140} />
@@ -265,7 +287,7 @@ export default function CustomStylesSettingsPage() {
         isOpen={isCreatingStyle}
         onClose={() => setIsCreatingStyle(false)}
         title="Add Signature Style"
-        variant="modal"
+        variant="panel"
       >
         <div className={styles.sheetBody}>
           <Input
@@ -319,7 +341,7 @@ export default function CustomStylesSettingsPage() {
       </BottomSheet>
 
       {/* Edit Style Sheet */}
-      <BottomSheet isOpen={!!activeStyle} onClose={() => setActiveStyle(null)} title={activeStyle?.name} variant="modal">
+      <BottomSheet isOpen={!!activeStyle} onClose={() => setActiveStyle(null)} title={activeStyle?.name} variant="panel">
         <div className={styles.sheetBody}>
           {activeStyle?.photoUrl ? (
             <div className={styles.sheetPhoto}>

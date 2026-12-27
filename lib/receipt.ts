@@ -125,3 +125,100 @@ export function formatReceiptTimestamp(input?: Date | string | number | null): s
   return `${month} ${day}${suffix}, ${year} ${time}`;
 }
 
+/**
+ * Canonical short caption paired with a shared receipt image.
+ * Keeps the message focused and points the client straight to live tracking.
+ */
+export function getReceiptShareCaption(trackingUrl?: string | null): string {
+  const cleanUrl = trackingUrl?.trim();
+  if (cleanUrl) {
+    return `You can track your order from here: ${cleanUrl}`;
+  }
+  return 'Here is your order receipt.';
+}
+
+/**
+ * Captures a ReceiptCard DOM node at a fixed 420px full-bleed light-theme width
+ * so shared receipt PNGs always fill the frame cleanly (never left-aligned or
+ * dark-mode clipped), regardless of the sender's phone screen width or theme.
+ */
+export async function captureReceiptCardBlob(node: HTMLElement): Promise<Blob> {
+  const root = document.documentElement;
+  const priorTheme = root.getAttribute('data-theme');
+  root.setAttribute('data-theme', 'light');
+  try {
+    const { toBlob } = await import('html-to-image');
+    const blob = await toBlob(node, {
+      pixelRatio: 2.5,
+      backgroundColor: '#ffffff',
+      width: 420,
+      style: {
+        width: '420px',
+        maxWidth: '420px',
+        margin: '0',
+        boxSizing: 'border-box',
+        boxShadow: 'none',
+        borderRadius: '0',
+      },
+    });
+    if (!blob) throw new Error('Could not render receipt image');
+    return blob;
+  } finally {
+    if (priorTheme) root.setAttribute('data-theme', priorTheme);
+    else root.removeAttribute('data-theme');
+  }
+}
+
+export type ReceiptShareOutcome = 'shared' | 'downloaded' | 'cancelled';
+
+/**
+ * Captures a ReceiptCard node as a PNG and shares it via the native share sheet
+ * (with optional caption text), falling back to a direct download + clipboard copy
+ * on desktop or browsers without Web Share file support.
+ */
+export async function shareReceiptImageFile(params: {
+  node: HTMLElement;
+  fileName: string;
+  title?: string;
+  text?: string;
+}): Promise<ReceiptShareOutcome> {
+  const { node, fileName, title, text } = params;
+  const blob = await captureReceiptCardBlob(node);
+  const safeFileName = fileName.endsWith('.png') ? fileName : `${fileName}.png`;
+  const file = new File([blob], safeFileName, { type: 'image/png' });
+
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.canShare === 'function' &&
+    navigator.canShare({ files: [file] })
+  ) {
+    try {
+      await navigator.share({
+        files: [file],
+        ...(title ? { title } : {}),
+        ...(text ? { text } : {}),
+      });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+      // Fall through to download if native share failed for a non-cancel reason
+    }
+  }
+
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = safeFileName;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  if (text && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text).catch(() => {});
+  }
+
+  return 'downloaded';
+}
+
+

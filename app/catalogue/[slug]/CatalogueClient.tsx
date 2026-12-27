@@ -212,11 +212,10 @@ export default function CatalogueClient({
       ? `${window.location.origin}/catalogue/${shopSlug}?view=rack&item=${selectedRackItem.id}`
       : undefined;
 
-    const message = `*INSTANT SHOWROOM CHECKOUT REQUEST*\n\nHello ${shopName}! I would like to pay online for this in-stock piece:\n\n• Style: *${selectedRackItem.name}*\n• Selected Size: *${selectedSize || 'Standard'}*\n• Garment Price: *${formatCurrency(selectedRackItem.price, shopCurrency)}*${
-      chosenAccs.length > 0
+    const message = `*INSTANT SHOWROOM CHECKOUT REQUEST*\n\nHello ${shopName}! I would like to pay online for this in-stock piece:\n\n• Style: *${selectedRackItem.name}*\n• Selected Size: *${selectedSize || 'Standard'}*\n• Garment Price: *${formatCurrency(selectedRackItem.price, shopCurrency)}*${chosenAccs.length > 0
         ? `\n• Accessories: ${chosenAccs.map((a) => `${a.name} (+${formatCurrency(a.price, shopCurrency)})`).join(', ')}`
         : ''
-    }\n• *Total to Pay:* *${formatCurrency(ensembleTotal, shopCurrency)}*\n\nPlease provide your payment link / settlement account to complete this instant order.\n${publicUrl ? `Item link: ${publicUrl}` : ''}`;
+      }\n• *Total to Pay:* *${formatCurrency(ensembleTotal, shopCurrency)}*\n\nPlease provide your payment link / settlement account to complete this instant order.\n${publicUrl ? `Item link: ${publicUrl}` : ''}`;
 
     if (shopPhone) {
       window.open(getWhatsAppLink(shopPhone, message), '_blank');
@@ -298,21 +297,33 @@ export default function CatalogueClient({
             </div>
           </div>
 
-          {shopPhone && (
-            <a
-              href={getWhatsAppLink(
-                shopPhone,
-                `Hello ${shopName}, I am browsing your online collection and would like to inquire about an order.`
-              )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.headerContactBtn}
-              title="Chat on WhatsApp"
-            >
-              <WhatsappIcon size={16} />
-              <span>Contact Workshop</span>
-            </a>
-          )}
+          <div className={styles.headerActions}>
+            {shopSlug && (
+              <a
+                href={`/studio/${shopSlug}`}
+                className={styles.headerStudioBtn}
+                title="View Studio Brand Story & Reviews"
+              >
+                <Symbol name="store" size={15} />
+                <span>Studio Profile</span>
+              </a>
+            )}
+            {shopPhone && (
+              <a
+                href={getWhatsAppLink(
+                  shopPhone,
+                  `Hello ${shopName}, I am browsing your online collection and would like to inquire about an order.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.headerContactBtn}
+                title="Chat on WhatsApp"
+              >
+                <WhatsappIcon size={16} />
+                <span>Contact Workshop</span>
+              </a>
+            )}
+          </div>
         </div>
       </header>
 
@@ -670,9 +681,8 @@ export default function CatalogueClient({
                         key={s.id}
                         type="button"
                         disabled={isOutOfStock}
-                        className={`${styles.sizeSelectBtn} ${isSelected ? styles.sizeSelectBtnActive : ''} ${
-                          isOutOfStock ? styles.sizeSelectBtnDisabled : ''
-                        }`}
+                        className={`${styles.sizeSelectBtn} ${isSelected ? styles.sizeSelectBtnActive : ''} ${isOutOfStock ? styles.sizeSelectBtnDisabled : ''
+                          }`}
                         onClick={() => setSelectedSize(s.size)}
                       >
                         <span className={styles.sizeSelectLabel}>{s.size}</span>

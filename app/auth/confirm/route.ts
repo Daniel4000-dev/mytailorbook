@@ -14,12 +14,23 @@ import { ROUTES } from '@/lib/routes';
  * server client — which is what lets proxy.ts's route protection recognize
  * the user on the very next request.
  */
+function sanitizeNextPath(raw: string | null): string {
+  if (!raw) return ROUTES.dashboard;
+  const trimmed = raw.trim();
+  // Only allow safe internal relative paths — block protocol-relative (`//evil.com`),
+  // absolute URLs (`https://evil.com`), or backslash tricks (`/\evil.com`).
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return ROUTES.dashboard;
+  }
+  return trimmed;
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
   const token_hash = searchParams.get('token_hash');
   const type = searchParams.get('type') as EmailOtpType | null;
-  let next = searchParams.get('next') ?? ROUTES.dashboard;
+  let next = sanitizeNextPath(searchParams.get('next'));
 
   const supabase = await createClient();
 

@@ -1,0 +1,4587 @@
+schema_snapshot
+"{
+    ""enums"": [
+        {
+            ""enum"": ""calendar_event_type"",
+            ""values"": [
+                ""fitting"",
+                ""market_run"",
+                ""meeting"",
+                ""dispatch"",
+                ""fabric_delivery"",
+                ""payment_followup"",
+                ""shop_maintenance"",
+                ""general_task"",
+                ""off_day""
+            ]
+        }
+    ],
+    ""tables"": [
+        {
+            ""table"": ""admin_audit_log"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""affiliates"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""atelier_notifications"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""audit_log"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""calendar_events"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""customer_outreach_log"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""customers"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""expenses"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""finished_goods"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""inventory"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""order_comments"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""order_materials"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""order_ratings"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""orders"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""organizations"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""payment_webhook_events"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""payments"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""platform_admins"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""portfolio_outfit_photos"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""portfolio_outfits"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""portfolio_photo_overrides"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""portfolio_photos"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""pos_sales"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""profile_branch_access"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""profiles"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""push_subscriptions"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""rate_limit_hits"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""shop_exceptions"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""shops"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""size_charts"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""style_catalogue_photos"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""style_catalogues"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""style_photo_submissions"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""subscription_events"",
+            ""rls_forced"": false,
+            ""rls_enabled"": true
+        }
+    ],
+    ""columns"": [
+        {
+            ""type"": ""text"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""action"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""admin_name"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""admin_user_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""diff"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""target_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""admin_audit_log"",
+            ""column"": ""target_type"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""affiliates"",
+            ""column"": ""active"",
+            ""default"": ""true"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""affiliates"",
+            ""column"": ""code"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""affiliates"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""affiliates"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""affiliates"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""action_href"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""action_label"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""actor_avatar_url"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""actor_name"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""badge_bg"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""badge_color"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""badge_icon"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""category"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""read_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""recipient_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""subtitle"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""thumbnail_url"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""title"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""atelier_notifications"",
+            ""column"": ""tone"",
+            ""default"": ""'info'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""audit_log"",
+            ""column"": ""action"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""audit_log"",
+            ""column"": ""actor_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""audit_log"",
+            ""column"": ""actor_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""audit_log"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""audit_log"",
+            ""column"": ""diff"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""audit_log"",
+            ""column"": ""entity_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""audit_log"",
+            ""column"": ""entity_type"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int8"",
+            ""table"": ""audit_log"",
+            ""column"": ""id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""audit_log"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""calendar_events"",
+            ""column"": ""assigned_to"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""calendar_events"",
+            ""column"": ""created_at"",
+            ""default"": ""timezone('utc'::text, now())"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""date"",
+            ""table"": ""calendar_events"",
+            ""column"": ""date"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""calendar_events"",
+            ""column"": ""description"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""time"",
+            ""table"": ""calendar_events"",
+            ""column"": ""end_time"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""calendar_events"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""calendar_events"",
+            ""column"": ""related_customer_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""calendar_events"",
+            ""column"": ""related_order_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""calendar_events"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""time"",
+            ""table"": ""calendar_events"",
+            ""column"": ""start_time"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""calendar_events"",
+            ""column"": ""status"",
+            ""default"": ""'pending'::text"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""calendar_events"",
+            ""column"": ""title"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""calendar_event_type"",
+            ""table"": ""calendar_events"",
+            ""column"": ""type"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""contacted_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""contacted_by"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""customer_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customer_outreach_log"",
+            ""column"": ""style_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customers"",
+            ""column"": ""address"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customers"",
+            ""column"": ""birthdate"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""customers"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""customers"",
+            ""column"": ""fabrics"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customers"",
+            ""column"": ""full_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customers"",
+            ""column"": ""gender"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customers"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customers"",
+            ""column"": ""measurement_notes"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""customers"",
+            ""column"": ""measurements"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""customers"",
+            ""column"": ""measurements_history"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""customers"",
+            ""column"": ""measurements_updated_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customers"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""_text"",
+            ""table"": ""customers"",
+            ""column"": ""preferred_styles"",
+            ""default"": ""'{}'::text[]"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""customers"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""customers"",
+            ""column"": ""style_measurements"",
+            ""default"": ""'{}'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""customers"",
+            ""column"": ""wallet_balance"",
+            ""default"": ""0"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""customers"",
+            ""column"": ""whatsapp_number"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""expenses"",
+            ""column"": ""amount"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""expenses"",
+            ""column"": ""category"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""expenses"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""expenses"",
+            ""column"": ""date"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""expenses"",
+            ""column"": ""description"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""expenses"",
+            ""column"": ""id"",
+            ""default"": ""uuid_generate_v4()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""expenses"",
+            ""column"": ""method"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""expenses"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""expenses"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""finished_goods"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""finished_goods"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""finished_goods"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""finished_goods"",
+            ""column"": ""price"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""finished_goods"",
+            ""column"": ""quantity"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""finished_goods"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""finished_goods"",
+            ""column"": ""size"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""finished_goods"",
+            ""column"": ""updated_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""inventory"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""inventory"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""inventory"",
+            ""column"": ""item_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""inventory"",
+            ""column"": ""low_stock_threshold"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""inventory"",
+            ""column"": ""quantity"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""inventory"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""inventory"",
+            ""column"": ""unit"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""inventory"",
+            ""column"": ""updated_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""order_comments"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_comments"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""order_comments"",
+            ""column"": ""message"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_comments"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_comments"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""order_comments"",
+            ""column"": ""stage"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""order_materials"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_materials"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_materials"",
+            ""column"": ""inventory_item_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_materials"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""order_materials"",
+            ""column"": ""quantity"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_materials"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""order_ratings"",
+            ""column"": ""approved"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""order_ratings"",
+            ""column"": ""comment"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""order_ratings"",
+            ""column"": ""customer_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""order_ratings"",
+            ""column"": ""featured"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_ratings"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_ratings"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int2"",
+            ""table"": ""order_ratings"",
+            ""column"": ""rating"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""order_ratings"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""order_ratings"",
+            ""column"": ""submitted_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""orders"",
+            ""column"": ""assigned_to"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""assigned_to_name"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""orders"",
+            ""column"": ""batch_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""orders"",
+            ""column"": ""batch_sizes"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""orders"",
+            ""column"": ""comments_seen_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""orders"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""orders"",
+            ""column"": ""customer_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""customer_name"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""orders"",
+            ""column"": ""deposit_paid"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""orders"",
+            ""column"": ""due_date"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""orders"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""orders"",
+            ""column"": ""images"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""orders"",
+            ""column"": ""include_tracking_link"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""_text"",
+            ""table"": ""orders"",
+            ""column"": ""inspiration_images"",
+            ""default"": ""'{}'::text[]"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""orders"",
+            ""column"": ""is_internal_batch"",
+            ""default"": ""false"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""orders"",
+            ""column"": ""last_comment_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""orders"",
+            ""column"": ""last_reminder_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""orders"",
+            ""column"": ""material_cost"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""material_supplied_by"",
+            ""default"": ""'shop'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""orders"",
+            ""column"": ""measurements"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""order_details"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""orders"",
+            ""column"": ""other_costs"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""orders"",
+            ""column"": ""payments"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""priority"",
+            ""default"": ""'normal'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""orders"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""status"",
+            ""default"": ""'Documented'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""orders"",
+            ""column"": ""status_history"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""orders"",
+            ""column"": ""style_name"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""orders"",
+            ""column"": ""total_bill"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""orders"",
+            ""column"": ""updated_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""organizations"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""organizations"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""organizations"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""organizations"",
+            ""column"": ""owner_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""organizations"",
+            ""column"": ""referral_code_raw"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""organizations"",
+            ""column"": ""referred_by_affiliate_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""payment_webhook_events"",
+            ""column"": ""body_hash"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""payment_webhook_events"",
+            ""column"": ""event_type"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""payment_webhook_events"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""payment_webhook_events"",
+            ""column"": ""received_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""payments"",
+            ""column"": ""amount"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""payments"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""payments"",
+            ""column"": ""date"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""payments"",
+            ""column"": ""id"",
+            ""default"": ""uuid_generate_v4()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""payments"",
+            ""column"": ""method"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""payments"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""payments"",
+            ""column"": ""reference_note"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""payments"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""payments"",
+            ""column"": ""updated_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""platform_admins"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""platform_admins"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""platform_admins"",
+            ""column"": ""user_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""column"": ""angle"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""column"": ""kind"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""column"": ""outfit_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""column"": ""photo_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""column"": ""sort_order"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""sort_order"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""story_caption"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""story_mode_enabled"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_outfits"",
+            ""column"": ""title"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""caption"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""consent_confirmed"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""consent_confirmed_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""featured"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""hidden"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""photo_url"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""image_url"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""source"",
+            ""default"": ""'manual'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""portfolio_photos"",
+            ""column"": ""source_order_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""pos_sales"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""pos_sales"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""pos_sales"",
+            ""column"": ""items"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""pos_sales"",
+            ""column"": ""method"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""pos_sales"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""pos_sales"",
+            ""column"": ""total_amount"",
+            ""default"": ""0"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""profile_branch_access"",
+            ""column"": ""branch_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""profile_branch_access"",
+            ""column"": ""profile_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""profiles"",
+            ""column"": ""active"",
+            ""default"": ""true"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""avatar_url"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""craft_role"",
+            ""default"": ""'general'::text"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""profiles"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""email"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""profiles"",
+            ""column"": ""id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""profiles"",
+            ""column"": ""last_active_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""profiles"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""profiles"",
+            ""column"": ""payroll_amount"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""payroll_type"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""role"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""profiles"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""push_subscriptions"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""push_subscriptions"",
+            ""column"": ""endpoint"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""push_subscriptions"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""push_subscriptions"",
+            ""column"": ""keys"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""push_subscriptions"",
+            ""column"": ""profile_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""rate_limit_hits"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int8"",
+            ""table"": ""rate_limit_hits"",
+            ""column"": ""id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""rate_limit_hits"",
+            ""column"": ""key"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""created_by"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""end_date"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""order_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""reason"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""start_date"",
+            ""default"": ""now()"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shop_exceptions"",
+            ""column"": ""type"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""address"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""business_mode"",
+            ""default"": ""'bespoke'::text"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""catalogue_photos_purge_warning_sent_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""catalogue_photos_purged_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""currency"",
+            ""default"": ""'NGN'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""current_period_end"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""shops"",
+            ""column"": ""custom_styles"",
+            ""default"": ""'[]'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""shops"",
+            ""column"": ""daily_capacity"",
+            ""default"": ""2"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""shops"",
+            ""column"": ""default_tracking_link_enabled"",
+            ""default"": ""true"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""grace_expires_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shops"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""bool"",
+            ""table"": ""shops"",
+            ""column"": ""is_primary"",
+            ""default"": ""false"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""last_billing_reminder_sent_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""logo_url"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""numeric"",
+            ""table"": ""shops"",
+            ""column"": ""monthly_revenue_target"",
+            ""default"": ""0"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""onboarding_goal"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shops"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""outreach_template"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""shops"",
+            ""column"": ""owner_id"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""paystack_authorization_code"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""paystack_customer_code"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""paystack_subscription_code"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""phone"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""portfolio_accent"",
+            ""default"": ""'indigo'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""shops"",
+            ""column"": ""portfolio_settings"",
+            ""default"": ""'{}'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""portfolio_template"",
+            ""default"": ""'modern'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""slug"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""shops"",
+            ""column"": ""stage_message_templates"",
+            ""default"": ""'{}'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""shops"",
+            ""column"": ""streak_best"",
+            ""default"": ""0"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""shops"",
+            ""column"": ""streak_current"",
+            ""default"": ""0"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""streak_last_counted_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""subscription_pause_ends_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""shops"",
+            ""column"": ""subscription_pause_months"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""subscription_pause_reason"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""subscription_paused_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""subscription_plan"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""subscription_status"",
+            ""default"": ""'free'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""trial_ends_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""shops"",
+            ""column"": ""trial_plan_code"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""shops"",
+            ""column"": ""trial_used_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""shops"",
+            ""column"": ""weekly_capacity"",
+            ""default"": ""15"",
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""size_charts"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""size_charts"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""jsonb"",
+            ""table"": ""size_charts"",
+            ""column"": ""measurements"",
+            ""default"": ""'{}'::jsonb"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""size_charts"",
+            ""column"": ""name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""size_charts"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""size_charts"",
+            ""column"": ""updated_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_catalogue_photos"",
+            ""column"": ""catalogue_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""style_catalogue_photos"",
+            ""column"": ""created_at"",
+            ""default"": ""timezone('utc'::text, now())"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_catalogue_photos"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_catalogue_photos"",
+            ""column"": ""image_url"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""style_catalogues"",
+            ""column"": ""created_at"",
+            ""default"": ""timezone('utc'::text, now())"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_catalogues"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_catalogues"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_catalogues"",
+            ""column"": ""title"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""photo_url"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""saved_at"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""saved_by"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""status"",
+            ""default"": ""'pending'::text"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""storage_path"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""style_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""uploaded_by"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""style_photo_submissions"",
+            ""column"": ""uploaded_by_name"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""int4"",
+            ""table"": ""subscription_events"",
+            ""column"": ""amount_kobo"",
+            ""default"": null,
+            ""nullable"": ""YES""
+        },
+        {
+            ""type"": ""timestamptz"",
+            ""table"": ""subscription_events"",
+            ""column"": ""created_at"",
+            ""default"": ""now()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""subscription_events"",
+            ""column"": ""event_type"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""subscription_events"",
+            ""column"": ""id"",
+            ""default"": ""gen_random_uuid()"",
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""subscription_events"",
+            ""column"": ""org_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""subscription_events"",
+            ""column"": ""shop_id"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""subscription_events"",
+            ""column"": ""status"",
+            ""default"": null,
+            ""nullable"": ""NO""
+        }
+    ],
+    ""indexes"": [
+        {
+            ""table"": ""admin_audit_log"",
+            ""definition"": ""CREATE UNIQUE INDEX admin_audit_log_pkey ON public.admin_audit_log USING btree (id)"",
+            ""index_name"": ""admin_audit_log_pkey""
+        },
+        {
+            ""table"": ""admin_audit_log"",
+            ""definition"": ""CREATE INDEX idx_admin_audit_log_created ON public.admin_audit_log USING btree (created_at)"",
+            ""index_name"": ""idx_admin_audit_log_created""
+        },
+        {
+            ""table"": ""affiliates"",
+            ""definition"": ""CREATE UNIQUE INDEX affiliates_code_key ON public.affiliates USING btree (code)"",
+            ""index_name"": ""affiliates_code_key""
+        },
+        {
+            ""table"": ""affiliates"",
+            ""definition"": ""CREATE UNIQUE INDEX affiliates_pkey ON public.affiliates USING btree (id)"",
+            ""index_name"": ""affiliates_pkey""
+        },
+        {
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""CREATE UNIQUE INDEX atelier_notifications_pkey ON public.atelier_notifications USING btree (id)"",
+            ""index_name"": ""atelier_notifications_pkey""
+        },
+        {
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""CREATE INDEX idx_atelier_notifications_recipient ON public.atelier_notifications USING btree (recipient_id, created_at DESC)"",
+            ""index_name"": ""idx_atelier_notifications_recipient""
+        },
+        {
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""CREATE INDEX idx_atelier_notifications_shop ON public.atelier_notifications USING btree (shop_id, created_at DESC)"",
+            ""index_name"": ""idx_atelier_notifications_shop""
+        },
+        {
+            ""table"": ""audit_log"",
+            ""definition"": ""CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (id)"",
+            ""index_name"": ""audit_log_pkey""
+        },
+        {
+            ""table"": ""audit_log"",
+            ""definition"": ""CREATE INDEX idx_audit_log_shop_created ON public.audit_log USING btree (shop_id, created_at DESC)"",
+            ""index_name"": ""idx_audit_log_shop_created""
+        },
+        {
+            ""table"": ""calendar_events"",
+            ""definition"": ""CREATE UNIQUE INDEX calendar_events_pkey ON public.calendar_events USING btree (id)"",
+            ""index_name"": ""calendar_events_pkey""
+        },
+        {
+            ""table"": ""calendar_events"",
+            ""definition"": ""CREATE INDEX idx_calendar_events_shop_date ON public.calendar_events USING btree (shop_id, date)"",
+            ""index_name"": ""idx_calendar_events_shop_date""
+        },
+        {
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""CREATE UNIQUE INDEX customer_outreach_log_pkey ON public.customer_outreach_log USING btree (id)"",
+            ""index_name"": ""customer_outreach_log_pkey""
+        },
+        {
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""CREATE INDEX idx_customer_outreach_log_shop_style_customer ON public.customer_outreach_log USING btree (shop_id, style_name, customer_id)"",
+            ""index_name"": ""idx_customer_outreach_log_shop_style_customer""
+        },
+        {
+            ""table"": ""customers"",
+            ""definition"": ""CREATE UNIQUE INDEX customers_pkey ON public.customers USING btree (id)"",
+            ""index_name"": ""customers_pkey""
+        },
+        {
+            ""table"": ""customers"",
+            ""definition"": ""CREATE INDEX idx_customers_org_created ON public.customers USING btree (org_id, created_at DESC)"",
+            ""index_name"": ""idx_customers_org_created""
+        },
+        {
+            ""table"": ""customers"",
+            ""definition"": ""CREATE INDEX idx_customers_shop ON public.customers USING btree (shop_id)"",
+            ""index_name"": ""idx_customers_shop""
+        },
+        {
+            ""table"": ""customers"",
+            ""definition"": ""CREATE INDEX idx_customers_shop_created ON public.customers USING btree (shop_id, created_at DESC)"",
+            ""index_name"": ""idx_customers_shop_created""
+        },
+        {
+            ""table"": ""customers"",
+            ""definition"": ""CREATE UNIQUE INDEX unique_shop_whatsapp ON public.customers USING btree (shop_id, whatsapp_number)"",
+            ""index_name"": ""unique_shop_whatsapp""
+        },
+        {
+            ""table"": ""expenses"",
+            ""definition"": ""CREATE INDEX expenses_date_idx ON public.expenses USING btree (date)"",
+            ""index_name"": ""expenses_date_idx""
+        },
+        {
+            ""table"": ""expenses"",
+            ""definition"": ""CREATE INDEX expenses_order_id_idx ON public.expenses USING btree (order_id)"",
+            ""index_name"": ""expenses_order_id_idx""
+        },
+        {
+            ""table"": ""expenses"",
+            ""definition"": ""CREATE UNIQUE INDEX expenses_pkey ON public.expenses USING btree (id)"",
+            ""index_name"": ""expenses_pkey""
+        },
+        {
+            ""table"": ""expenses"",
+            ""definition"": ""CREATE INDEX expenses_shop_id_idx ON public.expenses USING btree (shop_id)"",
+            ""index_name"": ""expenses_shop_id_idx""
+        },
+        {
+            ""table"": ""finished_goods"",
+            ""definition"": ""CREATE UNIQUE INDEX finished_goods_pkey ON public.finished_goods USING btree (id)"",
+            ""index_name"": ""finished_goods_pkey""
+        },
+        {
+            ""table"": ""inventory"",
+            ""definition"": ""CREATE UNIQUE INDEX inventory_pkey ON public.inventory USING btree (id)"",
+            ""index_name"": ""inventory_pkey""
+        },
+        {
+            ""table"": ""order_comments"",
+            ""definition"": ""CREATE INDEX idx_order_comments_order ON public.order_comments USING btree (order_id)"",
+            ""index_name"": ""idx_order_comments_order""
+        },
+        {
+            ""table"": ""order_comments"",
+            ""definition"": ""CREATE INDEX idx_order_comments_shop ON public.order_comments USING btree (shop_id)"",
+            ""index_name"": ""idx_order_comments_shop""
+        },
+        {
+            ""table"": ""order_comments"",
+            ""definition"": ""CREATE UNIQUE INDEX order_comments_pkey ON public.order_comments USING btree (id)"",
+            ""index_name"": ""order_comments_pkey""
+        },
+        {
+            ""table"": ""order_materials"",
+            ""definition"": ""CREATE UNIQUE INDEX order_materials_pkey ON public.order_materials USING btree (id)"",
+            ""index_name"": ""order_materials_pkey""
+        },
+        {
+            ""table"": ""order_ratings"",
+            ""definition"": ""CREATE INDEX idx_order_ratings_shop ON public.order_ratings USING btree (shop_id)"",
+            ""index_name"": ""idx_order_ratings_shop""
+        },
+        {
+            ""table"": ""order_ratings"",
+            ""definition"": ""CREATE UNIQUE INDEX order_ratings_order_id_key ON public.order_ratings USING btree (order_id)"",
+            ""index_name"": ""order_ratings_order_id_key""
+        },
+        {
+            ""table"": ""order_ratings"",
+            ""definition"": ""CREATE UNIQUE INDEX order_ratings_pkey ON public.order_ratings USING btree (id)"",
+            ""index_name"": ""order_ratings_pkey""
+        },
+        {
+            ""table"": ""orders"",
+            ""definition"": ""CREATE INDEX idx_orders_assigned_to ON public.orders USING btree (assigned_to)"",
+            ""index_name"": ""idx_orders_assigned_to""
+        },
+        {
+            ""table"": ""orders"",
+            ""definition"": ""CREATE INDEX idx_orders_batch ON public.orders USING btree (batch_id) WHERE (batch_id IS NOT NULL)"",
+            ""index_name"": ""idx_orders_batch""
+        },
+        {
+            ""table"": ""orders"",
+            ""definition"": ""CREATE INDEX idx_orders_customer ON public.orders USING btree (customer_id)"",
+            ""index_name"": ""idx_orders_customer""
+        },
+        {
+            ""table"": ""orders"",
+            ""definition"": ""CREATE INDEX idx_orders_shop ON public.orders USING btree (shop_id)"",
+            ""index_name"": ""idx_orders_shop""
+        },
+        {
+            ""table"": ""orders"",
+            ""definition"": ""CREATE INDEX idx_orders_shop_created ON public.orders USING btree (shop_id, created_at DESC)"",
+            ""index_name"": ""idx_orders_shop_created""
+        },
+        {
+            ""table"": ""orders"",
+            ""definition"": ""CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)"",
+            ""index_name"": ""orders_pkey""
+        },
+        {
+            ""table"": ""organizations"",
+            ""definition"": ""CREATE UNIQUE INDEX organizations_pkey ON public.organizations USING btree (id)"",
+            ""index_name"": ""organizations_pkey""
+        },
+        {
+            ""table"": ""payment_webhook_events"",
+            ""definition"": ""CREATE INDEX idx_payment_webhook_events_hash ON public.payment_webhook_events USING btree (body_hash)"",
+            ""index_name"": ""idx_payment_webhook_events_hash""
+        },
+        {
+            ""table"": ""payment_webhook_events"",
+            ""definition"": ""CREATE UNIQUE INDEX payment_webhook_events_body_hash_key ON public.payment_webhook_events USING btree (body_hash)"",
+            ""index_name"": ""payment_webhook_events_body_hash_key""
+        },
+        {
+            ""table"": ""payment_webhook_events"",
+            ""definition"": ""CREATE UNIQUE INDEX payment_webhook_events_pkey ON public.payment_webhook_events USING btree (id)"",
+            ""index_name"": ""payment_webhook_events_pkey""
+        },
+        {
+            ""table"": ""payments"",
+            ""definition"": ""CREATE INDEX idx_payments_order_id ON public.payments USING btree (order_id)"",
+            ""index_name"": ""idx_payments_order_id""
+        },
+        {
+            ""table"": ""payments"",
+            ""definition"": ""CREATE INDEX idx_payments_shop_id ON public.payments USING btree (shop_id)"",
+            ""index_name"": ""idx_payments_shop_id""
+        },
+        {
+            ""table"": ""payments"",
+            ""definition"": ""CREATE UNIQUE INDEX payments_pkey ON public.payments USING btree (id)"",
+            ""index_name"": ""payments_pkey""
+        },
+        {
+            ""table"": ""platform_admins"",
+            ""definition"": ""CREATE UNIQUE INDEX platform_admins_pkey ON public.platform_admins USING btree (user_id)"",
+            ""index_name"": ""platform_admins_pkey""
+        },
+        {
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CREATE INDEX idx_portfolio_outfit_photos_outfit ON public.portfolio_outfit_photos USING btree (outfit_id)"",
+            ""index_name"": ""idx_portfolio_outfit_photos_outfit""
+        },
+        {
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CREATE INDEX idx_portfolio_outfit_photos_photo ON public.portfolio_outfit_photos USING btree (photo_id)"",
+            ""index_name"": ""idx_portfolio_outfit_photos_photo""
+        },
+        {
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_outfit_photos_outfit_id_photo_id_kind_key ON public.portfolio_outfit_photos USING btree (outfit_id, photo_id, kind)"",
+            ""index_name"": ""portfolio_outfit_photos_outfit_id_photo_id_kind_key""
+        },
+        {
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_outfit_photos_pkey ON public.portfolio_outfit_photos USING btree (id)"",
+            ""index_name"": ""portfolio_outfit_photos_pkey""
+        },
+        {
+            ""table"": ""portfolio_outfits"",
+            ""definition"": ""CREATE INDEX idx_portfolio_outfits_org ON public.portfolio_outfits USING btree (org_id)"",
+            ""index_name"": ""idx_portfolio_outfits_org""
+        },
+        {
+            ""table"": ""portfolio_outfits"",
+            ""definition"": ""CREATE INDEX idx_portfolio_outfits_shop ON public.portfolio_outfits USING btree (shop_id)"",
+            ""index_name"": ""idx_portfolio_outfits_shop""
+        },
+        {
+            ""table"": ""portfolio_outfits"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_outfits_pkey ON public.portfolio_outfits USING btree (id)"",
+            ""index_name"": ""portfolio_outfits_pkey""
+        },
+        {
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""CREATE INDEX idx_portfolio_photo_overrides_shop ON public.portfolio_photo_overrides USING btree (shop_id)"",
+            ""index_name"": ""idx_portfolio_photo_overrides_shop""
+        },
+        {
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_photo_overrides_pkey ON public.portfolio_photo_overrides USING btree (id)"",
+            ""index_name"": ""portfolio_photo_overrides_pkey""
+        },
+        {
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_photo_overrides_shop_id_photo_url_key ON public.portfolio_photo_overrides USING btree (shop_id, photo_url)"",
+            ""index_name"": ""portfolio_photo_overrides_shop_id_photo_url_key""
+        },
+        {
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""CREATE INDEX idx_portfolio_photos_org ON public.portfolio_photos USING btree (org_id)"",
+            ""index_name"": ""idx_portfolio_photos_org""
+        },
+        {
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""CREATE INDEX idx_portfolio_photos_shop ON public.portfolio_photos USING btree (shop_id)"",
+            ""index_name"": ""idx_portfolio_photos_shop""
+        },
+        {
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_photos_pkey ON public.portfolio_photos USING btree (id)"",
+            ""index_name"": ""portfolio_photos_pkey""
+        },
+        {
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""CREATE UNIQUE INDEX portfolio_photos_shop_id_image_url_key ON public.portfolio_photos USING btree (shop_id, image_url)"",
+            ""index_name"": ""portfolio_photos_shop_id_image_url_key""
+        },
+        {
+            ""table"": ""pos_sales"",
+            ""definition"": ""CREATE UNIQUE INDEX pos_sales_pkey ON public.pos_sales USING btree (id)"",
+            ""index_name"": ""pos_sales_pkey""
+        },
+        {
+            ""table"": ""profile_branch_access"",
+            ""definition"": ""CREATE UNIQUE INDEX profile_branch_access_pkey ON public.profile_branch_access USING btree (profile_id, branch_id)"",
+            ""index_name"": ""profile_branch_access_pkey""
+        },
+        {
+            ""table"": ""profiles"",
+            ""definition"": ""CREATE INDEX idx_profiles_last_active ON public.profiles USING btree (last_active_at DESC)"",
+            ""index_name"": ""idx_profiles_last_active""
+        },
+        {
+            ""table"": ""profiles"",
+            ""definition"": ""CREATE INDEX idx_profiles_shop ON public.profiles USING btree (shop_id)"",
+            ""index_name"": ""idx_profiles_shop""
+        },
+        {
+            ""table"": ""profiles"",
+            ""definition"": ""CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)"",
+            ""index_name"": ""profiles_pkey""
+        },
+        {
+            ""table"": ""push_subscriptions"",
+            ""definition"": ""CREATE INDEX idx_push_subscriptions_profile ON public.push_subscriptions USING btree (profile_id)"",
+            ""index_name"": ""idx_push_subscriptions_profile""
+        },
+        {
+            ""table"": ""push_subscriptions"",
+            ""definition"": ""CREATE UNIQUE INDEX push_subscriptions_endpoint_key ON public.push_subscriptions USING btree (endpoint)"",
+            ""index_name"": ""push_subscriptions_endpoint_key""
+        },
+        {
+            ""table"": ""push_subscriptions"",
+            ""definition"": ""CREATE UNIQUE INDEX push_subscriptions_pkey ON public.push_subscriptions USING btree (id)"",
+            ""index_name"": ""push_subscriptions_pkey""
+        },
+        {
+            ""table"": ""rate_limit_hits"",
+            ""definition"": ""CREATE INDEX idx_rate_limit_hits_key_created ON public.rate_limit_hits USING btree (key, created_at)"",
+            ""index_name"": ""idx_rate_limit_hits_key_created""
+        },
+        {
+            ""table"": ""rate_limit_hits"",
+            ""definition"": ""CREATE UNIQUE INDEX rate_limit_hits_pkey ON public.rate_limit_hits USING btree (id)"",
+            ""index_name"": ""rate_limit_hits_pkey""
+        },
+        {
+            ""table"": ""shop_exceptions"",
+            ""definition"": ""CREATE UNIQUE INDEX shop_exceptions_pkey ON public.shop_exceptions USING btree (id)"",
+            ""index_name"": ""shop_exceptions_pkey""
+        },
+        {
+            ""table"": ""shops"",
+            ""definition"": ""CREATE INDEX idx_shops_grace_expires ON public.shops USING btree (grace_expires_at) WHERE (subscription_status = 'past_due'::text)"",
+            ""index_name"": ""idx_shops_grace_expires""
+        },
+        {
+            ""table"": ""shops"",
+            ""definition"": ""CREATE INDEX idx_shops_paused_status_lookup ON public.shops USING btree (subscription_status, subscription_pause_ends_at) WHERE (subscription_status = 'paused'::text)"",
+            ""index_name"": ""idx_shops_paused_status_lookup""
+        },
+        {
+            ""table"": ""shops"",
+            ""definition"": ""CREATE INDEX idx_shops_paystack_customer ON public.shops USING btree (paystack_customer_code)"",
+            ""index_name"": ""idx_shops_paystack_customer""
+        },
+        {
+            ""table"": ""shops"",
+            ""definition"": ""CREATE INDEX idx_shops_photo_purge_lookup ON public.shops USING btree (subscription_status, catalogue_photos_purge_warning_sent_at) WHERE ((subscription_status = 'free'::text) AND (catalogue_photos_purge_warning_sent_at IS NOT NULL))"",
+            ""index_name"": ""idx_shops_photo_purge_lookup""
+        },
+        {
+            ""table"": ""shops"",
+            ""definition"": ""CREATE UNIQUE INDEX shops_pkey ON public.shops USING btree (id)"",
+            ""index_name"": ""shops_pkey""
+        },
+        {
+            ""table"": ""shops"",
+            ""definition"": ""CREATE UNIQUE INDEX shops_slug_key ON public.shops USING btree (slug)"",
+            ""index_name"": ""shops_slug_key""
+        },
+        {
+            ""table"": ""size_charts"",
+            ""definition"": ""CREATE UNIQUE INDEX size_charts_pkey ON public.size_charts USING btree (id)"",
+            ""index_name"": ""size_charts_pkey""
+        },
+        {
+            ""table"": ""style_catalogue_photos"",
+            ""definition"": ""CREATE INDEX idx_style_catalogue_photos_catalogue_id ON public.style_catalogue_photos USING btree (catalogue_id)"",
+            ""index_name"": ""idx_style_catalogue_photos_catalogue_id""
+        },
+        {
+            ""table"": ""style_catalogue_photos"",
+            ""definition"": ""CREATE UNIQUE INDEX style_catalogue_photos_pkey ON public.style_catalogue_photos USING btree (id)"",
+            ""index_name"": ""style_catalogue_photos_pkey""
+        },
+        {
+            ""table"": ""style_catalogues"",
+            ""definition"": ""CREATE INDEX idx_style_catalogues_shop_id ON public.style_catalogues USING btree (shop_id)"",
+            ""index_name"": ""idx_style_catalogues_shop_id""
+        },
+        {
+            ""table"": ""style_catalogues"",
+            ""definition"": ""CREATE UNIQUE INDEX style_catalogues_pkey ON public.style_catalogues USING btree (id)"",
+            ""index_name"": ""style_catalogues_pkey""
+        },
+        {
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""CREATE INDEX idx_style_photo_submissions_shop_style_status ON public.style_photo_submissions USING btree (shop_id, style_name, status)"",
+            ""index_name"": ""idx_style_photo_submissions_shop_style_status""
+        },
+        {
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""CREATE UNIQUE INDEX style_photo_submissions_pkey ON public.style_photo_submissions USING btree (id)"",
+            ""index_name"": ""style_photo_submissions_pkey""
+        },
+        {
+            ""table"": ""subscription_events"",
+            ""definition"": ""CREATE INDEX idx_subscription_events_created ON public.subscription_events USING btree (created_at)"",
+            ""index_name"": ""idx_subscription_events_created""
+        },
+        {
+            ""table"": ""subscription_events"",
+            ""definition"": ""CREATE INDEX idx_subscription_events_org ON public.subscription_events USING btree (org_id, created_at)"",
+            ""index_name"": ""idx_subscription_events_org""
+        },
+        {
+            ""table"": ""subscription_events"",
+            ""definition"": ""CREATE UNIQUE INDEX subscription_events_pkey ON public.subscription_events USING btree (id)"",
+            ""index_name"": ""subscription_events_pkey""
+        }
+    ],
+    ""triggers"": [
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""customer_outreach_log"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_customer_outreach_log_set_org_id""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""customer_outreach_log"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_customer_outreach_log_set_org_id""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""customers"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_customers_set_org_id""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""customers"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_customers_set_org_id""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""orders"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION enforce_free_tier_order_quota()"",
+            ""trigger_name"": ""trg_enforce_free_tier_order_quota""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""orders"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION enforce_free_tier_photo_cap()"",
+            ""trigger_name"": ""trg_enforce_free_tier_photo_cap""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""orders"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION enforce_free_tier_photo_cap()"",
+            ""trigger_name"": ""trg_enforce_free_tier_photo_cap""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""portfolio_outfits"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_portfolio_outfits_set_org_id""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""portfolio_outfits"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_portfolio_outfits_set_org_id""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_portfolio_photo_overrides_set_org_id""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_portfolio_photo_overrides_set_org_id""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""portfolio_photos"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_portfolio_photos_set_org_id""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""portfolio_photos"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_portfolio_photos_set_org_id""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""profiles"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION prevent_profile_privilege_escalation()"",
+            ""trigger_name"": ""trg_prevent_profile_privilege_escalation""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""profiles"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION profiles_auto_set_org()"",
+            ""trigger_name"": ""trg_profiles_auto_set_org""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""shops"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION assign_shop_slug()"",
+            ""trigger_name"": ""shops_assign_slug""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""shops"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION prevent_billing_column_tampering()"",
+            ""trigger_name"": ""trg_prevent_billing_column_tampering""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""shops"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION shops_auto_create_org()"",
+            ""trigger_name"": ""trg_shops_auto_create_org""
+        },
+        {
+            ""event"": ""UPDATE"",
+            ""table"": ""style_photo_submissions"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_style_photo_submissions_set_org_id""
+        },
+        {
+            ""event"": ""INSERT"",
+            ""table"": ""style_photo_submissions"",
+            ""timing"": ""BEFORE"",
+            ""statement"": ""EXECUTE FUNCTION set_org_id_from_shop()"",
+            ""trigger_name"": ""trg_style_photo_submissions_set_org_id""
+        }
+    ],
+    ""functions"": [
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""assign_shop_slug"",
+            ""security_definer"": false
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""uuid[]"",
+            ""function_name"": ""current_branch_ids"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""uuid"",
+            ""function_name"": ""current_org_id"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""uuid"",
+            ""function_name"": ""current_shop_id"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""enforce_free_tier_order_quota"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""enforce_free_tier_photo_cap"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": ""base_name text, for_shop_id uuid"",
+            ""return_type"": ""text"",
+            ""function_name"": ""generate_unique_shop_slug"",
+            ""security_definer"": false
+        },
+        {
+            ""arguments"": ""p_shop_id uuid"",
+            ""return_type"": ""TABLE(collected numeric, projected numeric, overdue_count bigint, due_today_count bigint)"",
+            ""function_name"": ""get_branch_stats"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""prevent_billing_column_tampering"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""prevent_profile_privilege_escalation"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""profiles_auto_set_org"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""set_org_id_from_shop"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": """",
+            ""return_type"": ""trigger"",
+            ""function_name"": ""shops_auto_create_org"",
+            ""security_definer"": true
+        },
+        {
+            ""arguments"": ""input text"",
+            ""return_type"": ""text"",
+            ""function_name"": ""slugify"",
+            ""security_definer"": false
+        }
+    ],
+    ""migrations"": [
+    ],
+    ""constraints"": [
+        {
+            ""type"": ""f"",
+            ""table"": ""admin_audit_log"",
+            ""definition"": ""FOREIGN KEY (admin_user_id) REFERENCES auth.users(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""admin_audit_log_admin_user_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""admin_audit_log"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""admin_audit_log_pkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""affiliates"",
+            ""definition"": ""UNIQUE (code)"",
+            ""constraint_name"": ""affiliates_code_key""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""affiliates"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""affiliates_pkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""CHECK ((category = ANY (ARRAY['production'::text, 'clients'::text, 'payments'::text, 'system'::text])))"",
+            ""constraint_name"": ""atelier_notifications_category_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""atelier_notifications_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""atelier_notifications_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""FOREIGN KEY (recipient_id) REFERENCES profiles(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""atelier_notifications_recipient_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""atelier_notifications_shop_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""atelier_notifications"",
+            ""definition"": ""CHECK ((tone = ANY (ARRAY['alert'::text, 'warning'::text, 'info'::text])))"",
+            ""constraint_name"": ""atelier_notifications_tone_check""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""audit_log"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""audit_log_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""audit_log"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""audit_log_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""calendar_events"",
+            ""definition"": ""FOREIGN KEY (assigned_to) REFERENCES auth.users(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""calendar_events_assigned_to_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""calendar_events"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""calendar_events_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""calendar_events"",
+            ""definition"": ""FOREIGN KEY (related_customer_id) REFERENCES customers(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""calendar_events_related_customer_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""calendar_events"",
+            ""definition"": ""FOREIGN KEY (related_order_id) REFERENCES orders(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""calendar_events_related_order_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""calendar_events"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""calendar_events_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""FOREIGN KEY (contacted_by) REFERENCES profiles(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""customer_outreach_log_contacted_by_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""customer_outreach_log_customer_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id)"",
+            ""constraint_name"": ""customer_outreach_log_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""customer_outreach_log_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""customer_outreach_log"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""customer_outreach_log_shop_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""customers"",
+            ""definition"": ""CHECK ((gender = ANY (ARRAY['male'::text, 'female'::text])))"",
+            ""constraint_name"": ""customers_gender_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""customers"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id)"",
+            ""constraint_name"": ""customers_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""customers"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""customers_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""customers"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""customers_shop_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""customers"",
+            ""definition"": ""UNIQUE (shop_id, whatsapp_number)"",
+            ""constraint_name"": ""unique_shop_whatsapp""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""expenses"",
+            ""definition"": ""CHECK ((amount >= (0)::numeric))"",
+            ""constraint_name"": ""expenses_amount_check""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""expenses"",
+            ""definition"": ""CHECK ((category = ANY (ARRAY['material'::text, 'labor'::text, 'outsourced'::text, 'logistics'::text, 'general'::text])))"",
+            ""constraint_name"": ""expenses_category_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""expenses"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""expenses_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""expenses"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""expenses_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""expenses"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""expenses_shop_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""finished_goods"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""finished_goods_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""finished_goods"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""finished_goods_shop_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""inventory"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""inventory_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""inventory"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""inventory_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_comments"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_comments_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""order_comments"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""order_comments_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_comments"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_comments_shop_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""order_comments"",
+            ""definition"": ""CHECK ((stage = ANY (ARRAY['Documented'::text, 'Cutting'::text, 'Sewing'::text, 'Ready'::text, 'Delivered'::text])))"",
+            ""constraint_name"": ""order_comments_stage_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_materials"",
+            ""definition"": ""FOREIGN KEY (inventory_item_id) REFERENCES inventory(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_materials_inventory_item_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_materials"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_materials_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""order_materials"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""order_materials_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_materials"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_materials_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_ratings"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_ratings_order_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""order_ratings"",
+            ""definition"": ""UNIQUE (order_id)"",
+            ""constraint_name"": ""order_ratings_order_id_key""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""order_ratings"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""order_ratings_pkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""order_ratings"",
+            ""definition"": ""CHECK (((rating >= 1) AND (rating <= 5)))"",
+            ""constraint_name"": ""order_ratings_rating_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""order_ratings"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""order_ratings_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""orders"",
+            ""definition"": ""FOREIGN KEY (assigned_to) REFERENCES profiles(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""orders_assigned_to_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""orders"",
+            ""definition"": ""FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE RESTRICT"",
+            ""constraint_name"": ""orders_customer_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""orders"",
+            ""definition"": ""CHECK ((material_supplied_by = ANY (ARRAY['shop'::text, 'customer'::text])))"",
+            ""constraint_name"": ""orders_material_supplied_by_check""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""orders"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""orders_pkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""orders"",
+            ""definition"": ""CHECK ((priority = ANY (ARRAY['normal'::text, 'urgent'::text, 'rush'::text])))"",
+            ""constraint_name"": ""orders_priority_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""orders"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""orders_shop_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""orders"",
+            ""definition"": ""CHECK ((status = ANY (ARRAY['Documented'::text, 'Cutting'::text, 'Sewing'::text, 'Ready'::text, 'Delivered'::text])))"",
+            ""constraint_name"": ""orders_status_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""organizations"",
+            ""definition"": ""FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""organizations_owner_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""organizations"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""organizations_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""organizations"",
+            ""definition"": ""FOREIGN KEY (referred_by_affiliate_id) REFERENCES affiliates(id)"",
+            ""constraint_name"": ""organizations_referred_by_affiliate_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""payment_webhook_events"",
+            ""definition"": ""UNIQUE (body_hash)"",
+            ""constraint_name"": ""payment_webhook_events_body_hash_key""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""payment_webhook_events"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""payment_webhook_events_pkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""payments"",
+            ""definition"": ""CHECK ((amount > (0)::numeric))"",
+            ""constraint_name"": ""payments_amount_check""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""payments"",
+            ""definition"": ""CHECK ((method = ANY (ARRAY['cash'::text, 'transfer'::text, 'pos'::text, 'store_credit'::text])))"",
+            ""constraint_name"": ""payments_method_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""payments"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""payments_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""payments"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""payments_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""payments"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""payments_shop_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""platform_admins"",
+            ""definition"": ""PRIMARY KEY (user_id)"",
+            ""constraint_name"": ""platform_admins_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""platform_admins"",
+            ""definition"": ""FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""platform_admins_user_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CHECK ((angle = ANY (ARRAY['front'::text, 'back'::text, 'side'::text, 'detail'::text])))"",
+            ""constraint_name"": ""portfolio_outfit_photos_angle_check""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CHECK (((kind = 'display'::text) OR (angle IS NULL)))"",
+            ""constraint_name"": ""portfolio_outfit_photos_check""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""CHECK ((kind = ANY (ARRAY['display'::text, 'story'::text])))"",
+            ""constraint_name"": ""portfolio_outfit_photos_kind_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""FOREIGN KEY (outfit_id) REFERENCES portfolio_outfits(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_outfit_photos_outfit_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""UNIQUE (outfit_id, photo_id, kind)"",
+            ""constraint_name"": ""portfolio_outfit_photos_outfit_id_photo_id_kind_key""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""FOREIGN KEY (photo_id) REFERENCES portfolio_photos(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_outfit_photos_photo_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""portfolio_outfit_photos"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""portfolio_outfit_photos_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_outfits"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_outfits_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""portfolio_outfits"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""portfolio_outfits_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_outfits"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_outfits_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id)"",
+            ""constraint_name"": ""portfolio_photo_overrides_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""portfolio_photo_overrides_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_photo_overrides_shop_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""portfolio_photo_overrides"",
+            ""definition"": ""UNIQUE (shop_id, photo_url)"",
+            ""constraint_name"": ""portfolio_photo_overrides_shop_id_photo_url_key""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_photos_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""portfolio_photos_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""portfolio_photos_shop_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""UNIQUE (shop_id, image_url)"",
+            ""constraint_name"": ""portfolio_photos_shop_id_image_url_key""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""CHECK ((source = ANY (ARRAY['auto'::text, 'manual'::text])))"",
+            ""constraint_name"": ""portfolio_photos_source_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""portfolio_photos"",
+            ""definition"": ""FOREIGN KEY (source_order_id) REFERENCES orders(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""portfolio_photos_source_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""pos_sales"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""pos_sales_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""pos_sales"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""pos_sales_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""profile_branch_access"",
+            ""definition"": ""FOREIGN KEY (branch_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""profile_branch_access_branch_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""profile_branch_access"",
+            ""definition"": ""PRIMARY KEY (profile_id, branch_id)"",
+            ""constraint_name"": ""profile_branch_access_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""profile_branch_access"",
+            ""definition"": ""FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""profile_branch_access_profile_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""profiles"",
+            ""definition"": ""FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""profiles_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""profiles"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id)"",
+            ""constraint_name"": ""profiles_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""profiles"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""profiles_pkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""profiles"",
+            ""definition"": ""CHECK ((role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text, 'Staff'::text, 'Accountant'::text])))"",
+            ""constraint_name"": ""profiles_role_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""profiles"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""profiles_shop_id_fkey""
+        },
+        {
+            ""type"": ""u"",
+            ""table"": ""push_subscriptions"",
+            ""definition"": ""UNIQUE (endpoint)"",
+            ""constraint_name"": ""push_subscriptions_endpoint_key""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""push_subscriptions"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""push_subscriptions_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""push_subscriptions"",
+            ""definition"": ""FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""push_subscriptions_profile_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""rate_limit_hits"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""rate_limit_hits_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""shop_exceptions"",
+            ""definition"": ""FOREIGN KEY (created_by) REFERENCES auth.users(id)"",
+            ""constraint_name"": ""shop_exceptions_created_by_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""shop_exceptions"",
+            ""definition"": ""FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""shop_exceptions_order_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""shop_exceptions"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""shop_exceptions_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""shop_exceptions"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""shop_exceptions_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""shops"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id)"",
+            ""constraint_name"": ""shops_org_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""shops"",
+            ""definition"": ""FOREIGN KEY (owner_id) REFERENCES auth.users(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""shops_owner_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""shops"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""shops_pkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""shops"",
+            ""definition"": ""CHECK ((portfolio_template = ANY (ARRAY['modern'::text, 'editorial'::text, 'heritage'::text])))"",
+            ""constraint_name"": ""shops_portfolio_template_check""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""shops"",
+            ""definition"": ""CHECK (((subscription_pause_months >= 1) AND (subscription_pause_months <= 3)))"",
+            ""constraint_name"": ""shops_subscription_pause_months_check""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""shops"",
+            ""definition"": ""CHECK ((subscription_status = ANY (ARRAY['free'::text, 'trialing'::text, 'active'::text, 'past_due'::text, 'canceled'::text, 'paused'::text])))"",
+            ""constraint_name"": ""shops_subscription_status_check""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""size_charts"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""size_charts_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""size_charts"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""size_charts_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""style_catalogue_photos"",
+            ""definition"": ""FOREIGN KEY (catalogue_id) REFERENCES style_catalogues(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""style_catalogue_photos_catalogue_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""style_catalogue_photos"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""style_catalogue_photos_pkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""style_catalogues"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""style_catalogues_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""style_catalogues"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""style_catalogues_shop_id_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id)"",
+            ""constraint_name"": ""style_photo_submissions_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""style_photo_submissions_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""FOREIGN KEY (saved_by) REFERENCES profiles(id) ON DELETE SET NULL"",
+            ""constraint_name"": ""style_photo_submissions_saved_by_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""style_photo_submissions_shop_id_fkey""
+        },
+        {
+            ""type"": ""c"",
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""CHECK ((status = ANY (ARRAY['pending'::text, 'saved'::text])))"",
+            ""constraint_name"": ""style_photo_submissions_status_check""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""style_photo_submissions"",
+            ""definition"": ""FOREIGN KEY (uploaded_by) REFERENCES profiles(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""style_photo_submissions_uploaded_by_fkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""subscription_events"",
+            ""definition"": ""FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""subscription_events_org_id_fkey""
+        },
+        {
+            ""type"": ""p"",
+            ""table"": ""subscription_events"",
+            ""definition"": ""PRIMARY KEY (id)"",
+            ""constraint_name"": ""subscription_events_pkey""
+        },
+        {
+            ""type"": ""f"",
+            ""table"": ""subscription_events"",
+            ""definition"": ""FOREIGN KEY (shop_id) REFERENCES shops(id) ON DELETE CASCADE"",
+            ""constraint_name"": ""subscription_events_shop_id_fkey""
+        }
+    ],
+    ""rls_policies"": [
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((recipient_id = auth.uid()) OR (recipient_id IS NULL))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""atelier_notifications"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""true"",
+            ""policy_name"": ""profiles mark own read""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id IN ( SELECT profiles.shop_id\n   FROM profiles\n  WHERE (profiles.id = auth.uid())))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""atelier_notifications"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""shop members read notifications""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""((shop_id = ANY (current_branch_ids())) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""audit_log"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner reads own branch audit log""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(shop_id = current_shop_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""calendar_events"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can manage calendar events in their shop""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""customer_outreach_log"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((shop_id = ANY (current_branch_ids())) AND (contacted_by = auth.uid()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""policy_name"": ""owner inserts org outreach log""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(org_id = current_org_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""customer_outreach_log"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org outreach log""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""customers"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((shop_id = ANY (current_branch_ids())) AND (( SELECT profiles.role\n   FROM profiles\n  WHERE (profiles.id = auth.uid())) <> 'Accountant'::text))"",
+            ""policy_name"": ""insert org customers""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(org_id = current_org_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""customers"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org customers""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((org_id = current_org_id()) AND (( SELECT profiles.role\n   FROM profiles\n  WHERE (profiles.id = auth.uid())) <> 'Accountant'::text))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""customers"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""update org customers""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""expenses"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can delete their shop's expenses""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""expenses"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""policy_name"": ""Users can insert their shop's expenses""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""expenses"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""policy_name"": ""Users can update their shop's expenses""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""expenses"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can view their shop's expenses""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""((shop_id IN ( SELECT profiles.shop_id\n   FROM profiles\n  WHERE (profiles.id = auth.uid()))) OR (shop_id IN ( SELECT shops.id\n   FROM shops\n  WHERE (shops.owner_id = auth.uid()))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""finished_goods"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can manage their shop finished goods""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(shop_id IN ( SELECT profiles.shop_id\n   FROM profiles\n  WHERE (profiles.id = auth.uid())))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""inventory"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can access their shop's inventory""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""order_comments"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select branch order comments""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(shop_id IN ( SELECT profiles.shop_id\n   FROM profiles\n  WHERE (profiles.id = auth.uid())))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""order_materials"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can access their shop's order materials""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((shop_id = ANY (current_branch_ids())) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""order_ratings"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner updates branch order ratings""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""order_ratings"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select branch order ratings""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""orders"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((shop_id = ANY (current_branch_ids())) AND (( SELECT profiles.role\n   FROM profiles\n  WHERE (profiles.id = auth.uid())) <> 'Accountant'::text))"",
+            ""policy_name"": ""insert branch orders""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""orders"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select branch orders""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((shop_id = ANY (current_branch_ids())) AND (( SELECT profiles.role\n   FROM profiles\n  WHERE (profiles.id = auth.uid())) <> 'Accountant'::text))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""orders"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""update branch orders""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""payments"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can delete payments for their shops""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""payments"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""policy_name"": ""Users can insert payments for their shops""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""payments"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can update payments for their shops""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = ANY (current_branch_ids()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""payments"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can view payments for their shops""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(auth.uid() = user_id)"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""platform_admins"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""platform admins can read their own row""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""(EXISTS ( SELECT 1\n   FROM (portfolio_outfits o\n     JOIN profiles p ON ((p.id = auth.uid())))\n  WHERE ((o.id = portfolio_outfit_photos.outfit_id) AND (o.org_id = current_org_id()) AND (p.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text])))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfit_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner deletes org portfolio outfit photos""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfit_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(EXISTS ( SELECT 1\n   FROM (portfolio_outfits o\n     JOIN profiles p ON ((p.id = auth.uid())))\n  WHERE ((o.id = portfolio_outfit_photos.outfit_id) AND (o.org_id = current_org_id()) AND (p.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text])))))"",
+            ""policy_name"": ""owner inserts org portfolio outfit photos""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(EXISTS ( SELECT 1\n   FROM portfolio_outfits o\n  WHERE ((o.id = portfolio_outfit_photos.outfit_id) AND (o.org_id = current_org_id()))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfit_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org portfolio outfit photos""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfits"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner deletes org portfolio outfits""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfits"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((shop_id = ANY (current_branch_ids())) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""policy_name"": ""owner inserts org portfolio outfits""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfits"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner updates org portfolio outfits""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(org_id = current_org_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_outfits"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org portfolio outfits""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photo_overrides"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner deletes org portfolio photo overrides""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photo_overrides"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""policy_name"": ""owner inserts org portfolio photo overrides""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photo_overrides"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner updates org portfolio photo overrides""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(org_id = current_org_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photo_overrides"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org portfolio photo overrides""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner deletes org portfolio photos""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((shop_id = ANY (current_branch_ids())) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""policy_name"": ""owner inserts org portfolio photos""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(org_id = current_org_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""portfolio_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org portfolio photos""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""((shop_id IN ( SELECT profiles.shop_id\n   FROM profiles\n  WHERE (profiles.id = auth.uid()))) OR (shop_id IN ( SELECT shops.id\n   FROM shops\n  WHERE (shops.owner_id = auth.uid()))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""pos_sales"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can manage their shop pos sales""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(EXISTS ( SELECT 1\n   FROM profiles p\n  WHERE ((p.id = auth.uid()) AND (p.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text])) AND (p.org_id = ( SELECT profiles.org_id\n           FROM profiles\n          WHERE (profiles.id = profile_branch_access.profile_id))) AND (p.org_id = ( SELECT shops.org_id\n           FROM shops\n          WHERE (shops.id = profile_branch_access.branch_id))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""profile_branch_access"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""org admins manage branch access grants""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(profile_id = auth.uid())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""profile_branch_access"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""profiles read own branch access grants""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = current_shop_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""profiles"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select shop profiles""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""(shop_id = current_shop_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""profiles"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""update shop profiles""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(profile_id = auth.uid())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""push_subscriptions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(profile_id = auth.uid())"",
+            ""policy_name"": ""profiles manage own push subscriptions""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""shop_exceptions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(shop_id = current_shop_id())"",
+            ""policy_name"": ""Users can create exceptions for their shops""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""(shop_id = current_shop_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""shop_exceptions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can delete exceptions for their shops""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""(shop_id = current_shop_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""shop_exceptions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can update exceptions for their shops""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(shop_id = current_shop_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""shop_exceptions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can view exceptions for their shops""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((org_id = current_org_id()) AND (owner_id = auth.uid()))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""shops"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner updates org shops""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""(org_id = current_org_id())"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""shops"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org shops""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""((shop_id IN ( SELECT profiles.shop_id\n   FROM profiles\n  WHERE (profiles.id = auth.uid()))) OR (shop_id IN ( SELECT shops.id\n   FROM shops\n  WHERE (shops.owner_id = auth.uid()))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""size_charts"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can manage their shop size charts""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""true"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogue_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Public can view catalogue photos""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(catalogue_id IN ( SELECT style_catalogues.id\n   FROM style_catalogues\n  WHERE (style_catalogues.shop_id = ( SELECT auth.uid() AS uid))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogue_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(catalogue_id IN ( SELECT style_catalogues.id\n   FROM style_catalogues\n  WHERE (style_catalogues.shop_id = ( SELECT auth.uid() AS uid))))"",
+            ""policy_name"": ""Shops can manage photos in their catalogues""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""true"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogue_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""true"",
+            ""policy_name"": ""Users can manage style catalogue photos""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""true"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogue_photos"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can view style catalogue photos""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""true"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogues"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Public can view catalogues""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""(shop_id = ( SELECT auth.uid() AS uid))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogues"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""(shop_id = ( SELECT auth.uid() AS uid))"",
+            ""policy_name"": ""Shops can manage their own catalogues""
+        },
+        {
+            ""cmd"": ""ALL"",
+            ""qual"": ""true"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogues"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""true"",
+            ""policy_name"": ""Users can manage their shop style catalogues""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""true"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_catalogues"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""Users can view their shop style catalogues""
+        },
+        {
+            ""cmd"": ""DELETE"",
+            ""qual"": ""((org_id = current_org_id()) AND ((status = 'pending'::text) OR (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text])))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_photo_submissions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""delete org style photo submissions""
+        },
+        {
+            ""cmd"": ""INSERT"",
+            ""qual"": null,
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_photo_submissions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": ""((shop_id = ANY (current_branch_ids())) AND (uploaded_by = auth.uid()))"",
+            ""policy_name"": ""insert org style photo submissions""
+        },
+        {
+            ""cmd"": ""UPDATE"",
+            ""qual"": ""((org_id = current_org_id()) AND (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text]))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_photo_submissions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""owner approves org style photo submissions""
+        },
+        {
+            ""cmd"": ""SELECT"",
+            ""qual"": ""((org_id = current_org_id()) AND ((status = 'pending'::text) OR (EXISTS ( SELECT 1\n   FROM profiles\n  WHERE ((profiles.id = auth.uid()) AND (profiles.role = ANY (ARRAY['OrgAdmin'::text, 'BranchManager'::text])))))))"",
+            ""roles"": [
+                ""public""
+            ],
+            ""table"": ""style_photo_submissions"",
+            ""permissive"": ""PERMISSIVE"",
+            ""with_check"": null,
+            ""policy_name"": ""select org style photo submissions""
+        }
+    ]
+}"

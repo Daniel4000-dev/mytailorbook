@@ -4,16 +4,25 @@
   display: none;
 }
 
+.mobileHeader {
+  display: block;
+}
+
 .boardWrapper {
   flex: 1;
 }
 
 /* ── Desktop Layout ────────────────────────────────────────── */
 @media (min-width: 1024px) {
-
-
   .mobileHeader {
     display: none;
+  }
+
+  .boardWrapper {
+    width: 100%;
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding-top: 4px;
   }
 
   .headerInfo {

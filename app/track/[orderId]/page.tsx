@@ -21,6 +21,9 @@ import { CLIENT_STAGE_HEADLINES } from './_components/TimelineStage';
 import LiveTrackingJourney from './_components/LiveTrackingJourney';
 import SelectedDesignCard from './_components/SelectedDesignCard';
 import RatingForm from './_components/RatingForm/RatingForm';
+import FittingRequestCard from './_components/FittingRequestCard/FittingRequestCard';
+import { resolveFittingDateWindow } from '@/lib/fittingWindow';
+import type { PendingFittingRequest } from '@/app/public-actions';
 import { ROUTES } from '@/lib/routes';
 import styles from './page.module.css';
 
@@ -155,6 +158,20 @@ export default async function TrackOrderPage({
   const upcomingAppointments = events.filter(
     (e) => e.date >= todayStr && (e.type === 'fitting' || e.type === 'meeting')
   );
+  const confirmedUpcomingFitting = upcomingAppointments.some(
+    (e) => e.type === 'fitting' && !e.title.startsWith('Fitting Request:')
+  );
+  const fittingWindow = resolveFittingDateWindow({
+    status: order.status,
+    dueDate: order.dueDate,
+    metadata: order.metadata,
+  });
+  const canRequestFitting =
+    !isDelivered &&
+    !confirmedUpcomingFitting &&
+    (order.status === 'Sewing' || order.status === 'Ready' || fittingWindow.isCustom);
+  const pendingFittingRequest =
+    (order.metadata?.pendingFittingRequest as PendingFittingRequest | undefined) || null;
 
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
@@ -303,6 +320,16 @@ export default async function TrackOrderPage({
             orderId={order.id}
             shopName={shop?.name || APP_CONFIG.name}
             alreadyRated={alreadyRated}
+          />
+        )}
+
+        {/* Customer Fitting Date Request (when in Sewing/Ready or tailor opened a fitting window) */}
+        {canRequestFitting && (
+          <FittingRequestCard
+            orderId={order.id}
+            shopName={shop?.name || APP_CONFIG.name}
+            window={fittingWindow}
+            initialRequest={pendingFittingRequest}
           />
         )}
 

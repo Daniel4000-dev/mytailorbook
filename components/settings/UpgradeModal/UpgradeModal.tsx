@@ -5,10 +5,12 @@ import Modal from '@/components/ui/Modal/Modal';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
+import { notifyIfOffline } from '@/lib/offline/requireOnline';
 import { initializeSubscription, startFreeTrial } from '@/app/actions/payments';
 import {
-  PREMIUM_MONTHLY_PRICE_NGN,
-  PREMIUM_YEARLY_PRICE_NGN,
+  TRIAL_VERIFICATION_AMOUNT_NGN,
+  getTierPricing,
+  type UpgradeTriggerSource,
 } from '@/lib/subscription';
 import { formatCurrency } from '@/lib/formatters';
 import styles from './UpgradeModal.module.css';
@@ -19,6 +21,7 @@ export interface UpgradeModalProps {
   title?: string;
   reason?: string;
   returnPath?: string;
+  upgradeSource?: UpgradeTriggerSource;
   onBeforeRedirect?: () => void;
 }
 
@@ -28,6 +31,7 @@ export default function UpgradeModal({
   title = 'Unlock Unlimited Orders',
   reason = "You have reached your free plan's monthly order limit. Upgrade your workshop to keep creating bespoke orders without interruption.",
   returnPath = '/orders/new?payment=success',
+  upgradeSource = 'order_limit',
   onBeforeRedirect,
 }: UpgradeModalProps) {
   const { currentShop } = useData();
@@ -39,6 +43,7 @@ export default function UpgradeModal({
   const trialEligible = currentShop?.subscriptionStatus === 'free' && !currentShop?.trialUsedAt;
 
   const handleUpgrade = async () => {
+    if (notifyIfOffline(showToast, 'Plan upgrades & Paystack checkout')) return;
     setUpgrading(true);
     if (onBeforeRedirect) {
       try {
@@ -53,7 +58,7 @@ export default function UpgradeModal({
         const trialReturnPath = returnPath.includes('payment=success')
           ? returnPath.replace('payment=success', 'trial=success')
           : returnPath;
-        const res = await startFreeTrial(billingInterval, trialReturnPath);
+        const res = await startFreeTrial(billingInterval, trialReturnPath, upgradeSource);
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Could not start trial', 'error');
           setUpgrading(false);
@@ -61,7 +66,7 @@ export default function UpgradeModal({
         }
         window.location.href = res.authorizationUrl;
       } else {
-        const res = await initializeSubscription(billingInterval, returnPath);
+        const res = await initializeSubscription(billingInterval, returnPath, 'pro', upgradeSource);
         if (res.error || !res.authorizationUrl) {
           showToast(res.error || 'Upgrade initialization failed', 'error');
           setUpgrading(false);
@@ -75,7 +80,8 @@ export default function UpgradeModal({
     }
   };
 
-  const priceAmount = billingInterval === 'yearly' ? PREMIUM_YEARLY_PRICE_NGN : PREMIUM_MONTHLY_PRICE_NGN;
+  const tierPricing = getTierPricing(currentShop?.businessMode, billingInterval);
+  const priceAmount = tierPricing.priceNgn;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
@@ -141,7 +147,9 @@ export default function UpgradeModal({
           {trialEligible && (
             <div className={styles.trialCallout}>
               <Symbol name="verified" size={16} />
-              <span>Includes 30-day free trial. ₦0 today, cancel anytime.</span>
+              <span>
+                Includes 30-day free trial. Refundable ₦{TRIAL_VERIFICATION_AMOUNT_NGN} card verification charge, then {formatCurrency(priceAmount, 'NGN')}/{billingInterval === 'yearly' ? 'yr' : 'mo'} unless canceled.
+              </span>
             </div>
           )}
         </div>

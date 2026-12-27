@@ -1646,4 +1646,83 @@ export const SVG_ICONS: Record<string, IconRenderer> = {
       <line x1="8" y1="22" x2="16" y2="22" />
     </svg>
   ),
+
+  mail: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="4" width="20" height="16" rx="2" fill={fill ? color : 'none'} />
+      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" stroke={fill ? '#fff' : color} />
+    </svg>
+  ),
+
+  support_agent: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" fill={fill ? color : 'none'} />
+    </svg>
+  ),
+
+  grid_view: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" fill={fill ? color : 'none'} />
+    </svg>
+  ),
+
+  view_list: ({ size, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <line x1="8" y1="6" x2="21" y2="6" />
+      <line x1="8" y1="12" x2="21" y2="12" />
+      <line x1="8" y1="18" x2="21" y2="18" />
+      <circle cx="4" cy="6" r="1" fill={color} />
+      <circle cx="4" cy="12" r="1" fill={color} />
+      <circle cx="4" cy="18" r="1" fill={color} />
+    </svg>
+  ),
+
+  notifications_active: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" fill={fill ? color : 'none'} />
+      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+      <path d="M2 8c0-2.2.7-4.3 2-6" />
+      <path d="M22 8a10 10 0 0 0-2-6" />
+    </svg>
+  ),
+
+  group_off: ({ size, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <line x1="17" y1="8" x2="22" y2="13" />
+      <line x1="22" y1="8" x2="17" y2="13" />
+    </svg>
+  ),
+
+  lock_clock: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="11" width="12" height="9" rx="2" fill={fill ? color : 'none'} />
+      <path d="M7 11V7a3 3 0 0 1 6 0v4" />
+      <circle cx="17.5" cy="17.5" r="4" fill="var(--sf-bg-surface, #fff)" stroke={color} />
+      <path d="M17.5 15.8v1.7l1.2 1" />
+    </svg>
+  ),
+
+  event_available: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="17" rx="2" fill={fill ? color : 'none'} />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+      <polyline points="9 15 11.2 17.2 15.5 13" />
+    </svg>
+  ),
+
+  manage_accounts: ({ size, fill, color = 'currentColor' }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="9.5" cy="7.5" r="3.5" fill={fill ? color : 'none'} />
+      <path d="M3 20v-1.5a4.5 4.5 0 0 1 4.5-4.5h4" />
+      <circle cx="17.5" cy="17.5" r="2.2" />
+      <path d="M17.5 13.8v1.2m0 5v1.2m-3.7-3.7h1.2m5 0h1.2m-6.3-2.6.9.9m4.5 4.5.9.9m0-6.3-.9.9m-4.5 4.5-.9.9" />
+    </svg>
+  ),
 };

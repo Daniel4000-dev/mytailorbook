@@ -1,6 +1,7 @@
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getPlatformSettings } from './platformSettings';
+import { UPGRADE_TRIGGER_LABELS, normalizeUpgradeSource } from '@/lib/subscription';
 import type {
   EngagementTelemetry,
   LiveCraftAction,
@@ -15,6 +16,11 @@ import type {
   XpTelemetry,
   AdminShopLookup,
   FeatureUsageTelemetry,
+  NewUserOnboardingItem,
+  EstablishedUserHealthItem,
+  UpgradeDriverStat,
+  RecentUpgradeAttribution,
+  UserHealthTelemetry,
 } from './engagementTypes';
 
 /**
@@ -27,6 +33,12 @@ function translateCraftAction(rawAction: string): {
 } {
   const norm = rawAction.toLowerCase();
 
+  if (norm.includes('ai.voice') || norm.includes('voice_capture')) {
+    return { label: 'Used AI Voice Measurement Capture', category: 'measurement', icon: 'mic' };
+  }
+  if (norm.includes('ai.notebook') || norm.includes('notebook_scan')) {
+    return { label: 'Scanned measurement notebook with AI', category: 'measurement', icon: 'photo_library' };
+  }
   if (norm.includes('measure') || norm.includes('body_profile')) {
     return { label: 'Recorded client body measurements', category: 'measurement', icon: 'straighten' };
   }
@@ -114,10 +126,10 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       .map(([role, count]) => ({ role, count }))
       .sort((a, b) => b.count - a.count);
 
-    // 2. Fetch all shops with mode & streak info
+    // 2. Fetch all shops with mode, phone & streak info
     let shopsQuery = admin
       .from('shops')
-      .select('id, org_id, name, business_mode, subscription_status, streak_current, streak_best, streak_freezes, xp, created_at, owner_id, buddy_shop_id, vacation_mode');
+      .select('id, org_id, name, phone, business_mode, subscription_status, streak_current, streak_best, streak_freezes, xp, created_at, owner_id, buddy_shop_id, vacation_mode');
 
     if (modeFilter && modeFilter !== 'all') {
       if (modeFilter === 'bespoke') {
@@ -151,6 +163,9 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       { data: allExpensesMeta },
       { data: allCalendarMeta },
       { data: allCataloguesMeta },
+      recentAiScansRes,
+      allStaffProfilesRes,
+      upgradeEventsRes,
     ] = await Promise.all([
       admin
         .from('audit_log')
@@ -238,7 +253,57 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       admin.from('expenses').select('id, shop_id, created_at').in('shop_id', safeShopIds),
       admin.from('calendar_events').select('id, shop_id, created_at').in('shop_id', safeShopIds),
       admin.from('style_catalogues').select('id, shop_id, created_at').in('shop_id', safeShopIds),
+      (async () => {
+        try {
+          const res = await admin
+            .from('ai_notebook_scans')
+            .select('id, shop_id, notebook_label, clients_detected_count, status, created_at')
+            .in('shop_id', safeShopIds)
+            .gte('created_at', weeklyThreshold)
+            .order('created_at', { ascending: false })
+            .limit(80);
+          return res.data || [];
+        } catch {
+          return [];
+        }
+      })(),
+      (async () => {
+        try {
+          const res = await admin
+            .from('profiles')
+            .select('id, org_id, role, active')
+            .eq('active', true);
+          return res.data || [];
+        } catch {
+          return [];
+        }
+      })(),
+      (async () => {
+        try {
+          const res = await admin
+            .from('subscription_events')
+            .select('id, shop_id, org_id, event_type, status, created_at')
+            .like('event_type', 'upgrade.%')
+            .order('created_at', { ascending: false })
+            .limit(400);
+          return res.data || [];
+        } catch {
+          return [];
+        }
+      })(),
     ]);
+
+    const recentAiScans = Array.isArray(recentAiScansRes) ? recentAiScansRes : [];
+    const allStaffProfiles = Array.isArray(allStaffProfilesRes) ? allStaffProfilesRes : [];
+    const upgradeEvents = Array.isArray(upgradeEventsRes) ? upgradeEventsRes : [];
+
+    // Count non-owner active staff per org so general Live Craft shows "Solo" vs "N staff"
+    const staffCountByOrg = new Map<string, number>();
+    for (const p of allStaffProfiles) {
+      if (!p.org_id) continue;
+      if (p.role === 'Owner' || p.role === 'OrgAdmin') continue;
+      staffCountByOrg.set(p.org_id, (staffCountByOrg.get(p.org_id) || 0) + 1);
+    }
 
     const circleRows = Array.isArray(circleRowsRes) ? circleRowsRes : [];
     const fullXpLedger = Array.isArray(xpLedgerRes) ? xpLedgerRes : [];
@@ -386,18 +451,39 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       });
     }
 
+    // H. AI Notebook & Voice Smart Captures
+    for (const scan of recentAiScans) {
+      if (!scan.shop_id) continue;
+      const isVoice = typeof scan.notebook_label === 'string' && scan.notebook_label.toLowerCase().includes('voice');
+      combinedActions.push({
+        id: `ai-scan-${scan.id}`,
+        shop_id: scan.shop_id,
+        created_at: scan.created_at,
+        action: isVoice ? 'ai.voice_capture' : 'ai.notebook_scan',
+        actor_name: shopMap.get(scan.shop_id)?.name || 'Tailor Workshop',
+        entity_type: isVoice
+          ? 'AI Voice Capture'
+          : `${scan.clients_detected_count || 0} client${scan.clients_detected_count === 1 ? '' : 's'} extracted`,
+      });
+    }
+
     combinedActions.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 
-    const liveFeed: LiveCraftAction[] = combinedActions.slice(0, 50).map((row) => {
+    // General Live Craft intentionally attributes every row to the Shop Name.
+    // Individual staff vs. owner breakdown is inspected inside /admin/organizations/[orgId].
+    const liveFeed: LiveCraftAction[] = combinedActions.slice(0, 60).map((row) => {
       const shop = shopMap.get(row.shop_id);
+      const shopName = shop?.name || 'Tailor Workshop';
+      const orgId = shop?.org_id || row.shop_id;
       const translated = translateCraftAction(row.action);
       return {
         id: row.id,
         shopId: row.shop_id,
-        shopName: shop?.name || 'Tailor Workshop',
-        orgId: shop?.org_id || row.shop_id,
-        businessMode: (shop?.business_mode as any) || 'bespoke',
-        actorName: row.actor_name,
+        shopName,
+        orgId,
+        businessMode: (shop?.business_mode as 'bespoke' | 'rtw' | 'hybrid') || 'bespoke',
+        staffCount: staffCountByOrg.get(orgId) || 0,
+        actorName: shopName,
         actionRaw: row.action,
         actionLabel: translated.label,
         category: translated.category,
@@ -511,6 +597,7 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
           businessMode: (shop.business_mode as any) || 'bespoke',
           ownerName: 'Workshop Owner',
           ownerEmail: null,
+          shopPhone: shop.phone || null,
           subscriptionStatus: shop.subscription_status || 'free',
           lastActiveAt: lastActive ?? null,
           daysInactive: Math.max(daysInactive, 2),
@@ -537,8 +624,8 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
         xpPoints: Number(s.xp) || 0,
         lastActiveAt: shopLastActive.get(s.id) ?? null,
       }))
-      .sort((a, b) => b.currentStreak - a.currentStreak || b.xpPoints - a.xpPoints)
-      .slice(0, 15);
+      .sort((a, b) => b.currentStreak - a.currentStreak || b.longestStreak - a.longestStreak || b.xpPoints - a.xpPoints)
+      .slice(0, 100);
 
     const stickinessRatio = monthlyActive > 0 ? Math.round((dailyActive / monthlyActive) * 100) : 0;
 
@@ -851,6 +938,256 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       };
     });
 
+    // 11b. User Health & Onboarding Telemetry (New Users <= 30d + Established > 14d)
+    const fourteenDaysAgoMs = now.getTime() - 14 * 24 * 60 * 60 * 1000;
+    const thirtyDaysAgoMs = now.getTime() - 30 * 24 * 60 * 60 * 1000;
+    const prevWeekStartIso = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString();
+
+    const shopCustomerCounts = new Map<string, number>();
+    const shopOrderStats = new Map<string, { total: number; progressed: number; delivered: number }>();
+    const shopPaymentCounts = new Map<string, number>();
+    const shopActions7d = new Map<string, number>();
+    const shopActionsPrev7d = new Map<string, number>();
+
+    const bumpActivityWindow = (shopId: string | null | undefined, createdAt: string | null | undefined) => {
+      if (!shopId || !createdAt) return;
+      if (createdAt >= weeklyThreshold) {
+        shopActions7d.set(shopId, (shopActions7d.get(shopId) || 0) + 1);
+      } else if (createdAt >= prevWeekStartIso) {
+        shopActionsPrev7d.set(shopId, (shopActionsPrev7d.get(shopId) || 0) + 1);
+      }
+    };
+
+    for (const c of allCustomersMeta || []) {
+      if (!c.shop_id) continue;
+      shopCustomerCounts.set(c.shop_id, (shopCustomerCounts.get(c.shop_id) || 0) + 1);
+      bumpActivityWindow(c.shop_id, c.created_at);
+    }
+
+    for (const o of allOrdersMeta || []) {
+      if (!o.shop_id) continue;
+      const st = shopOrderStats.get(o.shop_id) || { total: 0, progressed: 0, delivered: 0 };
+      st.total += 1;
+      if (o.status && o.status !== 'Documented') st.progressed += 1;
+      if (o.status === 'Delivered') st.delivered += 1;
+      shopOrderStats.set(o.shop_id, st);
+      bumpActivityWindow(o.shop_id, o.created_at);
+    }
+
+    for (const p of allPaymentsMeta || []) {
+      if (!p.shop_id) continue;
+      shopPaymentCounts.set(p.shop_id, (shopPaymentCounts.get(p.shop_id) || 0) + 1);
+      bumpActivityWindow(p.shop_id, p.created_at);
+    }
+
+    for (const e of allExpensesMeta || []) {
+      bumpActivityWindow(e.shop_id, e.created_at);
+    }
+    for (const cal of allCalendarMeta || []) {
+      bumpActivityWindow(cal.shop_id, cal.created_at);
+    }
+
+    const newUsers: NewUserOnboardingItem[] = [];
+    const establishedUsers: EstablishedUserHealthItem[] = [];
+
+    for (const shop of allShops) {
+      const createdMs = shop.created_at ? new Date(shop.created_at).getTime() : 0;
+      const daysSinceSignup = createdMs
+        ? Math.max(0, Math.floor((now.getTime() - createdMs) / 86_400_000))
+        : 999;
+      const shopName = shop.name || 'Tailor Workshop';
+      const customersCount = shopCustomerCounts.get(shop.id) || 0;
+      const orderMeta = shopOrderStats.get(shop.id) || { total: 0, progressed: 0, delivered: 0 };
+      const paymentsCount = shopPaymentCounts.get(shop.id) || 0;
+      const hasCustomers = customersCount > 0;
+      const hasOrders = orderMeta.total > 0;
+      const hasProgressedOrder = orderMeta.progressed > 0;
+      const hasPayments = paymentsCount > 0;
+
+      // Cohort 1: New Users (signed up in the last 30 days)
+      if (createdMs >= thirtyDaysAgoMs) {
+        let activationStage: NewUserOnboardingItem['activationStage'] = 'activated';
+        let stuckSummary = 'Activated · Using clients, orders & workshop flow';
+        let suggestedWhatsAppText = `Hello ${shopName}! Checking in from MyStitchBook — glad to see you using the app. Let us know if you need any help setting up your team or features.`;
+
+        if (!hasCustomers) {
+          activationStage = 'stuck_no_customers';
+          stuckSummary = `Signed up ${daysSinceSignup === 0 ? 'today' : `${daysSinceSignup}d ago`} · No clients added yet`;
+          suggestedWhatsAppText = `Hello ${shopName}! Welcome to MyStitchBook. We noticed you haven't added your first client yet — you can snap a page of your measurement notebook or add one in 30 seconds. Need a quick hand getting started?`;
+        } else if (!hasOrders) {
+          activationStage = 'stuck_no_orders';
+          stuckSummary = `Added ${customersCount} client${customersCount === 1 ? '' : 's'} · No orders created yet`;
+          suggestedWhatsAppText = `Hello ${shopName}! Great job adding your clients on MyStitchBook. Ready to log your first order and share a digital receipt + tracking link with your customer? Reply if you'd like a quick walkthrough.`;
+        } else if (!hasProgressedOrder && !hasPayments) {
+          activationStage = 'stuck_no_progress';
+          stuckSummary = `Created ${orderMeta.total} order${orderMeta.total === 1 ? '' : 's'} · No stage move or payment logged`;
+          suggestedWhatsAppText = `Hello ${shopName}! Saw you created your first order on MyStitchBook. You can swipe the order card to move it through Cutting & Sewing and track Money In/Out. Let us know if anything feels unclear!`;
+        }
+
+        newUsers.push({
+          shopId: shop.id,
+          shopName,
+          orgId: shop.org_id || shop.id,
+          businessMode: (shop.business_mode as 'bespoke' | 'rtw' | 'hybrid') || 'bespoke',
+          shopPhone: shop.phone || null,
+          subscriptionStatus: shop.subscription_status || 'free',
+          createdAt: shop.created_at || now.toISOString(),
+          daysSinceSignup,
+          hasCustomers,
+          hasOrders,
+          hasProgressedOrder,
+          hasPayments,
+          customersCount,
+          ordersCount: orderMeta.total,
+          paymentsCount,
+          activationStage,
+          stuckSummary,
+          suggestedWhatsAppText,
+        });
+      }
+
+      // Cohort 2: Established Users (> 14 days tenure)
+      if (createdMs > 0 && createdMs < fourteenDaysAgoMs) {
+        const actions7d = shopActions7d.get(shop.id) || 0;
+        const actionsPrev = shopActionsPrev7d.get(shop.id) || 0;
+        const lastActiveAt = shopLastActive.get(shop.id) || null;
+
+        let healthStatus: EstablishedUserHealthItem['healthStatus'] = 'steady';
+        let healthNote = `Steady · ${actions7d} action${actions7d === 1 ? '' : 's'} this week`;
+        let suggestedWhatsAppText = `Hello ${shopName}! Checking in from MyStitchBook. How is business going this week? Let us know if there is any feature we can improve for your workshop.`;
+
+        if (actions7d === 0 && actionsPrev === 0) {
+          healthStatus = 'dormant';
+          healthNote = 'Dormant · No logged activity in 14+ days';
+          suggestedWhatsAppText = `Hello ${shopName}! We haven't seen you on MyStitchBook lately. Is everything okay with your workshop or did you run into any issue with the app? We'd love to help.`;
+        } else if (actionsPrev >= 2 && actions7d <= Math.floor(actionsPrev * 0.5)) {
+          healthStatus = 'cooling_down';
+          healthNote = `Cooling down · Dropped from ${actionsPrev} to ${actions7d} actions this week`;
+          suggestedWhatsAppText = `Hello ${shopName}! Just checking in from MyStitchBook — noticed your shop has been quieter on the app this week. Everything smooth, or is there anything we can help with?`;
+        } else if (actions7d > actionsPrev && actions7d >= 2) {
+          healthStatus = 'growing';
+          healthNote = `Growing · Up from ${actionsPrev} to ${actions7d} actions this week`;
+        }
+
+        establishedUsers.push({
+          shopId: shop.id,
+          shopName,
+          orgId: shop.org_id || shop.id,
+          businessMode: (shop.business_mode as 'bespoke' | 'rtw' | 'hybrid') || 'bespoke',
+          shopPhone: shop.phone || null,
+          subscriptionStatus: shop.subscription_status || 'free',
+          createdAt: shop.created_at || now.toISOString(),
+          tenureDays: daysSinceSignup,
+          totalCustomers: customersCount,
+          totalOrders: orderMeta.total,
+          deliveredOrders: orderMeta.delivered,
+          totalPayments: paymentsCount,
+          actionsLast7d: actions7d,
+          actionsPrev7d: actionsPrev,
+          lastActiveAt,
+          healthStatus,
+          healthNote,
+          suggestedWhatsAppText,
+        });
+      }
+    }
+
+    // Sort new users: stuck shops first (most urgent to help), then newest
+    const stageWeight: Record<NewUserOnboardingItem['activationStage'], number> = {
+      stuck_no_customers: 0,
+      stuck_no_orders: 1,
+      stuck_no_progress: 2,
+      activated: 3,
+    };
+    newUsers.sort(
+      (a, b) =>
+        stageWeight[a.activationStage] - stageWeight[b.activationStage] ||
+        a.daysSinceSignup - b.daysSinceSignup
+    );
+
+    // Sort established users: cooling_down first (save before churn!), then dormant, then growing/steady
+    const healthWeight: Record<EstablishedUserHealthItem['healthStatus'], number> = {
+      cooling_down: 0,
+      dormant: 1,
+      growing: 2,
+      steady: 3,
+    };
+    establishedUsers.sort(
+      (a, b) =>
+        healthWeight[a.healthStatus] - healthWeight[b.healthStatus] ||
+        b.totalOrders - a.totalOrders
+    );
+
+    const driverBuckets = new Map<string, { intents: number; conversions: number }>();
+    const recentUpgrades: RecentUpgradeAttribution[] = [];
+
+    for (const ev of upgradeEvents) {
+      const rawType = String(ev.event_type || '');
+      const isIntent = rawType.startsWith('upgrade.intent:');
+      const isConverted = rawType.startsWith('upgrade.converted:');
+      if (!isIntent && !isConverted) continue;
+      const rawSource = rawType.split(':')[1] || 'billing_page';
+      const source = normalizeUpgradeSource(rawSource);
+      const bucket = driverBuckets.get(source) || { intents: 0, conversions: 0 };
+      if (isIntent) bucket.intents += 1;
+      if (isConverted) {
+        bucket.conversions += 1;
+        const matchedShop = shopMap.get(ev.shop_id);
+        if (recentUpgrades.length < 15) {
+          recentUpgrades.push({
+            id: ev.id,
+            shopId: ev.shop_id,
+            shopName: matchedShop?.name || 'Tailor Workshop',
+            orgId: ev.org_id || matchedShop?.org_id || ev.shop_id,
+            source,
+            label: UPGRADE_TRIGGER_LABELS[source],
+            status: ev.status || 'active',
+            createdAt: ev.created_at,
+          });
+        }
+      }
+      driverBuckets.set(source, bucket);
+    }
+
+    const upgradeDrivers: UpgradeDriverStat[] = Array.from(driverBuckets.entries())
+      .map(([source, counts]) => {
+        const key = normalizeUpgradeSource(source);
+        const denom = Math.max(counts.intents, counts.conversions);
+        return {
+          source: key,
+          label: UPGRADE_TRIGGER_LABELS[key],
+          intents: counts.intents,
+          conversions: counts.conversions,
+          conversionRatePct: denom > 0 ? Math.round((counts.conversions / denom) * 100) : 0,
+        };
+      })
+      .sort((a, b) => b.conversions - a.conversions || b.intents - a.intents);
+
+    const newWithCustomers = newUsers.filter((u) => u.hasCustomers).length;
+    const newWithOrders = newUsers.filter((u) => u.hasOrders).length;
+    const newActivated = newUsers.filter((u) => u.activationStage === 'activated').length;
+    const userHealth: UserHealthTelemetry = {
+      newUsersSummary: {
+        totalNew30d: newUsers.length,
+        withCustomers: newWithCustomers,
+        withOrders: newWithOrders,
+        activated: newActivated,
+        stuckCount: newUsers.length - newActivated,
+        activationRatePct: newUsers.length > 0 ? Math.round((newActivated / newUsers.length) * 100) : 0,
+      },
+      newUsers,
+      establishedSummary: {
+        totalEstablished: establishedUsers.length,
+        growingCount: establishedUsers.filter((u) => u.healthStatus === 'growing').length,
+        steadyCount: establishedUsers.filter((u) => u.healthStatus === 'steady').length,
+        coolingDownCount: establishedUsers.filter((u) => u.healthStatus === 'cooling_down').length,
+        dormantCount: establishedUsers.filter((u) => u.healthStatus === 'dormant').length,
+      },
+      establishedUsers,
+      upgradeDrivers,
+      recentUpgrades,
+    };
+
     // 12. All Shops Lookup for Admin Pairings & Quick Controls
     const allShopsList: AdminShopLookup[] = allShops.map((s) => ({
       id: s.id,
@@ -880,6 +1217,7 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
       circleTelemetry,
       xpTelemetry,
       featureTelemetry,
+      userHealth,
       isXpSystemPluggedIn: Boolean(platformSettings.featureFlags?.xpSystemEnabled),
       allShopsList,
       lastRefreshedAt: now.toISOString(),
@@ -918,6 +1256,25 @@ export async function getLiveEngagementTelemetry(modeFilter?: string): Promise<E
         recentLedger: [],
       },
       featureTelemetry: [],
+      userHealth: {
+        newUsersSummary: {
+          totalNew30d: 0,
+          withCustomers: 0,
+          withOrders: 0,
+          activated: 0,
+          stuckCount: 0,
+          activationRatePct: 0,
+        },
+        newUsers: [],
+        establishedSummary: {
+          totalEstablished: 0,
+          growingCount: 0,
+          steadyCount: 0,
+          coolingDownCount: 0,
+          dormantCount: 0,
+        },
+        establishedUsers: [],
+      },
       isXpSystemPluggedIn: false,
       allShopsList: [],
       lastRefreshedAt: now.toISOString(),

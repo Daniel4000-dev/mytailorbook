@@ -526,3 +526,48 @@
   flex-direction: column;
   gap: 7px;
 }
+
+/* ── Pure CSS-Gated Responsive Shell (Mobile < 1024px vs Desktop >= 1024px) ── */
+
+.mobileOnly {
+  display: block;
+}
+
+.desktopWorkspace {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .mobileOnly {
+    display: none;
+  }
+
+  .desktopWorkspace {
+    display: block;
+    width: 100%;
+  }
+
+  .desktopSkeletonWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 20px var(--sf-desktop-gutter, 28px) 36px;
+    box-sizing: border-box;
+  }
+
+  .desktopSkeletonHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .desktopSkeletonSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 440px;
+    gap: 20px;
+  }
+}

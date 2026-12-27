@@ -13,6 +13,7 @@ import {
 import type { User } from '@/lib/types';
 import { isOwnerLikeRole } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 import { ROUTES } from '@/lib/routes';
 
 interface AuthContextValue {
@@ -33,7 +34,12 @@ interface AuthContextValue {
   /** Returns whether Supabase actually requires clicking an email link before
    *  login works — this depends on the project's "Confirm email" setting,
    *  so the signup page can adapt without any code changes later. */
-  signup: (name: string, email: string, password: string) => Promise<{ needsEmailConfirmation: boolean }>;
+  signup: (
+    name: string,
+    email: string,
+    password: string,
+    marketingOptIn?: boolean
+  ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithGoogle: () => Promise<void>;
   logout: () => void;
   resetPassword: (email: string) => Promise<void>;
@@ -42,6 +48,56 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const CACHED_USER_KEY = 'msb_cached_user_v1';
+
+function readCachedUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CACHED_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as User;
+    if (parsed && typeof parsed.uid === 'string' && typeof parsed.shopId === 'string') {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(u: User | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (u) {
+      window.localStorage.setItem(CACHED_USER_KEY, JSON.stringify(u));
+    } else {
+      window.localStorage.removeItem(CACHED_USER_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/** Wipes every user/shop-scoped browser cache so logging out or signing into a
+ *  different account on a shared workshop phone can never leak prior shop data. */
+export function clearUserLocalCaches() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(CACHED_USER_KEY);
+    window.localStorage.removeItem('mtb-swr-cache');
+    window.localStorage.removeItem('mtb_new_order_draft');
+    window.localStorage.removeItem('mtb-offline-outbox');
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    if ('caches' in window && typeof window.caches?.delete === 'function') {
+      void window.caches.delete('app-rsc-payloads-v1').catch(() => false);
+    }
+  } catch {
+    // Ignore CacheStorage errors
+  }
+}
 
 type ProfileLoadResult =
   | { status: 'found'; user: User }
@@ -102,6 +158,7 @@ function isSameUser(a: User | null, b: User): boolean {
     a.orgId === b.orgId &&
     a.active === b.active &&
     a.avatarUrl === b.avatarUrl &&
+    Boolean(a.marketingOptIn) === Boolean(b.marketingOptIn) &&
     a.createdAt === b.createdAt
   );
 }
@@ -125,11 +182,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       event?: string
     ) => {
       if (!session?.user) {
-        userRef.current = null;
-        setUser(null);
+        // Only wipe cached user if we're genuinely signed out (not merely offline on boot)
+        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        if (event === 'SIGNED_OUT' || !isOffline) {
+          userRef.current = null;
+          setUser(null);
+          clearUserLocalCaches();
+        }
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         return;
+      }
+
+      // If a different account signs in on the same device (without an explicit logout),
+      // immediately flush the previous account's drafts, outbox, SWR cache, and RSC cache.
+      const prevCachedUid = userRef.current?.uid || readCachedUser()?.uid;
+      if (prevCachedUid && prevCachedUid !== session.user.id) {
+        clearUserLocalCaches();
+        userRef.current = null;
+        setUser(null);
       }
 
       // A routine JWT refresh (`TOKEN_REFRESHED`) for the already-loaded user
@@ -141,8 +212,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const result = await loadUserProfile(supabase, session.user.id, session.user.email!);
       if (result.status === 'found') {
-        userRef.current = result.user;
-        setUser((prev) => (isSameUser(prev, result.user) ? prev : result.user));
+        const enrichedUser: User = {
+          ...result.user,
+          marketingOptIn: Boolean(session.user.user_metadata?.marketing_opt_in),
+          marketingOptInAt:
+            typeof session.user.user_metadata?.marketing_opt_in_at === 'string'
+              ? session.user.user_metadata.marketing_opt_in_at
+              : undefined,
+        };
+        userRef.current = enrichedUser;
+        setUser((prev) => (isSameUser(prev, enrichedUser) ? prev : enrichedUser));
+        writeCachedUser(enrichedUser);
         setNeedsOnboarding(false);
         setGoogleUserInfo(null);
         // A real session with a profile means we're logged in, not logging
@@ -152,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Authenticated with Supabase, but no shop/profile exists yet.
         userRef.current = null;
         setUser(null);
+        writeCachedUser(null);
         setNeedsOnboarding(true);
         setGoogleUserInfo({
           name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || '',
@@ -165,10 +246,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [supabase]
   );
 
-  // On mount, and whenever Supabase's own auth state changes (login/logout
-  // in another tab, token refresh, etc.), sync our `user` to match.
+  // On mount, immediately hydrate from local cached profile (WhatsApp-style instant offline boot)
+  // so DataContext renders the cached Dashboard/Orders/Customers in <50ms even with zero internet,
+  // while Supabase auth + profile sync silently in the background.
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => syncFromSession(session, 'INITIAL_SESSION').finally(() => setLoading(false)));
+    const cached = readCachedUser();
+    if (cached) {
+      userRef.current = cached;
+      setUser(cached);
+      setLoading(false);
+    }
+
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) =>
+        syncFromSession(session, 'INITIAL_SESSION').finally(() => setLoading(false))
+      )
+      .catch(() => setLoading(false));
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       syncFromSession(session, event);
@@ -193,22 +287,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [supabase]);
 
   const signup = useCallback(
-    async (name: string, email: string, password: string) => {
+    async (name: string, email: string, password: string, marketingOptIn: boolean = false) => {
       setLoading(true);
       try {
         // Shop creation now happens entirely in onboarding (see
         // app/onboarding/page.tsx + completeOnboarding) — signup only
-        // creates the bare auth account, carrying `name` through in user
-        // metadata so onboarding can pre-fill it without asking again.
+        // creates the bare auth account, carrying `name` and optional
+        // marketing consent through in user metadata.
+        const optedIn = Boolean(marketingOptIn);
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
             emailRedirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.onboarding)}`,
-            data: { name },
+            data: {
+              name,
+              marketing_opt_in: optedIn,
+              marketing_opt_in_at: optedIn ? new Date().toISOString() : null,
+            },
           },
         });
-        if (error) throw new Error(error.message);
+        if (error) throw new Error(formatUserFriendlyError(error, 'Could not create your account. Please try again.'));
+        // When email confirmation is enabled, Supabase returns a synthetic user
+        // with an empty `identities` array (and sends no email) if the address is
+        // already registered. Surface a clear message instead of stranding the user
+        // on the "Check your email" screen forever.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          throw new Error('An account with this email already exists. Try signing in or resetting your password.');
+        }
         // If "Confirm email" is off in the Supabase project, signUp() already
         // returns a live session — no email step needed, log them straight in.
         // onAuthStateChange picks up that session automatically.
@@ -228,7 +334,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // are bounced to /dashboard by the onboarding page guard below.
       options: { redirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.onboarding)}` },
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatUserFriendlyError(error, 'Could not sign in with Google. Please try again.'));
     // Browser navigates away to Google here — nothing else to do client-side.
   }, [supabase]);
 
@@ -248,10 +354,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.warn('Sign out warning:', err);
     } finally {
       setUser(null);
+      userRef.current = null;
+      clearUserLocalCaches();
       setNeedsOnboarding(false);
       setGoogleUserInfo(null);
-      // Clear offline SWR cache so another user on this device does not see it.
-      localStorage.removeItem('mtb-swr-cache');
       // Intentionally DO NOT clear `mtb_staff_device`, `mtb_shop_devices`, or `mtb_tailor_uid` cookies on logout
       // so this physical device stays permanently marked as a tailor/staff device and never triggers a false
       // "Client Opened Live Tracker" notification even if the tailor/staff views a tracking link while logged out.
@@ -265,7 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}${ROUTES.authConfirm(ROUTES.resetPassword)}`,
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatUserFriendlyError(error, 'Could not send reset link. Please try again.'));
   }, [supabase]);
 
   const refreshProfile = useCallback(async () => {
@@ -276,7 +382,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updateAvatar = useCallback(async (avatarUrl: string) => {
     if (!user) return;
     const { error } = await supabase.from('profiles').update({ avatar_url: avatarUrl || null }).eq('id', user.uid);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(formatUserFriendlyError(error, 'Could not update your profile photo. Please try again.'));
     await refreshProfile();
   }, [supabase, user, refreshProfile]);
 

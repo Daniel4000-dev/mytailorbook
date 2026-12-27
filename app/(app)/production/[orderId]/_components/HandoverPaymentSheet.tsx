@@ -57,6 +57,14 @@ export default function HandoverPaymentSheet({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeliveringDue, setIsDeliveringDue] = useState(false);
 
+  // Always sync amount to the live balanceOwed when the sheet opens or balance changes
+  // (e.g. after a partial payment was just recorded in the Payment Ledger).
+  useEffect(() => {
+    if (isOpen) {
+      setAmount(String(Math.max(0, balanceOwed)));
+    }
+  }, [isOpen, balanceOwed]);
+
   // Initialize split amounts when split mode is enabled
   useEffect(() => {
     if (isSplitMode && balanceOwed > 0) {
@@ -70,6 +78,14 @@ export default function HandoverPaymentSheet({
   const parsedSplit1 = parseInt(splitAmount1.replace(/,/g, '')) || 0;
   const parsedSplit2 = parseInt(splitAmount2.replace(/,/g, '')) || 0;
   const totalSplit = parsedSplit1 + parsedSplit2;
+
+  const storeCreditRequested = isSplitMode
+    ? (splitMethod1 === 'store_credit' ? parsedSplit1 : 0) +
+      (splitMethod2 === 'store_credit' ? parsedSplit2 : 0)
+    : method === 'store_credit'
+      ? parsedAmount
+      : 0;
+  const storeCreditExceeded = storeCreditRequested > walletBalance;
 
   const handleAutoBalance = () => {
     const remaining = Math.max(0, balanceOwed - parsedSplit1);
@@ -130,7 +146,7 @@ export default function HandoverPaymentSheet({
     ...(walletBalance > 0 ? [{ value: 'store_credit', label: `Store Credit (${formatCurrency(walletBalance, currency)})` }] : []),
   ];
 
-  const canSubmit = isSplitMode ? totalSplit > 0 : parsedAmount > 0;
+  const canSubmit = (isSplitMode ? totalSplit > 0 : parsedAmount > 0) && !storeCreditExceeded;
   const actionButtonLabel = isSplitMode
     ? `Record ${formatCurrency(totalSplit, currency)} (${formatCurrency(parsedSplit1, currency)} + ${formatCurrency(parsedSplit2, currency)}) & Deliver`
     : `Record ${formatCurrency(parsedAmount, currency)} & Deliver`;
@@ -289,6 +305,11 @@ export default function HandoverPaymentSheet({
         </div>
 
         <div className={styles.actions}>
+          {storeCreditExceeded && (
+            <p role="alert" className={styles.splitStatusExcess} style={{ marginBottom: '8px', textAlign: 'center' }}>
+              Store credit requested ({formatCurrency(storeCreditRequested, currency)}) exceeds available wallet balance ({formatCurrency(walletBalance, currency)}).
+            </p>
+          )}
           <Button
             variant="primary"
             fullWidth

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import ToastViewport from '@/components/ui/Toast/ToastViewport';
+import { formatUserFriendlyError } from '@/lib/supabaseErrors';
 
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -50,7 +51,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback((message: string, type: ToastType = 'success', action?: ToastAction) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setToasts((prev) => [...prev, { id, message, type, action }]);
+    const safeMessage = type === 'error' ? formatUserFriendlyError(message, message) : message;
+    setToasts((prev) => [...prev, { id, message: safeMessage, type, action }]);
     const timer = setTimeout(() => {
       timersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -72,4 +74,8 @@ export function useToast(): ToastContextValue {
     throw new Error('useToast must be used within a ToastProvider');
   }
   return ctx;
+}
+
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
 }

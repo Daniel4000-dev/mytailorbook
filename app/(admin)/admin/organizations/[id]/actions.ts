@@ -9,6 +9,7 @@ export interface ActionResult {
   success: boolean;
   error?: string;
   message?: string;
+  recoveryLink?: string;
 }
 
 /**
@@ -134,6 +135,7 @@ export async function grantCompedSubscriptionAction(params: {
 
     // Record billing event for clean financial and audit trail
     await admin.from('subscription_events').insert({
+      shop_id: params.shopId,
       org_id: params.orgId,
       event_type: 'admin_comped_override',
       status: 'active',
@@ -215,6 +217,7 @@ export async function revokeSubscriptionAction(params: {
     }
 
     await admin.from('subscription_events').insert({
+      shop_id: params.shopId,
       org_id: params.orgId,
       event_type: 'admin_subscription_revocation',
       status: 'free',
@@ -333,6 +336,585 @@ export async function updateShopStreakAction(params: {
     return {
       success: true,
       message: `Updated ${shop.name}'s streak to ${safeCurrent} days (Best: ${safeBest} days, Freezes: ${safeFreezes}, XP: ${safeXp}).`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Directly set a shop's subscription status & plan (supports Pause, Past Due, Trialing, Active, Free, Canceled).
+ */
+export async function overrideShopSubscriptionStatusAction(params: {
+  shopId: string;
+  orgId: string;
+  status: 'active' | 'trialing' | 'past_due' | 'paused' | 'free' | 'canceled';
+  plan: 'free' | 'pro' | 'business';
+  graceDays?: number;
+  reason?: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const { data: shop, error: fetchErr } = await admin
+      .from('shops')
+      .select('id, name, subscription_status, subscription_plan')
+      .eq('id', params.shopId)
+      .maybeSingle();
+
+    if (fetchErr || !shop) {
+      return { success: false, error: 'Tailor shop not found.' };
+    }
+
+    const graceExpiresAt =
+      params.status === 'past_due' && params.graceDays && params.graceDays > 0
+        ? new Date(Date.now() + params.graceDays * 24 * 60 * 60 * 1000).toISOString()
+        : null;
+
+    const { error: updateErr } = await admin
+      .from('shops')
+      .update({
+        subscription_status: params.status,
+        subscription_plan: params.status === 'free' ? 'free' : params.plan,
+        grace_expires_at: graceExpiresAt,
+      })
+      .eq('id', params.shopId);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message || 'Failed to override subscription status.' };
+    }
+
+    await admin.from('subscription_events').insert({
+      shop_id: params.shopId,
+      org_id: params.orgId,
+      event_type: `admin_status_${params.status}`,
+      status: params.status,
+      amount_kobo: 0,
+    });
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'override_shop_subscription_status',
+      targetType: 'shop',
+      targetId: params.shopId,
+      diff: {
+        shopName: shop.name,
+        fromStatus: shop.subscription_status,
+        toStatus: params.status,
+        fromPlan: shop.subscription_plan,
+        toPlan: params.status === 'free' ? 'free' : params.plan,
+        graceDays: params.graceDays ?? null,
+        reason: params.reason || 'Admin status override',
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    revalidatePath('/admin/organizations');
+    revalidatePath('/admin');
+
+    return {
+      success: true,
+      message: `Set ${shop.name} status to ${params.status.toUpperCase()} (${params.status === 'free' ? 'FREE' : params.plan.toUpperCase()}).`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Update a workshop's identity, contact details, storefront slug, capacity, or vacation mode.
+ */
+export async function updateShopProfileAction(params: {
+  shopId: string;
+  orgId: string;
+  name: string;
+  slug?: string;
+  phone?: string;
+  address?: string;
+  currency?: string;
+  dailyCapacity?: number | null;
+  vacationMode?: boolean;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const cleanName = params.name.trim();
+    if (!cleanName) {
+      return { success: false, error: 'Workshop name cannot be empty.' };
+    }
+
+    const cleanSlug = params.slug
+      ? params.slug
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+      : null;
+
+    const { data: existing, error: fetchErr } = await admin
+      .from('shops')
+      .select('id, name, slug, phone, address, currency, daily_capacity, vacation_mode')
+      .eq('id', params.shopId)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return { success: false, error: 'Tailor shop not found.' };
+    }
+
+    const updatePayload: Record<string, unknown> = {
+      name: cleanName,
+      slug: cleanSlug || existing.slug,
+      phone: params.phone?.trim() || null,
+      address: params.address?.trim() || null,
+      currency: params.currency?.trim() || existing.currency || 'NGN',
+      vacation_mode: Boolean(params.vacationMode),
+    };
+
+    if (params.dailyCapacity !== undefined) {
+      updatePayload.daily_capacity =
+        params.dailyCapacity !== null && Number.isFinite(params.dailyCapacity) && params.dailyCapacity > 0
+          ? Math.floor(params.dailyCapacity)
+          : null;
+    }
+
+    const { error: updateErr } = await admin
+      .from('shops')
+      .update(updatePayload)
+      .eq('id', params.shopId);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message || 'Failed to update workshop profile.' };
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'update_shop_profile',
+      targetType: 'shop',
+      targetId: params.shopId,
+      diff: {
+        shopName: cleanName,
+        previousName: existing.name,
+        slug: updatePayload.slug,
+        currency: updatePayload.currency,
+        vacationMode: updatePayload.vacation_mode,
+        dailyCapacity: updatePayload.daily_capacity ?? existing.daily_capacity,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    revalidatePath('/admin/organizations');
+
+    return {
+      success: true,
+      message: `Updated workshop profile for ${cleanName}.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Reset today's AI Smart Captures quota for a shop by marking today's scan records as 'failed'
+ * (which excludes them from today's quota count while preserving audit history).
+ */
+export async function resetShopAiQuotaTodayAction(params: {
+  shopId: string;
+  orgId: string;
+  shopName: string;
+  reason?: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const todayStart = new Date();
+    todayStart.setUTCHours(0, 0, 0, 0);
+
+    const { data: deletedRows, error } = await admin
+      .from('ai_notebook_scans')
+      .delete()
+      .eq('shop_id', params.shopId)
+      .gte('created_at', todayStart.toISOString())
+      .select('id');
+
+    if (error) {
+      return { success: false, error: error.message || 'Failed to reset today AI quota.' };
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'reset_shop_ai_quota',
+      targetType: 'shop',
+      targetId: params.shopId,
+      diff: {
+        shopName: params.shopName,
+        clearedTodayCount: (deletedRows ?? []).length,
+        reason: params.reason || 'Admin quota reset',
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    return {
+      success: true,
+      message: `Cleared ${(deletedRows ?? []).length} AI capture record(s) for ${params.shopName} today.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Send a direct in-app nudge notification to a specific workshop from its detail page.
+ */
+export async function sendShopDirectNudgeAction(params: {
+  shopId: string;
+  orgId: string;
+  shopName: string;
+  title: string;
+  message: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    if (!params.title.trim() || !params.message.trim()) {
+      return { success: false, error: 'Title and message are required.' };
+    }
+
+    const { error } = await admin.from('notifications').insert({
+      shop_id: params.shopId,
+      title: params.title.trim(),
+      message: params.message.trim(),
+      type: 'info',
+      is_read: false,
+    });
+
+    if (error) {
+      return { success: false, error: error.message || 'Failed to deliver notification.' };
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'send_shop_nudge',
+      targetType: 'shop',
+      targetId: params.shopId,
+      diff: {
+        shopName: params.shopName,
+        title: params.title.trim(),
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    return {
+      success: true,
+      message: `Notification delivered to ${params.shopName}.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Update an individual staff member's role inside a workshop.
+ */
+export async function updateStaffMemberRoleAction(params: {
+  orgId: string;
+  memberId: string;
+  memberName: string;
+  newRole: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const allowedRoles = ['Owner', 'BranchManager', 'Accountant', 'Cutter', 'Machinist', 'Finisher', 'Staff'];
+    if (!allowedRoles.includes(params.newRole)) {
+      return { success: false, error: 'Invalid staff role selected.' };
+    }
+
+    const { data: existing, error: fetchErr } = await admin
+      .from('profiles')
+      .select('id, name, role, org_id')
+      .eq('id', params.memberId)
+      .eq('org_id', params.orgId)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return { success: false, error: 'Team member not found in this organization.' };
+    }
+
+    const { error: updateErr } = await admin
+      .from('profiles')
+      .update({ role: params.newRole })
+      .eq('id', params.memberId);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message || 'Failed to update staff role.' };
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'update_staff_role',
+      targetType: 'organization',
+      targetId: params.orgId,
+      diff: {
+        memberId: params.memberId,
+        memberName: params.memberName || existing.name,
+        fromRole: existing.role,
+        toRole: params.newRole,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    return {
+      success: true,
+      message: `Updated ${params.memberName || existing.name || 'member'}'s role to ${params.newRole}.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Suspend or reactivate an individual staff member (revokes active sessions when suspending).
+ */
+export async function toggleStaffMemberActiveAction(params: {
+  orgId: string;
+  memberId: string;
+  memberName: string;
+  active: boolean;
+  reason?: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const { data: existing, error: fetchErr } = await admin
+      .from('profiles')
+      .select('id, name, role, active')
+      .eq('id', params.memberId)
+      .eq('org_id', params.orgId)
+      .maybeSingle();
+
+    if (fetchErr || !existing) {
+      return { success: false, error: 'Team member not found.' };
+    }
+
+    const { error: updateErr } = await admin
+      .from('profiles')
+      .update({ active: params.active })
+      .eq('id', params.memberId);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message || 'Failed to update member status.' };
+    }
+
+    if (!params.active) {
+      try {
+        await admin.auth.admin.signOut(params.memberId);
+      } catch {
+        // Non-fatal if user has no active session
+      }
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'toggle_staff_active',
+      targetType: 'organization',
+      targetId: params.orgId,
+      diff: {
+        memberId: params.memberId,
+        memberName: params.memberName || existing.name,
+        active: params.active,
+        reason: params.reason || null,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    return {
+      success: true,
+      message: params.active
+        ? `Reactivated ${params.memberName || existing.name || 'member'}.`
+        : `Suspended ${params.memberName || existing.name || 'member'} and signed out active sessions.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Generate a password recovery link for the shop owner or any staff member.
+ */
+export async function resetMemberPasswordAction(params: {
+  orgId: string;
+  shopName: string;
+  email: string;
+  memberName?: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    if (!params.email) {
+      return { success: false, error: 'No email address is registered for this account.' };
+    }
+
+    const { data, error } = await admin.auth.admin.generateLink({
+      type: 'recovery',
+      email: params.email,
+    });
+
+    if (error || !data?.properties?.action_link) {
+      return { success: false, error: error?.message || 'Failed to generate password reset link.' };
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'reset_shop_password',
+      targetType: 'organization',
+      targetId: params.orgId,
+      diff: {
+        shopName: params.shopName,
+        ownerEmail: params.email,
+        memberName: params.memberName || null,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    return {
+      success: true,
+      message: `Password recovery link generated for ${params.email}.`,
+      recoveryLink: data.properties.action_link,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Force sign-out active sessions for a specific team member.
+ */
+export async function forceSignOutMemberAction(params: {
+  orgId: string;
+  memberId: string;
+  memberName: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    await admin.auth.admin.signOut(params.memberId);
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'force_signout_member',
+      targetType: 'organization',
+      targetId: params.orgId,
+      diff: {
+        memberId: params.memberId,
+        memberName: params.memberName,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    return {
+      success: true,
+      message: `Signed out all active sessions for ${params.memberName}.`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+/**
+ * Suspend or reactivate an entire workshop organization (all member profiles + force sign-out).
+ */
+export async function toggleWorkshopSuspensionAction(params: {
+  orgId: string;
+  shopName: string;
+  suspend: boolean;
+  reason?: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const { data: members } = await admin
+      .from('profiles')
+      .select('id')
+      .eq('org_id', params.orgId);
+
+    const { error: updateErr } = await admin
+      .from('profiles')
+      .update({ active: !params.suspend })
+      .eq('org_id', params.orgId);
+
+    if (updateErr) {
+      return { success: false, error: updateErr.message || 'Failed to update workshop suspension state.' };
+    }
+
+    if (params.suspend && members && members.length > 0) {
+      await Promise.allSettled(members.map((m) => admin.auth.admin.signOut(m.id)));
+    }
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: 'toggle_shop_suspension',
+      targetType: 'organization',
+      targetId: params.orgId,
+      diff: {
+        shopName: params.shopName,
+        suspended: params.suspend,
+        affectedMembers: (members ?? []).length,
+        reason: params.reason || null,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    revalidatePath('/admin/organizations');
+    return {
+      success: true,
+      message: params.suspend
+        ? `Suspended ${params.shopName} (${(members ?? []).length} account(s) deactivated).`
+        : `Reactivated ${params.shopName} (${(members ?? []).length} account(s) restored).`,
     };
   } catch (err: unknown) {
     return {

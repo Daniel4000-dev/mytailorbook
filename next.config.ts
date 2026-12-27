@@ -8,6 +8,9 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  // Explicitly acknowledge Turbopack for fast local `next dev --turbopack`
+  // while production `next build --webpack` continues compiling Serwist SW.
+  turbopack: {},
   images: {
     // Deliver ultra-compressed modern AVIF images to modern iPhones & Android devices,
     // with automatic WebP fallback, saving 25-35% image bandwidth.
@@ -52,6 +55,11 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
+    // Allow notebook photo uploads and 3-minute AI voice clips through Server Actions
+    // (Next.js defaults to 1mb, which aborts mobile camera/PNG uploads with Safari "Load failed").
+    serverActions: {
+      bodySizeLimit: '10mb',
+    },
     // Next's client router cache treats dynamic routes (order detail,
     // customer profile — both `ƒ` in the build output, since their params
     // aren't statically known) as never-cached by default (0s). That's a

@@ -26,6 +26,7 @@ import { getCataloguesAction } from '@/app/actions/catalogues';
 import { shareStylePhoto } from '@/lib/share-outreach';
 import CustomersSkeleton from './_components/CustomersSkeleton';
 import AddCustomerSheet from './_components/AddCustomerSheet';
+import ScanNotebookSheet from './_components/ScanNotebookSheet';
 import { ROUTES, getCanonicalPublicUrl } from '@/lib/routes';
 import { claimSingleFlightNavigation } from '@/lib/navigationGuard';
 import { APP_CONFIG } from '@/lib/config';
@@ -45,6 +46,8 @@ interface CustomerStatDetail {
   totalOrders: number;
   activeOrders: number;
   inProductionOrders?: number;
+  readyOrders?: number;
+  deliveredOrders?: number;
   totalSpend: number;
   totalBalance: number;
   activeOrder?: Order;
@@ -62,8 +65,13 @@ export default function CustomersPage() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [clientFilter, setClientFilter] = useState<ClientFilter>('all');
   const [styleFilter, setStyleFilter] = useState<string | null>(null);
+  const [desktopSort, setDesktopSort] = useState<{
+    key: 'default' | 'name' | 'orders' | 'balance';
+    dir: 'asc' | 'desc';
+  }>({ key: 'default', dir: 'desc' });
   const [isStyleSheetOpen, setIsStyleSheetOpen] = useState(false);
   const [isAddSheetOpen, setIsAddSheetOpen] = useState(false);
+  const [isScanSheetOpen, setIsScanSheetOpen] = useState(false);
   const [approvedStyleNames, setApprovedStyleNames] = useState<Set<string>>(new Set());
 
   // Lookbooks & Outreach states
@@ -199,7 +207,7 @@ export default function CustomersPage() {
     const stats: Record<string, CustomerStatDetail> = {};
 
     customers.forEach(c => {
-      stats[c.id] = { totalOrders: 0, activeOrders: 0, inProductionOrders: 0, totalSpend: 0, totalBalance: 0 };
+      stats[c.id] = { totalOrders: 0, activeOrders: 0, inProductionOrders: 0, readyOrders: 0, deliveredOrders: 0, totalSpend: 0, totalBalance: 0 };
     });
 
     const sortedOrders = [...orders].sort(
@@ -210,9 +218,13 @@ export default function CustomersPage() {
       if (o.customerId && stats[o.customerId]) {
         const s = stats[o.customerId];
         s.totalOrders += 1;
-        if (o.status !== 'Delivered') {
+        if (o.status === 'Delivered') {
+          s.deliveredOrders = (s.deliveredOrders || 0) + 1;
+        } else {
           s.activeOrders += 1;
-          if (o.status !== 'Ready') {
+          if (o.status === 'Ready') {
+            s.readyOrders = (s.readyOrders || 0) + 1;
+          } else {
             s.inProductionOrders = (s.inProductionOrders || 0) + 1;
           }
           if (!s.activeOrder) {
@@ -292,7 +304,7 @@ export default function CustomersPage() {
       const stats = customerStats[c.id];
       if (clientFilter === 'male' && c.gender !== 'male') return false;
       if (clientFilter === 'female' && c.gender !== 'female') return false;
-      if (clientFilter === 'ready' && stats?.activeOrder?.status !== 'Ready') return false;
+      if (clientFilter === 'ready' && (!stats || (stats.deliveredOrders || 0) <= 0)) return false;
       if (clientFilter === 'active' && (!stats || (stats.inProductionOrders || 0) <= 0)) return false;
       if (clientFilter === 'owing' && (!stats || stats.totalBalance <= 0)) return false;
       if (styleFilter && !customerStylesMap[c.id]?.has(styleFilter)) return false;
@@ -312,43 +324,85 @@ export default function CustomersPage() {
     });
   }, [customers, clientFilter, styleFilter, deferredSearch, customerStats, customerStylesMap]);
 
-  const { totalCustomers, garmentsInProduction, owingCount, readyCount, totalBalanceOwed, maleCount, femaleCount } = useMemo(() => {
+  const toggleDesktopSort = useCallback((key: 'name' | 'orders' | 'balance') => {
+    setDesktopSort((prev) => {
+      if (prev.key !== key) {
+        return { key, dir: key === 'name' ? 'asc' : 'desc' };
+      }
+      if ((key === 'name' && prev.dir === 'asc') || (key !== 'name' && prev.dir === 'desc')) {
+        return { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' };
+      }
+      return { key: 'default', dir: 'desc' };
+    });
+  }, []);
+
+  const desktopSortedFiltered = useMemo(() => {
+    if (desktopSort.key === 'default') return filtered;
+    const copy = [...filtered];
+    const mult = desktopSort.dir === 'asc' ? 1 : -1;
+    copy.sort((a, b) => {
+      if (desktopSort.key === 'name') {
+        return a.fullName.localeCompare(b.fullName) * mult;
+      }
+      const statA = customerStats[a.id];
+      const statB = customerStats[b.id];
+      if (desktopSort.key === 'orders') {
+        return ((statA?.totalOrders ?? 0) - (statB?.totalOrders ?? 0)) * mult;
+      }
+      return ((statA?.totalBalance ?? 0) - (statB?.totalBalance ?? 0)) * mult;
+    });
+    return copy;
+  }, [filtered, desktopSort, customerStats]);
+
+  const {
+    totalCustomers,
+    garmentsInProduction,
+    owingCount,
+    deliveredThisYearCount,
+    deliveredThisMonthCount,
+    totalBalanceOwed,
+  } = useMemo(() => {
     let owing = 0;
-    let ready = 0;
     let totalBal = 0;
-    let men = 0;
-    let women = 0;
     customers.forEach((c) => {
-      if (c.gender === 'male') men += 1;
-      else if (c.gender === 'female') women += 1;
       const s = customerStats[c.id];
-      if (s) {
-        if (s.activeOrder?.status === 'Ready') ready += 1;
-        if (s.totalBalance > 0) {
-          owing += 1;
-          totalBal += s.totalBalance;
-        }
+      if (s && s.totalBalance > 0) {
+        owing += 1;
+        totalBal += s.totalBalance;
       }
     });
 
-    // Sum all garments currently in production across the workshop
-    const totalGarments = orders
-      .filter((o) => o.status !== 'Delivered' && o.status !== 'Ready')
-      .reduce((sum, o) => {
-        const count = o.batchSizes && o.batchSizes.length > 0
-          ? o.batchSizes.reduce((bSum, b) => bSum + (b.quantity || 0), 0)
-          : 1;
-        return sum + Math.max(1, count);
-      }, 0);
+    const now = new Date();
+    const curYear = now.getFullYear();
+    const curMonth = now.getMonth();
+
+    // Total orders currently in production (Documented, Cutting, Sewing) — not customer count
+    const totalInProductionOrders = orders.filter(
+      (o) => o.status !== 'Delivered' && o.status !== 'Ready'
+    ).length;
+
+    let deliveredYear = 0;
+    let deliveredMonth = 0;
+    for (const o of orders) {
+      if (o.status !== 'Delivered') continue;
+      const deliveredEntry = (o.statusHistory || []).filter((h) => h && h.to === 'Delivered').pop();
+      const refIso = deliveredEntry?.timestamp || o.updatedAt || o.createdAt;
+      const d = refIso ? new Date(refIso) : null;
+      if (d && !Number.isNaN(d.getTime()) && d.getFullYear() === curYear) {
+        deliveredYear += 1;
+        if (d.getMonth() === curMonth) deliveredMonth += 1;
+      } else if (!d || Number.isNaN(d.getTime())) {
+        deliveredYear += 1;
+      }
+    }
 
     return {
       totalCustomers: customers.length,
-      garmentsInProduction: totalGarments,
+      garmentsInProduction: totalInProductionOrders,
       owingCount: owing,
-      readyCount: ready,
+      deliveredThisYearCount: deliveredYear,
+      deliveredThisMonthCount: deliveredMonth,
       totalBalanceOwed: totalBal,
-      maleCount: men,
-      femaleCount: women,
     };
   }, [customers, orders, customerStats]);
 
@@ -470,23 +524,26 @@ export default function CustomersPage() {
   }, [queueList, queueIndex, styleFilter, markCustomerContacted]);
 
   const topBar = (
-    <TopBar
-      title="Customers"
-      showLogo
-      rightAction={
-        <div className={styles.headerActions}>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setIsAddSheetOpen(true)}
-            className={styles.addCustomerBtn}
-          >
-            <Symbol name="person_add" size={16} /> New Client
-          </Button>
-          <NotificationBell />
-        </div>
-      }
-    />
+    <div className={styles.mobileHeaderOnly}>
+      <TopBar
+        title="Customers"
+        showLogo
+        rightAction={
+          <div className={styles.headerActions}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setIsAddSheetOpen(true)}
+              className={styles.addCustomerBtn}
+              aria-label="New Client"
+            >
+              <Symbol name="person_add" size={15} /> New
+            </Button>
+            <NotificationBell />
+          </div>
+        }
+      />
+    </div>
   );
 
   if (authLoading || !isLoaded) {
@@ -513,7 +570,60 @@ export default function CustomersPage() {
 
   return (
     <PageLayout header={topBar} className={customers.length === 0 ? styles.emptyPageContent : ''}>
-      {/* ── 1. Four-Metric Client Pulse Grid ── */}
+      <div className={styles.desktopCanvas}>
+        {/* ── Desktop-Only Executive Page Header (>= 1024px) ── */}
+        <header className={styles.desktopPageHeader}>
+          <div className={styles.desktopPageHeaderLeft}>
+            <div className={styles.desktopTitleRow}>
+              <h1 className={styles.desktopPageTitle}>Customers</h1>
+              <span className={styles.desktopCountBadge}>{totalCustomers}</span>
+            </div>
+            <p className={styles.desktopPageSubtitle}>
+              Client directory, saved measurements, and active workshop balances
+            </p>
+          </div>
+          <div className={styles.desktopPageHeaderActions}>
+            <button
+              type="button"
+              className={styles.desktopScanBtn}
+              onClick={() => setIsScanSheetOpen(true)}
+            >
+              <Symbol name="photo_camera" size={15} />
+              <span>Scan Notebook</span>
+            </button>
+            <button
+              type="button"
+              className={styles.desktopAddBtn}
+              onClick={() => setIsAddSheetOpen(true)}
+            >
+              <Symbol name="person_add" size={16} />
+              <span>New Client</span>
+            </button>
+          </div>
+        </header>
+
+        {/* ── Mobile-Only Scan Notebook Quick Action (< 1024px) ── */}
+        <button
+          type="button"
+          className={styles.mobileScanStrip}
+          onClick={() => setIsScanSheetOpen(true)}
+        >
+          <span className={styles.mobileScanStripLeft}>
+            <span className={styles.mobileScanStripIcon}>
+              <Symbol name="photo_camera" size={16} />
+            </span>
+            <span className={styles.mobileScanStripText}>
+              <span className={styles.mobileScanStripTitle}>Scan Measurement Notebook</span>
+              <span className={styles.mobileScanStripSub}>Snap a notebook page to import clients</span>
+            </span>
+          </span>
+          <span className={styles.mobileScanStripRight}>
+            <span className={styles.mobileScanAiTag}>AI</span>
+            <Symbol name="chevron_right" size={16} />
+          </span>
+        </button>
+
+        {/* ── 1. Four-Metric Client Pulse Grid ── */}
       <div className={styles.kpiGrid} role="tablist" aria-label="Filter clients by status">
         <button
           type="button"
@@ -556,13 +666,17 @@ export default function CustomersPage() {
         >
           <div className={styles.kpiTopRow}>
             <div className={`${styles.kpiIconWrap} ${styles.kpiIconReady}`}>
-              <Symbol name="checkroom" size={16} />
+              <Symbol name="check_circle" size={16} />
             </div>
-            <span className={`${styles.kpiVal} ${readyCount > 0 ? styles.kpiValReady : ''}`}>
-              {readyCount}
+            <span className={`${styles.kpiVal} ${deliveredThisYearCount > 0 ? styles.kpiValReady : ''}`}>
+              {deliveredThisYearCount}
             </span>
           </div>
-          <span className={styles.kpiLabel}>Ready for Pickup</span>
+          <span className={styles.kpiLabel}>
+            {deliveredThisMonthCount > 0
+              ? `Delivered · ${deliveredThisMonthCount} this mo`
+              : `Delivered (${new Date().getFullYear()})`}
+          </span>
         </button>
 
         <button
@@ -1263,6 +1377,264 @@ export default function CustomersPage() {
             })}
           </div>
 
+          {/* ── Desktop-Only Client Data Table (>= 1024px) ───────────── */}
+          <div className={styles.desktopTableCard}>
+            <div className={styles.desktopTableWrap}>
+              <table className={styles.desktopTable} aria-label="Customer directory">
+                <thead>
+                  <tr>
+                    <th
+                      scope="col"
+                      aria-sort={
+                        desktopSort.key === 'name'
+                          ? desktopSort.dir === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                    >
+                      <button
+                        type="button"
+                        className={`${styles.tableSortBtn} ${desktopSort.key === 'name' ? styles.tableSortBtnActive : ''}`}
+                        onClick={() => toggleDesktopSort('name')}
+                      >
+                        <span>Client</span>
+                        <span className={styles.tableSortArrow} aria-hidden="true">
+                          {desktopSort.key === 'name' ? (desktopSort.dir === 'asc' ? '↑' : '↓') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">Status / Latest</th>
+                    <th
+                      scope="col"
+                      aria-sort={
+                        desktopSort.key === 'orders'
+                          ? desktopSort.dir === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                    >
+                      <button
+                        type="button"
+                        className={`${styles.tableSortBtn} ${desktopSort.key === 'orders' ? styles.tableSortBtnActive : ''}`}
+                        onClick={() => toggleDesktopSort('orders')}
+                      >
+                        <span>Orders</span>
+                        <span className={styles.tableSortArrow} aria-hidden="true">
+                          {desktopSort.key === 'orders' ? (desktopSort.dir === 'asc' ? '↑' : '↓') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      className={styles.thRight}
+                      aria-sort={
+                        desktopSort.key === 'balance'
+                          ? desktopSort.dir === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                    >
+                      <button
+                        type="button"
+                        className={`${styles.tableSortBtn} ${styles.tableSortBtnRight} ${desktopSort.key === 'balance' ? styles.tableSortBtnActive : ''}`}
+                        onClick={() => toggleDesktopSort('balance')}
+                      >
+                        <span>Balance</span>
+                        <span className={styles.tableSortArrow} aria-hidden="true">
+                          {desktopSort.key === 'balance' ? (desktopSort.dir === 'asc' ? '↑' : '↓') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                    <th scope="col" className={styles.thRight}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {desktopSortedFiltered.slice(0, visibleCount).map((c) => {
+                    const stats = customerStats[c.id];
+                    const hasActive = Boolean(stats && stats.activeOrders > 0);
+                    const isReady = stats?.activeOrder?.status === 'Ready';
+                    const hasBalance = Boolean(stats && stats.totalBalance > 0);
+                    const totalOrdersCount = stats?.totalOrders ?? 0;
+                    const activeOrdersCount = stats?.activeOrders ?? 0;
+                    const isContactedForStyle = Boolean(styleFilter && outreachMap[c.id]);
+
+                    const whatsappGreeting = styleFilter
+                      ? (noteText || getDefaultOutreachNote(styleFilter, Boolean(outreachPhotos[0]))).replace(
+                        /\{name\}/g,
+                        c.fullName.split(' ')[0]
+                      )
+                      : isReady
+                        ? `Hello ${c.fullName}, your ${stats?.activeOrder?.styleName || 'outfit'} is ready for pickup at our workshop! Looking forward to seeing you.`
+                        : hasBalance
+                          ? `Hello ${c.fullName}, friendly reminder regarding your pending balance of ${formatCurrency(stats.totalBalance, currentShop?.currency)} at our shop. Thank you!`
+                          : `Hello ${c.fullName}!`;
+
+                    const navigateToClient = () => {
+                      const target = ROUTES.customerDetail(c);
+                      if (claimSingleFlightNavigation(target, '/customers')) {
+                        router.push(target);
+                      }
+                    };
+
+                    return (
+                      <tr
+                        key={c.id}
+                        className={styles.desktopTableRow}
+                        tabIndex={0}
+                        onClick={navigateToClient}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigateToClient();
+                          }
+                        }}
+                      >
+                        <td>
+                          <div className={styles.tableClientCell}>
+                            <div className={styles.tableAvatarWrap}>
+                              <Avatar name={c.fullName} size="md" shape="circle" className={styles.circleAvatar} />
+                              {isReady ? (
+                                <span className={styles.onlineBadge} title="Ready for pickup" />
+                              ) : hasActive ? (
+                                <span className={styles.activeBadge} title="In production" />
+                              ) : null}
+                            </div>
+                            <div className={styles.tableClientMeta}>
+                              <div className={styles.tableClientNameRow}>
+                                <span className={styles.tableClientName}>{c.fullName}</span>
+                                {c.gender && (
+                                  <span className={styles.genderSubtle}>{c.gender === 'female' ? 'F' : 'M'}</span>
+                                )}
+                                {styleFilter && (
+                                  isContactedForStyle ? (
+                                    <span className={styles.contactedLeadPill}>
+                                      <Symbol name="check_circle" size={11} /> Messaged
+                                    </span>
+                                  ) : (
+                                    <span className={styles.leadMatchPill}>{styleFilter}</span>
+                                  )
+                                )}
+                              </div>
+                              {c.preferredStyles && c.preferredStyles.length > 0 && (
+                                <span className={styles.tableClientStyles}>
+                                  {c.preferredStyles.slice(0, 3).join(' · ')}
+                                  {c.preferredStyles.length > 3 ? ` +${c.preferredStyles.length - 3}` : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className={styles.tablePhoneCell}>
+                          {formatPhone(c.whatsappNumber)}
+                        </td>
+                        <td>
+                          {stats?.activeOrder ? (
+                            <div className={styles.tableStatusCell}>
+                              <span className={styles.tableStatusGarment}>
+                                {stats.activeOrder.styleName || 'Custom Garment'}
+                              </span>
+                              <span
+                                className={`${styles.tableStageBadge} ${
+                                  isReady ? styles.tableStageReady : styles.tableStageActive
+                                }`}
+                              >
+                                {isReady ? 'Ready for pickup' : stats.activeOrder.status}
+                              </span>
+                            </div>
+                          ) : stats?.latestOrder ? (
+                            <span className={styles.tableMutedText}>
+                              Last: {stats.latestOrder.styleName || 'Custom Order'} · {formatShortMonthYear(stats.latestOrder.createdAt)}
+                            </span>
+                          ) : (
+                            <span className={styles.tableMutedText}>No orders yet</span>
+                          )}
+                        </td>
+                        <td className={styles.tableOrdersCell}>
+                          <span className={styles.tableOrdersCount}>
+                            {totalOrdersCount} {totalOrdersCount === 1 ? 'order' : 'orders'}
+                          </span>
+                          {activeOrdersCount > 0 && (
+                            <span className={styles.tableActiveSub}>{activeOrdersCount} active</span>
+                          )}
+                        </td>
+                        <td className={styles.tdRight}>
+                          {hasBalance ? (
+                            <span className={styles.owesPill}>
+                              {formatCurrency(stats.totalBalance, currentShop?.currency)}
+                            </span>
+                          ) : totalOrdersCount > 0 ? (
+                            <span className={styles.settledPill}>Settled</span>
+                          ) : (
+                            <span className={styles.tableMutedDash}>—</span>
+                          )}
+                        </td>
+                        <td className={styles.tdRight} onClick={(e) => e.stopPropagation()}>
+                          <div className={styles.tableRowActions}>
+                            <a
+                              href={getTelLink(c.whatsappNumber)}
+                              className={styles.callActionBtn}
+                              aria-label={`Call ${c.fullName}`}
+                              title={`Call ${c.fullName}`}
+                            >
+                              <Symbol name="call" size={15} />
+                            </a>
+                            <a
+                              href={getWhatsAppLink(c.whatsappNumber, whatsappGreeting)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={styles.whatsappActionBtn}
+                              aria-label={`WhatsApp ${c.fullName}`}
+                              title={
+                                styleFilter
+                                  ? `Send ${styleFilter} outreach message to ${c.fullName}`
+                                  : `WhatsApp ${c.fullName}`
+                              }
+                              onClick={() => {
+                                if (styleFilter) {
+                                  void markCustomerContacted(c.id);
+                                }
+                              }}
+                            >
+                              <WhatsappIcon size={15} />
+                            </a>
+                            <button
+                              type="button"
+                              className={styles.tableViewBtn}
+                              onClick={navigateToClient}
+                              aria-label={`Open ${c.fullName} profile`}
+                            >
+                              <Symbol name="chevron_right" size={17} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className={styles.desktopTableFooter}>
+              <span className={styles.desktopTableCount}>
+                Showing 1–{Math.min(visibleCount, filtered.length)} of {filtered.length}{' '}
+                {filtered.length === 1 ? 'client' : 'clients'}
+              </span>
+              {filtered.length > visibleCount && (
+                <button
+                  type="button"
+                  className={styles.desktopLoadMoreBtn}
+                  onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
+                >
+                  Load {Math.min(PAGE_SIZE, filtered.length - visibleCount)} more
+                </button>
+              )}
+            </div>
+          </div>
+
           {filtered.length > visibleCount && (
             <button
               type="button"
@@ -1275,6 +1647,8 @@ export default function CustomersPage() {
         </>
       )}
 
+      </div>
+
       <AddCustomerSheet
         isOpen={isAddSheetOpen}
         onClose={() => setIsAddSheetOpen(false)}
@@ -1283,6 +1657,15 @@ export default function CustomersPage() {
           setIsAddSheetOpen(false);
           setSearch('');
           router.push(ROUTES.customerDetail(newCust));
+        }}
+      />
+
+      <ScanNotebookSheet
+        isOpen={isScanSheetOpen}
+        onClose={() => setIsScanSheetOpen(false)}
+        onAddManually={() => {
+          setIsScanSheetOpen(false);
+          setIsAddSheetOpen(true);
         }}
       />
     </PageLayout>

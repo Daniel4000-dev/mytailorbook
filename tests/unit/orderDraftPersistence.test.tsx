@@ -147,7 +147,7 @@ describe('UnifiedNewOrderForm Order Draft Persistence & Recovery Suite', () => {
     expect(screen.getByRole('status')).toBeDefined();
     expect(screen.getByText(/Resumed draft:/i)).toBeDefined();
     expect(screen.getAllByText('Chief Adeleke Babatunde').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/1 outfit/i)).toBeDefined();
+    expect(screen.getAllByText(/1 outfit/i).length).toBeGreaterThanOrEqual(1);
 
     // Verify fields were rehydrated into the form
     expect(screen.getByDisplayValue('45,000')).toBeDefined();

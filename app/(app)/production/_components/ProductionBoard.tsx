@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo, useEffect, useDeferredValue } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
@@ -18,11 +19,13 @@ import HandoverPaymentSheet from '../[orderId]/_components/HandoverPaymentSheet'
 import DeliveryFitPromptDialog from '@/components/production/DeliveryFitPromptDialog';
 import { recordHandoverSinglePayment, recordHandoverSplitPayment } from '@/lib/handoverPayments';
 import KanbanColumns from './desktop/KanbanColumns';
+import ProductionTable from './desktop/ProductionTable';
 import StageList, { ALL_FILTER, type StageFilter } from './mobile/StageList';
 import ProductionBoardSkeleton from './ProductionBoardSkeleton';
 import CuttingSlipModal from './CuttingSlipModal';
 import ProductionFilterSheet from './ProductionFilterSheet';
-import ScheduleFittingPromptModal from './ScheduleFittingPromptModal';
+import ScheduleFittingPromptModal, { type CustomerFittingWindowPayload } from './ScheduleFittingPromptModal';
+import { formatShortFittingDate } from '@/lib/fittingWindow';
 import { createCalendarEvent } from '@/app/actions/calendar';
 import styles from './ProductionBoard.module.css';
 import Symbol from '@/components/ui/Symbol/Symbol';
@@ -34,7 +37,23 @@ interface ProductionBoardProps {
 
 const ACTIVE_STATUSES = ORDER_STATUSES.filter((s) => s !== 'Delivered');
 const STAGE_PAGE_SIZE = 15;
-type OpFilter = 'all' | 'rush' | 'due' | 'hold' | 'unpaid' | 'craft';
+const DELIVERED_GRACE_DAYS = 14;
+type OpFilter = 'all' | 'rush' | 'due' | 'overdue' | 'in_progress' | 'hold' | 'unpaid' | 'craft';
+type ProductionSortMode = 'newest' | 'oldest' | 'priority';
+
+/** Phase 1 Grace Window: keep recently delivered (<= 14 days) or unpaid delivered orders
+ *  reachable on the Kanban board while filing older settled deliveries into the Archive. */
+function isDeliveredInGraceWindow(order: Order): boolean {
+  if (order.status !== 'Delivered') return false;
+  if (getBalanceOwed(order) > 0) return true;
+  const deliveredEntry = (order.statusHistory || [])
+    .filter((h) => h && h.to === 'Delivered')
+    .pop();
+  const refDate = deliveredEntry?.timestamp || order.updatedAt || order.createdAt;
+  if (!refDate) return false;
+  const ageMs = Date.now() - new Date(refDate).getTime();
+  return !Number.isNaN(ageMs) && ageMs <= DELIVERED_GRACE_DAYS * 86_400_000;
+}
 
 export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   const { user } = useAuth();
@@ -44,21 +63,23 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   const searchParams = useSearchParams();
   const STORAGE_KEY = 'tb_production_board_state';
 
-  const initialStage = searchParams.get('stage') as StageFilter | null;
+  const initialStage = (searchParams.get('stage') || searchParams.get('status')) as StageFilter | null;
   const initialOp = searchParams.get('op') as OpFilter | null;
   const initialQ = searchParams.get('q') || '';
   const initialStaff = searchParams.get('staff');
   const initialBatch = searchParams.get('batch');
   const initialMy = searchParams.get('my');
+  const initialView = searchParams.get('view');
+  const initialDelivered = searchParams.get('delivered');
 
   const [stageFilter, setStageFilter] = useState<StageFilter>(() => {
-    if (initialStage && (initialStage === ALL_FILTER || (ACTIVE_STATUSES as readonly string[]).includes(initialStage))) {
+    if (initialStage && (initialStage === ALL_FILTER || (ORDER_STATUSES as readonly string[]).includes(initialStage))) {
       return initialStage;
     }
     if (typeof window !== 'undefined') {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
-        if (saved.stageFilter && (saved.stageFilter === ALL_FILTER || (ACTIVE_STATUSES as readonly string[]).includes(saved.stageFilter))) {
+        if (saved.stageFilter && (saved.stageFilter === ALL_FILTER || (ORDER_STATUSES as readonly string[]).includes(saved.stageFilter))) {
           return saved.stageFilter;
         }
       } catch { }
@@ -94,15 +115,17 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   });
 
   const [opFilter, setOpFilter] = useState<OpFilter>(() => {
-    if (initialOp && ['all', 'rush', 'due', 'hold', 'unpaid'].includes(initialOp)) return initialOp;
+    if (initialOp && ['all', 'rush', 'due', 'overdue', 'in_progress', 'hold', 'unpaid', 'craft'].includes(initialOp)) return initialOp;
     if (typeof window !== 'undefined') {
       try {
         const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
-        if (saved.opFilter && ['all', 'rush', 'due', 'hold', 'unpaid'].includes(saved.opFilter)) return saved.opFilter;
+        if (saved.opFilter && ['all', 'rush', 'due', 'overdue', 'in_progress', 'hold', 'unpaid', 'craft'].includes(saved.opFilter)) return saved.opFilter;
       } catch { }
     }
     return 'all';
   });
+
+  const [sortMode, setSortMode] = useState<ProductionSortMode>('newest');
 
   const [searchQuery, setSearchQuery] = useState(() => {
     if (initialQ) return initialQ;
@@ -127,6 +150,29 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   const [fittingPromptOrder, setFittingPromptOrder] = useState<Order | null>(null);
   const [stageVisibleCounts, setStageVisibleCounts] = useState<Partial<Record<OrderStatus, number>>>({});
   const isDesktop = useIsDesktop();
+  const [desktopViewMode, setDesktopViewMode] = useState<'board' | 'table'>(() => {
+    if (initialView === 'board' || initialView === 'table') return initialView;
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
+        if (saved.desktopViewMode === 'board' || saved.desktopViewMode === 'table') {
+          return saved.desktopViewMode;
+        }
+      } catch { }
+    }
+    return 'board';
+  });
+  const [showDelivered, setShowDelivered] = useState<boolean>(() => {
+    if (initialDelivered !== null) return initialDelivered === '1';
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || '{}');
+        if (typeof saved.showDelivered === 'boolean') return saved.showDelivered;
+      } catch { }
+    }
+    return false;
+  });
+  const [tableInitialTab, setTableInitialTab] = useState<'active' | OrderStatus>('active');
   const [draggedOrderId, setDraggedOrderId] = useState<string | null>(null);
   const [dragOverStatus, setDragOverStatus] = useState<OrderStatus | null>(null);
 
@@ -153,6 +199,12 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
     if (filterMyTasks) params.set('my', '1');
     else params.delete('my');
 
+    if (desktopViewMode === 'table') params.set('view', 'table');
+    else params.delete('view');
+
+    if (showDelivered) params.set('delivered', '1');
+    else params.delete('delivered');
+
     const newSearch = params.toString();
     const newUrl = `${window.location.pathname}${newSearch ? `?${newSearch}` : ''}`;
     window.history.replaceState(null, '', newUrl);
@@ -160,10 +212,19 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
     try {
       sessionStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ stageFilter, opFilter, searchQuery: debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks })
+        JSON.stringify({
+          stageFilter,
+          opFilter,
+          searchQuery: debouncedSearchQuery,
+          staffFilterId,
+          batchFilterId,
+          filterMyTasks,
+          desktopViewMode,
+          showDelivered,
+        })
       );
     } catch { }
-  }, [stageFilter, opFilter, debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks]);
+  }, [stageFilter, opFilter, debouncedSearchQuery, staffFilterId, batchFilterId, filterMyTasks, desktopViewMode, showDelivered]);
 
   // userRole falls back to 'Staff' for one tick while auth session loads; re-sync
   // once the real role is known so the Owner doesn't get stuck on "My Orders".
@@ -434,6 +495,39 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
     }
   }, [draggedOrderId, orders, customers, currentShop, updateOrderStatus, user, showToast, performDelivery]);
 
+  const handleOfferCustomerFittingWindow = useCallback(
+    async ({ startDate, endDate, allowedSlots, sendWhatsApp }: CustomerFittingWindowPayload) => {
+      if (!fittingPromptOrder) return;
+      const order = fittingPromptOrder;
+      const customer = customers.find((c) => c.id === order.customerId);
+      const customerName = customer?.fullName || order.customerName || 'Client';
+      const shopName = currentShop?.name || 'our workshop';
+
+      try {
+        await updateOrder(order.id, {
+          metadata: {
+            ...(order.metadata || {}),
+            fittingWindowStart: startDate,
+            fittingWindowEnd: endDate,
+            fittingAllowedSlots: allowedSlots,
+          },
+        });
+        await updateOrderStatus(order.id, 'Ready', user?.uid || '', user?.name || '');
+        setFittingPromptOrder(null);
+
+        if (sendWhatsApp && customer?.whatsappNumber) {
+          const trackUrl = ROUTES.publicTrackUrl(order);
+          const msg = `Hello ${customerName}, your ${order.orderDetails || order.styleName || 'outfit'} at ${shopName} is ready for fitting!\n\nPlease pick your preferred fitting day (${formatShortFittingDate(startDate)} – ${formatShortFittingDate(endDate)}) and time here:\n${trackUrl}`;
+          window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank', 'noopener,noreferrer');
+        }
+        showToast('Fitting options saved & order marked Ready!', 'success');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to save fitting options', 'error');
+      }
+    },
+    [fittingPromptOrder, customers, currentShop?.name, updateOrder, updateOrderStatus, user?.uid, user?.name, showToast]
+  );
+
   const handleConfirmFittingSchedule = useCallback(
     async (date: string, time: string, sendWhatsApp: boolean) => {
       if (!fittingPromptOrder) return;
@@ -560,6 +654,10 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       result = result.filter(o => o.priority === 'rush' || o.priority === 'urgent');
     } else if (opFilter === 'due') {
       result = result.filter(o => isOverdue(o) || isDueSoon(o));
+    } else if (opFilter === 'overdue') {
+      result = result.filter(o => o.status !== 'Delivered' && isOverdue(o));
+    } else if (opFilter === 'in_progress') {
+      result = result.filter(o => o.status === 'Cutting' || o.status === 'Sewing');
     } else if (opFilter === 'hold') {
       result = result.filter(o => exceptions.some(e => e.orderId === o.id && !e.endDate));
     } else if (opFilter === 'unpaid') {
@@ -579,6 +677,8 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
   }, [orders, filterMyTasks, staffFilterId, batchFilterId, opFilter, deferredSearchQuery, user, userRole, exceptions]);
 
   const activeOrders = useMemo(() => orders.filter(o => o.status !== 'Delivered'), [orders]);
+  const deliveredOrdersCount = useMemo(() => orders.filter(o => o.status === 'Delivered').length, [orders]);
+  const recentDeliveredCount = useMemo(() => orders.filter(isDeliveredInGraceWindow).length, [orders]);
   const totalOrdersCount = activeOrders.length;
   const myOrdersCount = useMemo(() => activeOrders.filter(o => o.assignedTo === user?.uid).length, [activeOrders, user]);
   const rushCount = useMemo(() => activeOrders.filter(o => o.priority === 'rush' || o.priority === 'urgent').length, [activeOrders]);
@@ -659,6 +759,13 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
   const sortStageOrders = useCallback((ordersList: Order[]) => {
     return [...ordersList].sort((a, b) => {
+      if (sortMode === 'newest') {
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      }
+      if (sortMode === 'oldest') {
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      }
+
       const aOverdue = isOverdue(a);
       const bOverdue = isOverdue(b);
       if (aOverdue && !bOverdue) return -1;
@@ -682,12 +789,30 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, []);
+  }, [sortMode]);
 
   const getOrdersByStatus = useCallback(
     (status: OrderStatus) => sortStageOrders(filteredOrders.filter((o) => o.status === status)),
     [filteredOrders, sortStageOrders]
   );
+
+  // For desktop Kanban Board: Delivered column only displays Phase 1 Grace Window orders
+  // (delivered within 14 days or still carrying an unpaid balance) so the board never grows infinitely.
+  const getKanbanOrdersByStatus = useCallback(
+    (status: OrderStatus) => {
+      const stageList = filteredOrders.filter((o) => o.status === status);
+      if (status === 'Delivered') {
+        return sortStageOrders(stageList.filter(isDeliveredInGraceWindow));
+      }
+      return sortStageOrders(stageList);
+    },
+    [filteredOrders, sortStageOrders]
+  );
+
+  const handleOpenDeliveredArchive = useCallback(() => {
+    setTableInitialTab('Delivered');
+    setDesktopViewMode('table');
+  }, []);
 
   // A changed filter/search is a new view — start each stage back at its
   // first page rather than keeping a "show more" count that referred to a
@@ -722,6 +847,48 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
 
   return (
     <>
+      {/* Desktop-Only Executive Page Header (>= 1024px) */}
+      <header className={styles.desktopPageHeader}>
+        <div className={styles.desktopPageHeaderLeft}>
+          <div className={styles.desktopTitleRow}>
+            <h1 className={styles.desktopPageTitle}>Production</h1>
+            <span className={styles.desktopCountBadge}>{totalOrdersCount} active</span>
+          </div>
+          <p className={styles.desktopPageSubtitle}>
+            From first cut to final stitch — drag garments across stages or switch to table view
+          </p>
+        </div>
+
+        <div className={styles.desktopHeaderControls}>
+          <div className={styles.viewModeSwitch} role="tablist" aria-label="Production view mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopViewMode === 'board'}
+              className={`${styles.viewModeBtn} ${desktopViewMode === 'board' ? styles.viewModeBtnActive : ''}`}
+              onClick={() => setDesktopViewMode('board')}
+            >
+              <Symbol name="view_kanban" size={15} />
+              <span>Board</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopViewMode === 'table'}
+              className={`${styles.viewModeBtn} ${desktopViewMode === 'table' ? styles.viewModeBtnActive : ''}`}
+              onClick={() => setDesktopViewMode('table')}
+            >
+              <Symbol name="assignment" size={15} />
+              <span>Table</span>
+            </button>
+          </div>
+          <Link href={ROUTES.orderNew} className={styles.desktopNewOrderBtn}>
+            <Symbol name="add" size={16} />
+            <span>New Order</span>
+          </Link>
+        </div>
+      </header>
+
       {/* Workshop Toolbar: Search + Mobile Filter Button + Desktop Scope Switcher */}
       <div className={styles.boardToolbar}>
         <div className={styles.searchBarWrap}>
@@ -759,28 +926,55 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
           )}
         </div>
 
-        {isDesktop && isOwnerLikeRole(userRole) && !staffFilterId && (
-          <div className={styles.scopeSegmentedControl} role="tablist" aria-label="Order Scope">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!filterMyTasks}
-              className={`${styles.scopeSegmentBtn} ${!filterMyTasks ? styles.scopeSegmentActive : ''}`}
-              onClick={() => setFilterMyTasks(false)}
-            >
-              <span>All Orders</span>
-              <span className={styles.scopeCountBadge}>{totalOrdersCount}</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterMyTasks}
-              className={`${styles.scopeSegmentBtn} ${filterMyTasks ? styles.scopeSegmentActive : ''}`}
-              onClick={() => setFilterMyTasks(true)}
-            >
-              <span>My Orders</span>
-              <span className={styles.scopeCountBadge}>{myOrdersCount}</span>
-            </button>
+        {isDesktop && isOwnerLikeRole(userRole) && (
+          <div className={styles.desktopToolbarRight}>
+            {staffMembers.length > 0 && (
+              <select
+                className={styles.desktopStaffSelect}
+                aria-label="Filter by tailor"
+                value={staffFilterId || ''}
+                onChange={(e) => {
+                  const val = e.target.value || null;
+                  setStaffFilterId(val);
+                  if (val) setFilterMyTasks(false);
+                }}
+              >
+                <option value="">All Tailors</option>
+                {staffMembers.map((member) => (
+                  <option key={member.uid} value={member.uid}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <div className={styles.scopeSegmentedControl} role="tablist" aria-label="Order Scope">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!filterMyTasks && !staffFilterId}
+                className={`${styles.scopeSegmentBtn} ${!filterMyTasks && !staffFilterId ? styles.scopeSegmentActive : ''}`}
+                onClick={() => {
+                  setFilterMyTasks(false);
+                  setStaffFilterId(null);
+                }}
+              >
+                <span>All Orders</span>
+                <span className={styles.scopeCountBadge}>{totalOrdersCount}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filterMyTasks && !staffFilterId}
+                className={`${styles.scopeSegmentBtn} ${filterMyTasks && !staffFilterId ? styles.scopeSegmentActive : ''}`}
+                onClick={() => {
+                  setStaffFilterId(null);
+                  setFilterMyTasks(true);
+                }}
+              >
+                <span>My Orders</span>
+                <span className={styles.scopeCountBadge}>{myOrdersCount}</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -925,6 +1119,22 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
             active={opFilter === 'craft'}
             onClick={() => setOpFilter(opFilter === 'craft' ? 'all' : 'craft')}
           />
+          <FilterPill
+            label={
+              sortMode === 'newest'
+                ? 'Sort: Newest'
+                : sortMode === 'oldest'
+                  ? 'Sort: Oldest'
+                  : 'Sort: Urgent'
+            }
+            icon={<Symbol name="schedule" size={12} />}
+            active={sortMode !== 'newest'}
+            onClick={() =>
+              setSortMode((prev) =>
+                prev === 'newest' ? 'oldest' : prev === 'oldest' ? 'priority' : 'newest'
+              )
+            }
+          />
           {opFilter !== 'all' && (
             <button
               type="button"
@@ -936,15 +1146,26 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
               <Symbol name="close" size={11} />
             </button>
           )}
-        </div>
-      )}
-
-      {isDesktop && staffFilterId && (
-        <div className={styles.staffFilterChip}>
-          <span>Viewing orders assigned to <strong>{staffFilterName || 'staff member'}</strong></span>
-          <button type="button" onClick={() => setStaffFilterId(null)} aria-label="Clear filter">
-            <Symbol name="close" />
-          </button>
+          {desktopViewMode === 'board' && deliveredOrdersCount > 0 && (
+            <button
+              type="button"
+              className={`${styles.deliveredToggleBtn} ${showDelivered ? styles.deliveredToggleBtnActive : ''}`}
+              onClick={() => setShowDelivered((prev) => !prev)}
+              aria-pressed={showDelivered}
+              title={
+                showDelivered
+                  ? 'Hide recent deliveries column from Kanban board'
+                  : 'Show orders delivered in the last 14 days or with balance due'
+              }
+            >
+              <Symbol name="inventory_2" size={13} />
+              <span>
+                {showDelivered
+                  ? 'Hide Recent Delivered'
+                  : `Recent Delivered (${recentDeliveredCount})`}
+              </span>
+            </button>
+          )}
         </div>
       )}
 
@@ -976,27 +1197,82 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
       )}
 
       {isDesktop ? (
-        <KanbanColumns
-          getOrdersByStatus={getOrdersByStatus}
-          stageVisibleCounts={stageVisibleCounts}
-          stagePageSize={STAGE_PAGE_SIZE}
-          onShowMore={handleShowMore}
-          userRole={userRole}
-          staffMembers={staffMembers}
-          dragOverStatus={dragOverStatus}
-          onOpen={handleOpen}
-          onReassign={handleReassign}
-          onBatchClick={(batchId) => setBatchFilterId((prev) => (prev === batchId ? null : batchId))}
-          onDragStart={setDraggedOrderId}
-          onDragEnd={() => {
-            setDraggedOrderId(null);
-            setDragOverStatus(null);
-          }}
-          onDragOver={setDragOverStatus}
-          onDrop={handleDrop}
-          onViewCuttingSlip={setCuttingSlipOrder}
-          onWhatsApp={handleWhatsApp}
-        />
+        desktopViewMode === 'table' ? (
+          <ProductionTable
+            orders={sortStageOrders(filteredOrders)}
+            shopId={currentShop?.id}
+            searchQuery={deferredSearchQuery}
+            currency={currentShop?.currency}
+            initialStageTab={tableInitialTab}
+            onOpen={handleOpen}
+            onAdvance={handleAdvance}
+            onViewCuttingSlip={setCuttingSlipOrder}
+            onWhatsApp={handleWhatsApp}
+            onRepeatOrder={(order) => {
+              router.push(ROUTES.orderRepeat(order));
+            }}
+            onViewReceipt={(order) => {
+              router.push(ROUTES.receipt(order));
+            }}
+            onResetFilters={() => {
+              setSearchQuery('');
+              setOpFilter('all');
+              setStaffFilterId(null);
+              setBatchFilterId(null);
+              if (isOwnerLikeRole(userRole)) setFilterMyTasks(false);
+            }}
+          />
+        ) : (
+          Boolean(searchQuery || opFilter !== 'all' || staffFilterId || batchFilterId || (isOwnerLikeRole(userRole) && filterMyTasks)) &&
+            (showDelivered ? ORDER_STATUSES : ACTIVE_STATUSES).every((s) => getKanbanOrdersByStatus(s).length === 0) ? (
+            <div className={styles.desktopBoardEmpty}>
+              <Symbol name="checkroom" size={30} />
+              <h3 className={styles.desktopBoardEmptyTitle}>No matching production orders</h3>
+              <p className={styles.desktopBoardEmptySub}>
+                No orders match your current search or filters. Clear filters to return to the full workshop board.
+              </p>
+              <button
+                type="button"
+                className={styles.desktopBoardResetBtn}
+                onClick={() => {
+                  setSearchQuery('');
+                  setOpFilter('all');
+                  setStaffFilterId(null);
+                  setBatchFilterId(null);
+                  if (isOwnerLikeRole(userRole)) setFilterMyTasks(false);
+                }}
+              >
+                Reset all filters
+              </button>
+            </div>
+          ) : (
+            <KanbanColumns
+              getOrdersByStatus={getKanbanOrdersByStatus}
+              stageVisibleCounts={stageVisibleCounts}
+              stagePageSize={STAGE_PAGE_SIZE}
+              onShowMore={handleShowMore}
+              userRole={userRole}
+              staffMembers={staffMembers}
+              dragOverStatus={dragOverStatus}
+              onOpen={handleOpen}
+              onAdvance={handleAdvance}
+              onReassign={handleReassign}
+              onBatchClick={(batchId) => setBatchFilterId((prev) => (prev === batchId ? null : batchId))}
+              onDragStart={setDraggedOrderId}
+              onDragEnd={() => {
+                setDraggedOrderId(null);
+                setDragOverStatus(null);
+              }}
+              onDragOver={setDragOverStatus}
+              onDrop={handleDrop}
+              onViewCuttingSlip={setCuttingSlipOrder}
+              onWhatsApp={handleWhatsApp}
+              showDelivered={showDelivered}
+              totalDeliveredCount={deliveredOrdersCount}
+              onOpenDeliveredArchive={handleOpenDeliveredArchive}
+            />
+          )
+        )
       ) : (
         <StageList
           stageFilter={stageFilter}
@@ -1035,6 +1311,7 @@ export default function ProductionBoard({ userRole }: ProductionBoardProps) {
           order={fittingPromptOrder}
           customer={customers.find((c) => c.id === fittingPromptOrder.customerId) || null}
           onConfirmSchedule={handleConfirmFittingSchedule}
+          onOfferCustomerWindow={handleOfferCustomerFittingWindow}
           onSkipFitting={handleSkipFittingSchedule}
         />
       )}

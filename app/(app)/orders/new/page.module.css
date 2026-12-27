@@ -1033,17 +1033,14 @@
      normal-flow content does, so it can't drift regardless of scrollbar
      width. */
   .summaryBarWrap {
-    left: calc(280px + 220px);
+    left: 220px;
     right: 0;
     width: auto;
   }
 
-  /* Matches the sidebar's own collapsed-width breakpoint (see
-     app/(app)/layout.module.css .appShell.sidebarCollapsed) — read via
-     useSidebar() and passed down as data-collapsed since this element is
-     portaled outside the sidebar's own DOM subtree. */
+  /* Matches the wizard step rail width now that desktop uses top navigation */
   .summaryBarWrap[data-collapsed='true'] {
-    left: calc(80px + 220px);
+    left: 220px;
   }
 
   .summaryBar {
@@ -1216,6 +1213,95 @@
   :global(:root:not([data-theme="light"])) .typeIconWrap {
     background: rgba(99, 102, 241, 0.15);
     color: #818cf8;
+  }
+}
+
+/* ── Zero-Flash Loading Skeleton & Desktop Hybrid Selector ── */
+.mobileHeaderOnly {
+  display: block;
+}
+
+.desktopSelectorHeader,
+.desktopSkeletonOnly {
+  display: none;
+}
+
+.mobileSkeletonOnly {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px var(--sf-space-sm);
+}
+
+.selectorCardsGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.loadingShell {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .mobileHeaderOnly,
+  .mobileSkeletonOnly {
+    display: none;
+  }
+
+  .desktopSelectorHeader {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .desktopBackLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    margin-left: -10px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--sf-text-secondary);
+    font-size: 13.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .desktopBackLink:hover {
+    background: var(--sf-bg-surface-hover, rgba(15, 23, 42, 0.05));
+    color: var(--sf-text-primary);
+  }
+
+  .selectorContainer {
+    max-width: 820px;
+    margin: 24px auto 0;
+  }
+
+  .selectorCardsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .desktopSkeletonOnly {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 20px 24px;
+  }
+
+  .desktopSkeletonGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 24px;
+    align-items: start;
   }
 }
 

@@ -118,6 +118,14 @@ export default function PrivacyPolicyPage() {
           <li><strong>Paystack</strong> — processes Premium subscription payments. We never see or store your card details ourselves.</li>
           <li><strong>Resend</strong> — sends account-related emails (e.g., password resets), where configured.</li>
           <li><strong>Google</strong> — if you choose &quot;Sign in with Google,&quot; Google authenticates your identity for us.</li>
+          <li><strong>Google Gemini API (AI Smart Captures)</strong> — when you explicitly use the optional AI Notebook Scanner or AI Voice Measurement Capture, the notebook photo or short voice recording is sent securely over HTTPS to the paid Google Gemini API solely to extract structured client names and body measurements for your review. Under Google&apos;s paid API terms, this data is not used to train third-party AI models.</li>
+        </ul>
+
+        <h3>Device Permissions (Camera, Microphone &amp; Notifications)</h3>
+        <ul>
+          <li><strong>Camera &amp; Photos:</strong> Used only when you actively capture or upload fabric swatches, garment progress/inspiration photos, or measurement notebook pages for AI Notebook Migration.</li>
+          <li><strong>Microphone:</strong> Used only when you actively tap the Voice Tape or AI Voice Measurement Capture button to dictate garment measurements. Recordings are capped and never run silently in the background.</li>
+          <li><strong>Notifications:</strong> Used to alert you about urgent cutting table queues, fitting appointments, order milestones, and workshop updates. You can disable notifications at any time in device settings.</li>
         </ul>
         <p>
           We may also disclose information if required to do so by law, or to protect the rights,

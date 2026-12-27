@@ -12,6 +12,10 @@ export interface FeatureFlagsConfig {
   xpSystemEnabled: boolean;
   publicLookbookEnabled: boolean;
   whatsappDirectEnabled: boolean;
+  aiNotebookScannerEnabled: boolean;
+  aiVoiceCaptureEnabled: boolean;
+  seasonalLogoAccent: 'auto' | 'christmas' | 'none';
+  signupOpen: boolean;
   maintenanceMode: boolean;
   maintenanceMessage: string;
 }
@@ -28,10 +32,15 @@ export interface PlanLimitsConfig {
   freeOrdersPerMonth: number;
   freeCustomersLimit: number;
   freeStaffSeats: number;
+  proStaffSeats: number;
   gracePeriodDays: number;
   starterPriceNgn: number;
   growthPriceNgn: number;
   proPriceNgn: number;
+  freeAiMonthlyLimit: number;
+  freeAiDailyLimit: number;
+  proAiDailyLimit: number;
+  businessAiDailyLimit: number;
 }
 
 export interface PlatformSettings {
@@ -50,6 +59,10 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
     xpSystemEnabled: false,
     publicLookbookEnabled: true,
     whatsappDirectEnabled: true,
+    aiNotebookScannerEnabled: true,
+    aiVoiceCaptureEnabled: true,
+    seasonalLogoAccent: 'auto',
+    signupOpen: true,
     maintenanceMode: false,
     maintenanceMessage:
       'We are currently performing routine maintenance to upgrade your workshop tools. We will be back online shortly!',
@@ -68,18 +81,23 @@ export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   },
   announcementBar: {
     enabled: false,
-    text: '✂️ End-of-Year Tailoring Rush: Ensure order deadlines are marked properly on your workshop production board!',
+    text: 'End-of-Year Tailoring Rush: Ensure order deadlines are marked properly on your workshop production board!',
     theme: 'amber',
-    actionUrl: '/dashboard/production',
+    actionUrl: '/production',
     actionText: 'Open Production Board',
   },
   planLimits: {
     freeOrdersPerMonth: 15,
-    freeCustomersLimit: 30,
-    freeStaffSeats: 2,
+    freeCustomersLimit: 100,
+    freeStaffSeats: 0,
+    proStaffSeats: 3,
     gracePeriodDays: 7,
-    starterPriceNgn: 4900,
-    growthPriceNgn: 14900,
-    proPriceNgn: 39900,
+    starterPriceNgn: 2699,
+    growthPriceNgn: 5000,
+    proPriceNgn: 5000,
+    freeAiMonthlyLimit: 8,
+    freeAiDailyLimit: 4,
+    proAiDailyLimit: 20,
+    businessAiDailyLimit: 40,
   },
 };

@@ -6,6 +6,7 @@ import {
   getAffiliatePerformance,
   getRateLimitHotspots,
   getOrganizations,
+  getClientTrackingLinkUsage,
 } from '@/lib/admin/queries';
 import { ROUTES } from '@/lib/routes';
 import Symbol from '@/components/ui/Symbol/Symbol';
@@ -28,53 +29,59 @@ export default async function AdminOverviewPage({
 }) {
   const { mode = 'all' } = await searchParams;
 
-  const [stats, signupSeries, affiliates, hotspots, recentShopsData] = await Promise.all([
+  const [stats, signupSeries, affiliates, hotspots, recentShopsData, trackingUsage] = await Promise.all([
     getOverviewStats(),
     getSignupSeries(30),
     getAffiliatePerformance(),
     getRateLimitHotspots(),
-    getOrganizations({ page: 1, pageSize: 6 }),
+    getOrganizations({ page: 1, pageSize: 8 }),
+    getClientTrackingLinkUsage(),
   ]);
+
+  const conversionRate =
+    stats.totalShops > 0 ? Math.round((stats.premiumCount / stats.totalShops) * 100) : 0;
+
+  const visibleShops =
+    mode === 'all'
+      ? recentShopsData.rows.slice(0, 6)
+      : recentShopsData.rows
+          .filter((s) => (s.businessMode || 'bespoke') === mode)
+          .slice(0, 6);
 
   const cards = [
     {
       label: 'Total Organizations',
-      value: stats.totalOrganizations,
+      value: stats.totalOrganizations.toLocaleString(),
       icon: 'store',
       sub: `${stats.totalShops} registered workshops`,
       href: `${ROUTES.admin}/organizations`,
     },
     {
-      label: 'Estimated MRR',
-      value: formatNaira(stats.mrrEstimateNgn),
-      icon: 'payments',
-      sub: `${stats.premiumCount} paid shops (${stats.freeCount} free)`,
+      label: 'Active Paid Shops',
+      value: stats.premiumCount.toLocaleString(),
+      icon: 'verified',
+      sub: `${stats.freeCount} on free tier`,
+      href: `${ROUTES.admin}/organizations?status=active`,
       highlight: true,
     },
     {
-      label: 'Revenue (Last 30d)',
-      value: formatNaira(stats.revenueLast30dNgn),
-      icon: 'monitoring',
-      sub: `${stats.cancellations30d} cancellations`,
-    },
-    {
-      label: 'Tailor Shop Mode Mix',
+      label: 'Shop Mode Mix',
       value: `${stats.bespokeShopsCount} / ${stats.rtwShopsCount} / ${stats.hybridShopsCount}`,
       icon: 'layers',
       sub: 'Bespoke / RTW / Hybrid',
       href: `${ROUTES.admin}/organizations`,
     },
     {
-      label: 'All-Time Garment Orders',
+      label: 'Garment Orders',
       value: stats.totalOrders.toLocaleString(),
       icon: 'checkroom',
-      sub: `${stats.ordersLast30d} orders in last 30d`,
+      sub: `${stats.ordersLast30d.toLocaleString()} in last 30d`,
     },
     {
       label: 'Customer Directory',
       value: stats.totalCustomers.toLocaleString(),
       icon: 'group',
-      sub: 'Total clients across all shops',
+      sub: 'Clients across all shops',
       href: `${ROUTES.admin}/organizations`,
     },
     {
@@ -85,24 +92,66 @@ export default async function AdminOverviewPage({
       href: `${ROUTES.admin}/active-users`,
     },
     {
-      label: 'Premium Conversion',
-      value: stats.totalShops > 0 ? `${Math.round((stats.premiumCount / stats.totalShops) * 100)}%` : '0%',
-      icon: 'verified',
-      sub: 'Paid conversion ratio',
+      label: 'Client Tracking Opens',
+      value: trackingUsage.totalClientOpens.toLocaleString(),
+      icon: 'visibility',
+      sub: `${trackingUsage.ordersOpenedCount.toLocaleString()} orders opened · ${trackingUsage.avgOpensPerOrder}x avg`,
+      href: '#client-tracking-usage',
     },
   ];
 
   return (
     <div className={styles.container}>
-      {/* ── Top Header with Mode Filter Switch ── */}
-      <div className={styles.headerRow}>
-        <div className={styles.titleArea}>
-          <h1 className={styles.heading}>Platform Command Center</h1>
-          <p className={styles.subheading}>
-            Real-time multi-tenant telemetry across bespoke, RTW, and hybrid fashion houses.
-          </p>
+      {/* ── Executive Hero Command Band ── */}
+      <section className={styles.heroBand}>
+        <div className={styles.heroTop}>
+          <div className={styles.titleArea}>
+            <span className={styles.heroEyebrow}>Platform Control Tower</span>
+            <h1 className={styles.heading}>Platform Command Center</h1>
+            <p className={styles.subheading}>
+              Real-time multi-tenant telemetry across bespoke, ready-to-wear, and hybrid fashion houses.
+            </p>
+          </div>
+
+          <div className={styles.heroActions}>
+            <Link href={`${ROUTES.admin}/organizations`} className={styles.heroPrimaryBtn}>
+              <Symbol name="store" size={15} />
+              <span>Manage Shops</span>
+            </Link>
+            <Link href={ROUTES.adminBroadcasts} className={styles.heroSecondaryBtn}>
+              <Symbol name="campaign" size={15} />
+              <span>Broadcast</span>
+            </Link>
+          </div>
         </div>
 
+        <div className={styles.heroMetrics}>
+          <div className={styles.heroMetricItem}>
+            <span className={styles.heroMetricLabel}>Estimated MRR</span>
+            <span className={styles.heroMetricValue}>{formatNaira(stats.mrrEstimateNgn)}</span>
+            <span className={styles.heroMetricSub}>
+              {stats.premiumCount} paid · {stats.freeCount} free shops
+            </span>
+          </div>
+          <div className={styles.heroMetricItem}>
+            <span className={styles.heroMetricLabel}>Revenue (Last 30d)</span>
+            <span className={styles.heroMetricValue}>{formatNaira(stats.revenueLast30dNgn)}</span>
+            <span className={styles.heroMetricSub}>
+              {stats.cancellations30d} cancellations in 30d
+            </span>
+          </div>
+          <div className={styles.heroMetricItem}>
+            <span className={styles.heroMetricLabel}>Premium Conversion</span>
+            <span className={styles.heroMetricValue}>{conversionRate}%</span>
+            <span className={styles.heroMetricSub}>
+              {stats.totalShops.toLocaleString()} total workshops
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Mode Filter Bar ── */}
+      <div className={styles.filterBar}>
         <Suspense fallback={null}>
           <AdminModeFilter
             counts={{
@@ -115,7 +164,7 @@ export default async function AdminOverviewPage({
         </Suspense>
       </div>
 
-      {/* ── Metric Cards Grid ── */}
+      {/* ── Operational KPI Bento Grid ── */}
       <div className={styles.cardGrid}>
         {cards.map((card) => {
           const content = (
@@ -135,7 +184,7 @@ export default async function AdminOverviewPage({
 
           if (card.href) {
             return (
-              <Link key={card.label} href={card.href} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Link key={card.label} href={card.href} className={styles.cardLinkWrap}>
                 {content}
               </Link>
             );
@@ -144,80 +193,129 @@ export default async function AdminOverviewPage({
         })}
       </div>
 
-      {/* ── Prominent Tailor Shops & Overrides Section ── */}
+      {/* ── Registered Tailor Shops & Overrides ── */}
       <section className={styles.section}>
         <div className={styles.sectionHeadingRow}>
           <div>
             <h2 className={styles.sectionHeading}>Registered Tailor Shops & Overrides</h2>
             <p className={styles.sectionHint}>
-              Select any tailor shop to switch operational modes (Bespoke / RTW / Hybrid), grant VIP comped access, or adjust daily streaks.
+              Select any tailor shop to switch operational modes, grant VIP comped access, or inspect streaks.
             </p>
           </div>
-          <Link href={`${ROUTES.admin}/organizations`} className={styles.sectionLink}>
+          <Link
+            href={mode !== 'all' ? `${ROUTES.admin}/organizations?mode=${mode}` : `${ROUTES.admin}/organizations`}
+            className={styles.sectionLink}
+          >
             <span>View All {stats.totalOrganizations} Shops</span>
             <Symbol name="arrow_forward" size={14} />
           </Link>
         </div>
 
-        {recentShopsData.rows.length === 0 ? (
-          <p className={styles.empty}>No tailor shops registered yet.</p>
+        {visibleShops.length === 0 ? (
+          <p className={styles.empty}>
+            {mode === 'all'
+              ? 'No tailor shops registered yet.'
+              : `No recent tailor shops match the "${mode}" mode filter.`}
+          </p>
         ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Tailor Shop</th>
-                  <th>Operating Mode</th>
-                  <th>Owner</th>
-                  <th>Subscription</th>
-                  <th>Clients</th>
-                  <th>Orders</th>
-                  <th>Joined</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentShopsData.rows.map((shop) => {
-                  const modeClass =
-                    shop.businessMode === 'rtw'
-                      ? styles.modeBadgeRtw
-                      : shop.businessMode === 'hybrid'
-                      ? styles.modeBadgeHybrid
-                      : styles.modeBadgeBespoke;
+          <>
+            {/* Desktop Table (>= 768px) */}
+            <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th>Tailor Shop</th>
+                    <th>Operating Mode</th>
+                    <th>Owner</th>
+                    <th>Subscription</th>
+                    <th>Clients</th>
+                    <th>Orders</th>
+                    <th>Joined</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleShops.map((shop) => {
+                    const modeClass =
+                      shop.businessMode === 'rtw'
+                        ? styles.modeBadgeRtw
+                        : shop.businessMode === 'hybrid'
+                        ? styles.modeBadgeHybrid
+                        : styles.modeBadgeBespoke;
 
-                  return (
-                    <tr key={shop.id}>
-                      <td>
-                        <Link href={`/admin/organizations/${shop.id}`} prefetch={false} className={styles.rowLink}>
-                          {shop.name}
-                        </Link>
-                      </td>
-                      <td>
-                        <span className={modeClass}>
-                          {shop.businessMode === 'rtw' ? 'Ready-to-Wear' : shop.businessMode === 'hybrid' ? 'Hybrid' : 'Bespoke'}
-                        </span>
-                      </td>
-                      <td>{shop.ownerEmail || '—'}</td>
-                      <td>
-                        <span className={shop.subscriptionStatus === 'active' ? styles.badgeActive : styles.badgeInactive}>
-                          {shop.subscriptionStatus === 'active' ? 'Active Premium' : shop.subscriptionStatus || 'Free'}
-                        </span>
-                      </td>
-                      <td>{shop.customerCount}</td>
-                      <td>{shop.orderCount}</td>
-                      <td>{formatDate(shop.createdAt)}</td>
-                      <td>
-                        <Link href={`/admin/organizations/${shop.id}`} prefetch={false} className={styles.manageLink}>
-                          <Symbol name="tune" size={12} />
-                          <span>Manage & Overrides</span>
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                    return (
+                      <tr key={shop.id}>
+                        <td>
+                          <Link href={`/admin/organizations/${shop.id}`} prefetch={false} className={styles.rowLink}>
+                            {shop.name}
+                          </Link>
+                        </td>
+                        <td>
+                          <span className={modeClass}>
+                            {shop.businessMode === 'rtw' ? 'Ready-to-Wear' : shop.businessMode === 'hybrid' ? 'Hybrid' : 'Bespoke'}
+                          </span>
+                        </td>
+                        <td className={styles.mutedCell}>{shop.ownerEmail || '—'}</td>
+                        <td>
+                          <span className={shop.subscriptionStatus === 'active' ? styles.badgeActive : styles.badgeInactive}>
+                            {shop.subscriptionStatus === 'active' ? 'Active Premium' : shop.subscriptionStatus || 'Free'}
+                          </span>
+                        </td>
+                        <td className={styles.numCell}>{shop.customerCount}</td>
+                        <td className={styles.numCell}>{shop.orderCount}</td>
+                        <td className={styles.mutedCell}>{formatDate(shop.createdAt)}</td>
+                        <td>
+                          <Link href={`/admin/organizations/${shop.id}`} prefetch={false} className={styles.manageLink}>
+                            <Symbol name="tune" size={12} />
+                            <span>Manage</span>
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Stacked Cards (< 768px) */}
+            <div className={styles.mobileCardList}>
+              {visibleShops.map((shop) => {
+                const modeClass =
+                  shop.businessMode === 'rtw'
+                    ? styles.modeBadgeRtw
+                    : shop.businessMode === 'hybrid'
+                    ? styles.modeBadgeHybrid
+                    : styles.modeBadgeBespoke;
+
+                return (
+                  <Link
+                    key={shop.id}
+                    href={`/admin/organizations/${shop.id}`}
+                    prefetch={false}
+                    className={styles.mobileShopCard}
+                  >
+                    <div className={styles.mobileCardTop}>
+                      <div className={styles.mobileCardTitleWrap}>
+                        <span className={styles.mobileCardTitle}>{shop.name}</span>
+                        <span className={styles.mobileCardEmail}>{shop.ownerEmail || 'No owner email'}</span>
+                      </div>
+                      <span className={shop.subscriptionStatus === 'active' ? styles.badgeActive : styles.badgeInactive}>
+                        {shop.subscriptionStatus === 'active' ? 'Premium' : shop.subscriptionStatus || 'Free'}
+                      </span>
+                    </div>
+                    <div className={styles.mobileCardMetaRow}>
+                      <span className={modeClass}>
+                        {shop.businessMode === 'rtw' ? 'RTW' : shop.businessMode === 'hybrid' ? 'Hybrid' : 'Bespoke'}
+                      </span>
+                      <span className={styles.mobileMetaStat}>{shop.customerCount} clients</span>
+                      <span className={styles.mobileMetaStat}>{shop.orderCount} orders</span>
+                      <span className={styles.mobileMetaStat}>{formatDate(shop.createdAt)}</span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </>
         )}
       </section>
 
@@ -236,95 +334,272 @@ export default async function AdminOverviewPage({
         <SignupChart data={signupSeries} />
       </section>
 
-      {/* ── Affiliate & Partner Performance ── */}
-      <section className={styles.section}>
+      {/* ── Client Tracking Link Usage (Confirmed Real Client Opens) ── */}
+      <section id="client-tracking-usage" className={styles.section}>
         <div className={styles.sectionHeadingRow}>
           <div>
-            <h2 className={styles.sectionHeading}>Affiliate & Referral Partners</h2>
-            <p className={styles.sectionHint}>Top promoters driving workshop registrations</p>
+            <h2 className={styles.sectionHeading}>Client Tracking Link Usage</h2>
+            <p className={styles.sectionHint}>
+              Confirmed customer opens on public order tracking links (excludes preview bots and workshop staff devices)
+            </p>
           </div>
-          <Link href={`${ROUTES.admin}/affiliates`} className={styles.sectionLink}>
-            <span>Manage Affiliate Links</span>
-            <Symbol name="arrow_forward" size={14} />
-          </Link>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <span className={styles.codePill}>
+              {trackingUsage.ordersOpenedCount.toLocaleString()} orders opened
+            </span>
+            <span className={styles.codePill}>
+              {trackingUsage.totalClientOpens.toLocaleString()} total opens
+            </span>
+            <span className={styles.codePill}>
+              {trackingUsage.repeatCheckedOrdersCount.toLocaleString()} repeat-checked (2+)
+            </span>
+            <span className={styles.codePill}>
+              {trackingUsage.opensLast7d.toLocaleString()} active (7d)
+            </span>
+          </div>
         </div>
 
-        {affiliates.length === 0 ? (
-          <p className={styles.empty}>No affiliate partners registered yet.</p>
+        {trackingUsage.ordersOpenedCount === 0 ? (
+          <p className={styles.empty}>No confirmed client tracking link opens recorded yet.</p>
         ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Partner Name</th>
-                  <th>Promo Code</th>
-                  <th>Signups Driven</th>
-                  <th>Paid Conversions</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className={styles.splitGrid}>
+            <div>
+              <h3 className={styles.sectionHint} style={{ fontWeight: 700, marginBottom: '10px' }}>
+                Top Workshops by Client Opens
+              </h3>
+              <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Workshop</th>
+                      <th>Orders Opened</th>
+                      <th>Total Opens</th>
+                      <th>Last Client Visit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trackingUsage.topShops.map((shop) => (
+                      <tr key={shop.shopId}>
+                        <td>
+                          {shop.orgId ? (
+                            <Link href={`${ROUTES.admin}/organizations/${shop.orgId}`} className={styles.sectionLink}>
+                              <strong>{shop.shopName}</strong>
+                            </Link>
+                          ) : (
+                            <strong>{shop.shopName}</strong>
+                          )}
+                        </td>
+                        <td className={styles.numCell}>{shop.ordersOpened.toLocaleString()}</td>
+                        <td className={styles.numCell}><strong>{shop.totalOpens.toLocaleString()}</strong></td>
+                        <td>{shop.lastOpenedAt ? formatDate(shop.lastOpenedAt) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileCardList}>
+                {trackingUsage.topShops.map((shop) => (
+                  <div key={shop.shopId} className={styles.mobileSimpleCard}>
+                    <div className={styles.mobileCardTop}>
+                      {shop.orgId ? (
+                        <Link href={`${ROUTES.admin}/organizations/${shop.orgId}`} className={styles.sectionLink}>
+                          <strong>{shop.shopName}</strong>
+                        </Link>
+                      ) : (
+                        <strong>{shop.shopName}</strong>
+                      )}
+                      <span className={styles.badgeActive}>{shop.totalOpens} opens</span>
+                    </div>
+                    <div className={styles.mobileCardMetaRow}>
+                      <span className={styles.mobileMetaStat}>{shop.ordersOpened} orders opened</span>
+                      <span className={styles.mobileMetaStat}>
+                        {shop.lastOpenedAt ? formatDate(shop.lastOpenedAt) : '—'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className={styles.sectionHint} style={{ fontWeight: 700, marginBottom: '10px' }}>
+                Recent Client Tracking Opens
+              </h3>
+              <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th>Workshop</th>
+                      <th>Stage</th>
+                      <th>Opens</th>
+                      <th>Last Opened</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {trackingUsage.recentOpenedOrders.map((ord) => (
+                      <tr key={ord.orderId}>
+                        <td><strong>{ord.customerName}</strong></td>
+                        <td>
+                          {ord.orgId ? (
+                            <Link href={`${ROUTES.admin}/organizations/${ord.orgId}`} className={styles.sectionLink}>
+                              {ord.shopName}
+                            </Link>
+                          ) : (
+                            ord.shopName
+                          )}
+                        </td>
+                        <td><code className={styles.codePill}>{ord.status}</code></td>
+                        <td className={styles.numCell}><strong>{ord.viewsCount}x</strong></td>
+                        <td>{ord.lastViewedAt ? formatDate(ord.lastViewedAt) : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileCardList}>
+                {trackingUsage.recentOpenedOrders.map((ord) => (
+                  <div key={ord.orderId} className={styles.mobileSimpleCard}>
+                    <div className={styles.mobileCardTop}>
+                      <strong>{ord.customerName}</strong>
+                      <span className={styles.badgeActive}>{ord.viewsCount}x</span>
+                    </div>
+                    <div className={styles.mobileCardMetaRow}>
+                      <span className={styles.mobileMetaStat}>{ord.shopName}</span>
+                      <code className={styles.codePill}>{ord.status}</code>
+                      <span className={styles.mobileMetaStat}>
+                        {ord.lastViewedAt ? formatDate(ord.lastViewedAt) : '—'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ── Secondary Split: Affiliates & Rate-Limit Hotspots ── */}
+      <div className={styles.splitGrid}>
+        <section className={styles.section}>
+          <div className={styles.sectionHeadingRow}>
+            <div>
+              <h2 className={styles.sectionHeading}>Affiliate & Referral Partners</h2>
+              <p className={styles.sectionHint}>Top promoters driving workshop registrations</p>
+            </div>
+            <Link href={`${ROUTES.admin}/affiliates`} className={styles.sectionLink}>
+              <span>Manage Links</span>
+              <Symbol name="arrow_forward" size={14} />
+            </Link>
+          </div>
+
+          {affiliates.length === 0 ? (
+            <p className={styles.empty}>No affiliate partners registered yet.</p>
+          ) : (
+            <>
+              <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Partner</th>
+                      <th>Code</th>
+                      <th>Signups</th>
+                      <th>Paid</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {affiliates.map((a) => (
+                      <tr key={a.id}>
+                        <td><strong>{a.name}</strong></td>
+                        <td><code className={styles.codePill}>{a.code}</code></td>
+                        <td className={styles.numCell}>{a.signups}</td>
+                        <td className={styles.numCell}>{a.premiumConversions}</td>
+                        <td>
+                          <span className={a.active ? styles.badgeActive : styles.badgeInactive}>
+                            {a.active ? 'Active' : 'Paused'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileCardList}>
                 {affiliates.map((a) => (
-                  <tr key={a.id}>
-                    <td><strong>{a.name}</strong></td>
-                    <td>
-                      <code className={styles.codePill}>{a.code}</code>
-                    </td>
-                    <td>{a.signups} shops</td>
-                    <td>{a.premiumConversions} paid</td>
-                    <td>
+                  <div key={a.id} className={styles.mobileSimpleCard}>
+                    <div className={styles.mobileCardTop}>
+                      <strong>{a.name}</strong>
                       <span className={a.active ? styles.badgeActive : styles.badgeInactive}>
                         {a.active ? 'Active' : 'Paused'}
                       </span>
-                    </td>
-                  </tr>
+                    </div>
+                    <div className={styles.mobileCardMetaRow}>
+                      <code className={styles.codePill}>{a.code}</code>
+                      <span className={styles.mobileMetaStat}>{a.signups} shops</span>
+                      <span className={styles.mobileMetaStat}>{a.premiumConversions} paid</span>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              </div>
+            </>
+          )}
+        </section>
 
-      {/* ── Rate-Limit Hotspots (Security & Scraping Defense) ── */}
-      <section className={styles.section}>
-        <div className={styles.sectionHeadingRow}>
-          <div>
-            <h2 className={styles.sectionHeading}>Rate-Limit Hotspots — Last 24 Hours</h2>
-            <p className={styles.sectionHint}>
-              High-frequency request IPs against public lookbook & order-tracking endpoints
-            </p>
+        <section className={styles.section}>
+          <div className={styles.sectionHeadingRow}>
+            <div>
+              <h2 className={styles.sectionHeading}>Rate-Limit Hotspots (24h)</h2>
+              <p className={styles.sectionHint}>
+                High-frequency IPs hitting public lookbook & order-tracking endpoints
+              </p>
+            </div>
+            <Link href={`${ROUTES.admin}/activity`} className={styles.sectionLink}>
+              <span>Audit Logs</span>
+              <Symbol name="arrow_forward" size={14} />
+            </Link>
           </div>
-          <Link href={`${ROUTES.admin}/activity`} className={styles.sectionLink}>
-            <span>View Audit Logs</span>
-            <Symbol name="arrow_forward" size={14} />
-          </Link>
-        </div>
 
-        {hotspots.length === 0 ? (
-          <p className={styles.empty}>Zero abuse or rate-limit violations recorded in the last 24 hours.</p>
-        ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Target Endpoint / Origin Key</th>
-                  <th>Requests (24h Window)</th>
-                </tr>
-              </thead>
-              <tbody>
+          {hotspots.length === 0 ? (
+            <p className={styles.empty}>Zero abuse or rate-limit violations recorded in the last 24 hours.</p>
+          ) : (
+            <>
+              <div className={`${styles.tableWrap} ${styles.desktopOnlyTable}`}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr>
+                      <th>Target Endpoint / Origin Key</th>
+                      <th>Hits (24h)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hotspots.map((h) => (
+                      <tr key={h.key}>
+                        <td><code className={styles.codePill}>{h.key}</code></td>
+                        <td className={styles.numCell}><strong>{h.hits.toLocaleString()}</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className={styles.mobileCardList}>
                 {hotspots.map((h) => (
-                  <tr key={h.key}>
-                    <td>
-                      <code className={styles.codePill}>{h.key}</code>
-                    </td>
-                    <td><strong>{h.hits.toLocaleString()}</strong> hits</td>
-                  </tr>
+                  <div key={h.key} className={styles.mobileSimpleCard}>
+                    <code className={styles.codePill}>{h.key}</code>
+                    <span className={styles.mobileMetaStat}>
+                      <strong>{h.hits.toLocaleString()}</strong> hits
+                    </span>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

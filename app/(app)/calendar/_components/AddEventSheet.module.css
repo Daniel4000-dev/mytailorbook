@@ -1,8 +1,176 @@
-.form {
+/* Elevated Workshop Scheduling Drawer (Light & Dark Mode via CSS Tokens) */
+
+.sheetForm {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--sf-bg-surface, #FFFFFF);
+}
+
+:global([data-theme='dark']) .sheetForm {
+  background: var(--sf-bg-surface, #14141A);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .sheetForm {
+    background: var(--sf-bg-surface, #14141A);
+  }
+}
+
+.scrollBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 20px 24px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 16px 20px 28px;
+}
+
+/* ── 1. Quick Event Category Grid ──────────────── */
+
+.sectionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sectionLabel,
+.cardHeading {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sf-text-tertiary);
+}
+
+.moreTypesBtn {
+  border: none;
+  background: transparent;
+  color: var(--sf-brand-indigo, #4F46E5);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+:global([data-theme='dark']) .moreTypesBtn {
+  color: #818CF8;
+}
+
+.typeGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .typeGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.typeTile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+  background: var(--sf-bg-surface, #FFFFFF);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+:global([data-theme='dark']) .typeTile {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.typeTile:hover {
+  border-color: rgba(79, 70, 229, 0.35);
+  transform: translateY(-1px);
+}
+
+.typeTileActive {
+  border-color: var(--sf-brand-indigo, #4F46E5) !important;
+  background: rgba(79, 70, 229, 0.06) !important;
+  box-shadow: 0 0 0 1.5px rgba(79, 70, 229, 0.22);
+}
+
+:global([data-theme='dark']) .typeTileActive {
+  border-color: #818CF8 !important;
+  background: rgba(99, 102, 241, 0.14) !important;
+}
+
+.typeTileIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--sf-bg-surface-elevated, #F1F5F9);
+  color: var(--sf-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+
+:global([data-theme='dark']) .typeTileIcon {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.typeTileIconActive {
+  background: var(--sf-brand-indigo, #4F46E5) !important;
+  color: #FFFFFF !important;
+}
+
+.typeTileTitle {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+}
+
+.typeTileSub {
+  font-size: 10.5px;
+  color: var(--sf-text-tertiary);
+  line-height: 1.25;
+}
+
+.moreTypesWrap {
+  padding-top: 2px;
+}
+
+/* ── 2. Grouped Architectural Surface Cards ────── */
+
+.surfaceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--sf-bg-surface-elevated, #F8FAFC);
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.07));
+}
+
+:global([data-theme='dark']) .surfaceCard {
+  background: #1B1C26;
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .surfaceCard {
+    background: #1B1C26;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
 }
 
 .field {
@@ -11,104 +179,261 @@
   gap: 6px;
 }
 
+.selectedClientStrip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--sf-bg-surface, #FFFFFF);
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.07));
+}
+
+:global([data-theme='dark']) .selectedClientStrip {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.selectedClientInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.selectedClientName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.selectedClientMeta {
+  font-size: 11.5px;
+  color: var(--sf-text-tertiary);
+}
+
+/* ── 3. Quick Time Presets ─────────────────────── */
+
 .presetsSection {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .presetsLabel {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--sf-text-secondary);
 }
 
 .presetsRow {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+@media (max-width: 480px) {
+  .presetsRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .timeChip {
-  background: var(--sf-bg-surface);
-  border: 1px solid var(--sf-border-default);
-  border-radius: var(--sf-radius-full);
-  padding: 6px 12px;
-  font-size: 12px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.1));
+  background: var(--sf-bg-surface, #FFFFFF);
+  font-family: var(--sf-font-mono);
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--sf-text-primary);
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: all 140ms ease;
+}
+
+:global([data-theme='dark']) .timeChip {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .timeChip:hover {
-  border-color: var(--sf-primary);
-  background: var(--sf-bg-surface-variant);
+  border-color: var(--sf-brand-indigo, #4F46E5);
 }
 
 .timeChipActive {
-  background: var(--sf-primary) !important;
-  border-color: var(--sf-primary) !important;
+  background: var(--sf-brand-indigo, #4F46E5) !important;
+  border-color: var(--sf-brand-indigo, #4F46E5) !important;
   color: #FFFFFF !important;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
 }
 
 .timeRow {
-  display: flex;
-  gap: 12px;
-}
-
-.timeCol {
-  flex: 1;
-}
-
-.noticeToggleLabel {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
-  background: var(--sf-bg-surface-variant);
-  border: 1px solid var(--sf-border-light);
-  border-radius: var(--sf-radius-md);
-  padding: 10px 14px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.noticeCheckbox {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--sf-primary);
-  cursor: pointer;
-}
-
-.noticeToggleText {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--sf-text-primary);
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.cancelBtn {
-  flex: 1;
-  height: 44px !important;
-  border-radius: var(--sf-radius-md) !important;
-}
-
-.submitBtn {
-  flex: 2;
-  height: 44px !important;
-  border-radius: var(--sf-radius-md) !important;
-  font-weight: 600 !important;
 }
 
 @media (max-width: 480px) {
   .timeRow {
-    flex-direction: column;
-    gap: 12px;
+    grid-template-columns: 1fr;
   }
+}
+
+.timeCol {
+  min-width: 0;
+}
+
+/* ── 4. Branded WhatsApp Toggle Card ───────────── */
+
+.whatsappToggleCard {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+  background: var(--sf-bg-surface, #FFFFFF);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+:global([data-theme='dark']) .whatsappToggleCard {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.whatsappToggleActive {
+  border-color: rgba(22, 163, 74, 0.35);
+  background: rgba(22, 163, 74, 0.05) !important;
+}
+
+.whatsappIconBadge {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(22, 163, 74, 0.12);
+  color: #16A34A;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.whatsappTextCol {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.whatsappTitle {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+}
+
+.whatsappSub {
+  font-size: 11px;
+  color: var(--sf-text-tertiary);
+  line-height: 1.3;
+}
+
+.switchTrack {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  transition: background 160ms ease;
+  flex-shrink: 0;
+}
+
+.switchTrackOn {
+  background: #16A34A;
+}
+
+.switchThumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transform: translateX(0);
+  transition: transform 160ms ease;
+}
+
+.switchTrackOn .switchThumb {
+  transform: translateX(16px);
+}
+
+/* ── 5. Sticky Footer Action Bar ───────────────── */
+
+.stickyFooter {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: var(--sf-bg-surface, #FFFFFF);
+  border-top: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.08));
+  flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .stickyFooter {
+  background: var(--sf-bg-surface, #14141A);
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.cancelBtn {
+  flex: 1;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--sf-border-light, rgba(0, 0, 0, 0.12));
+  background: var(--sf-bg-surface-elevated, #F8FAFC);
+  color: var(--sf-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:global([data-theme='dark']) .cancelBtn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.submitBtn {
+  flex: 2;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid rgba(67, 56, 202, 0.35);
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  background: linear-gradient(135deg, #4F46E5 0%, #4338CA 100%);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(67, 56, 202, 0.28);
+  transition: filter 140ms ease, transform 140ms ease;
+}
+
+.submitBtn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.submitBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

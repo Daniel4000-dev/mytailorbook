@@ -1,0 +1,278 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.section {
+  background: var(--sf-bg-surface, #ffffff);
+  border: 1px solid var(--sf-border-subtle, #e2e8f0);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sf-text-primary, #0f172a);
+}
+
+.sectionSub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--sf-text-secondary, #64748b);
+}
+
+.funnelGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .funnelGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.funnelCard {
+  background: var(--sf-bg-subtle, #f8fafc);
+  border: 1px solid var(--sf-border-subtle, #e2e8f0);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.funnelCardWarn {
+  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.funnelCardGood {
+  border-color: rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+.funnelCardDanger {
+  border-color: rgba(239, 68, 68, 0.3);
+  background: rgba(239, 68, 68, 0.05);
+}
+
+.funnelLabel {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sf-text-secondary, #64748b);
+}
+
+.funnelValue {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--sf-text-primary, #0f172a);
+  font-variant-numeric: tabular-nums;
+}
+
+.funnelMeta {
+  font-size: 11.5px;
+  color: var(--sf-text-secondary, #64748b);
+}
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPill {
+  border: 1px solid var(--sf-border-subtle, #cbd5e1);
+  background: transparent;
+  color: var(--sf-text-secondary, #475569);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.filterPillActive {
+  background: #4338ca;
+  border-color: #4338ca;
+  color: #ffffff;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.table th {
+  text-align: left;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sf-text-secondary, #64748b);
+  border-bottom: 1px solid var(--sf-border-subtle, #e2e8f0);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--sf-border-subtle, #f1f5f9);
+  vertical-align: middle;
+  color: var(--sf-text-primary, #0f172a);
+}
+
+.shopLink {
+  font-weight: 700;
+  color: var(--sf-text-primary, #0f172a);
+  text-decoration: none;
+}
+
+.shopLink:hover {
+  color: #4338ca;
+  text-decoration: underline;
+}
+
+.subLine {
+  display: block;
+  font-size: 11.5px;
+  color: var(--sf-text-secondary, #64748b);
+  margin-top: 2px;
+}
+
+.milestonesRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.milestoneChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.14);
+  color: #64748b;
+}
+
+.milestoneChipDone {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badgeStuck {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.badgeActivated,
+.badgeGrowing {
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+}
+
+.badgeSteady {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
+}
+
+.badgeCooling {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.badgeDormant {
+  background: rgba(239, 68, 68, 0.14);
+  color: #b91c1c;
+}
+
+.actionsRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.whatsappBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(37, 211, 102, 0.14);
+  color: #0f7a3e;
+  border: 1px solid rgba(37, 211, 102, 0.35);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.whatsappBtn:hover {
+  background: rgba(37, 211, 102, 0.22);
+}
+
+.nudgeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(67, 56, 202, 0.1);
+  color: #4338ca;
+  border: 1px solid rgba(67, 56, 202, 0.24);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nudgeBtn:hover {
+  background: rgba(67, 56, 202, 0.18);
+}
+
+.emptyBox {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--sf-text-secondary, #64748b);
+  font-size: 13px;
+}

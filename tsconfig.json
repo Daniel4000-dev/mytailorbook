@@ -37,6 +37,12 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "venv",
+    "ios",
+    "android",
+    "out",
+    "playwright-report",
+    "demo-video"
   ]
 }

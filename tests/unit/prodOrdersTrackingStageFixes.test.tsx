@@ -158,8 +158,13 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
       );
 
       // Leading 8 hex chars of 550e8400-... (NOT trailing 55449999)
-      expect(screen.getByText(/Live tracking:.*\/track\/550E8400/i)).toBeTruthy();
+      expect(screen.getByText('#550E8400')).toBeTruthy();
+      expect(screen.getByText('MTB-550E8400')).toBeTruthy();
       expect(screen.queryByText(/55449999/i)).toBeNull();
+      // Receipt card no longer displays live tracking URL, Official bespoke order copy, or Verified badge
+      expect(screen.queryByText(/Live tracking:/i)).toBeNull();
+      expect(screen.queryByText(/Official bespoke order/i)).toBeNull();
+      expect(screen.queryByText(/Verified Bespoke Receipt/i)).toBeNull();
       // Single-garment order details should not contain "(1 of 1)"
       expect(screen.queryByText(/1 of 1/i)).toBeNull();
     });
@@ -181,7 +186,8 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         />
       );
 
-      expect(screen.getByText(/\/track\/ABCDEF12/i)).toBeTruthy();
+      expect(screen.getByText('#ABCDEF12')).toBeTruthy();
+      expect(screen.queryByText(/\/track\//i)).toBeNull();
     });
 
     it('mounts safely with Edge-Case / short non-UUID order ID', () => {
@@ -201,7 +207,8 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         />
       );
 
-      expect(screen.getByText(/\/track\/SHORT1/i)).toBeTruthy();
+      expect(screen.getByText('MTB-SHORT1')).toBeTruthy();
+      expect(screen.queryByText(/\/track\//i)).toBeNull();
     });
   });
 
@@ -352,12 +359,12 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         </ToastProvider>
       );
 
-      expect(screen.getByText('Send Progress Report')).toBeTruthy();
-      expect(screen.getByText('Send Receipt Image')).toBeTruthy();
-      expect(screen.getByText(/Shares the official receipt image with a courteous message/i)).toBeTruthy();
+      expect(screen.getByText('Share Tracking Link')).toBeTruthy();
+      expect(screen.getByText('Share Receipt')).toBeTruthy();
+      expect(screen.getByText(/Shares the official receipt image with the order tracking link/i)).toBeTruthy();
       expect(screen.getByText('Request Client Event Photos')).toBeTruthy();
 
-      const receiptBtn = screen.getByRole('button', { name: /Send Receipt Image/i });
+      const receiptBtn = screen.getByRole('button', { name: /Share Receipt/i });
       fireEvent.click(receiptBtn);
 
       await waitFor(() => {
@@ -366,9 +373,7 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
 
       const shareArg = mockShare.mock.calls[0][0];
       expect(shareArg.files).toHaveLength(1);
-      expect(shareArg.text).toBe(
-        'Hello Chief. Here is your receipt for your order from Crown Tailors for your Senator Suit (Ref #550E). Thank you for your patronage.'
-      );
+      expect(shareArg.text).toMatch(/^You can track your order from here: https?:\/\/.+\/track\/.+/);
       expect(onClose).toHaveBeenCalledTimes(1);
 
       toBlobSpy.mockRestore();
@@ -389,8 +394,8 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
         </ToastProvider>
       );
 
-      expect(screen.getByText('Send Progress Report')).toBeTruthy();
-      expect(screen.queryByText('Send Receipt Image')).toBeNull();
+      expect(screen.getByText('Share Tracking Link')).toBeTruthy();
+      expect(screen.queryByText('Share Receipt')).toBeNull();
     });
 
     it('mounts safely on Edge-Case data (empty customer name, minimal order)', () => {
@@ -423,7 +428,7 @@ describe('Production Hotfix: Duplicate Orders, Tracking Links, Offline Notice & 
       );
 
       expect(screen.getByText('Message Client')).toBeTruthy();
-      expect(screen.getByText('Send Receipt Image')).toBeTruthy();
+      expect(screen.getByText('Share Receipt')).toBeTruthy();
     });
   });
 });

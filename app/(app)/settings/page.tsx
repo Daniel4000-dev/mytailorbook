@@ -23,8 +23,7 @@ import InstagramIcon from '@/components/ui/InstagramIcon/InstagramIcon';
 import WhatsappIcon from '@/components/ui/WhatsappIcon/WhatsappIcon';
 import TiktokIcon from '@/components/ui/TiktokIcon/TiktokIcon';
 import { addBranchAction } from '@/app/actions';
-import { FEATURE_FLAGS } from '@/lib/featureFlags';
-import { PREMIUM_STATUSES } from '@/lib/subscription';
+import { getEffectivePlanLevel, hasBusinessAccess } from '@/lib/subscription';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import { getShopCurrency } from '@/lib/formatters';
@@ -38,6 +37,9 @@ export default function SettingsPage() {
   const searchParams = useSearchParams();
   const { user, isOwner, loading: authLoading, logout } = useAuth();
   const { currentShop, staffMembers, shops, refreshBranches, isLoaded } = useData();
+  const billingShop = (shops ?? []).find((s) => s.isPrimary) ?? currentShop;
+  const effectivePlanLevel = getEffectivePlanLevel(billingShop);
+  const isBusiness = hasBusinessAccess(billingShop);
   const { showToast } = useToast();
   const isDesktop = useIsDesktop();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -249,9 +251,13 @@ export default function SettingsPage() {
     <PageLayout width="narrow" className={styles.pageGrid} header={topBar}>
       {/* ── WhatsApp 'You' Tab Style Executive Hero ── */}
       <section className={styles.heroSection}>
-        {/* Thought Bubble - Live Workshop Heartbeat */}
+        {/* Live Workshop Status Pill */}
         <div className={styles.heroBubble}>
-          <Symbol name="music_note" size={13} className={styles.heroBubbleIcon} />
+          <Symbol
+            name={currentShop?.vacationMode ? 'pause_circle' : 'content_cut'}
+            size={13}
+            className={styles.heroBubbleIcon}
+          />
           <span className={styles.heroBubbleText}>
             {currentShop?.vacationMode
               ? 'Vacation Mode Paused'
@@ -289,6 +295,39 @@ export default function SettingsPage() {
         <div className={styles.heroNameBlock}>
           <div className={styles.heroNameRow}>
             <h1 className={styles.heroShopName}>{currentShop?.name || 'Your Shop'}</h1>
+            {(effectivePlanLevel === 'business' ||
+              billingShop?.subscriptionStatus === 'active' ||
+              billingShop?.subscriptionStatus === 'trialing') && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  fontSize: '10.5px',
+                  fontWeight: 800,
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase',
+                  background:
+                    effectivePlanLevel === 'business'
+                      ? 'linear-gradient(135deg, #0f172a 0%, #312e81 100%)'
+                      : 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)',
+                  color: '#ffffff',
+                  flexShrink: 0,
+                }}
+                title={
+                  effectivePlanLevel === 'business'
+                    ? 'Active Business Plan'
+                    : billingShop?.subscriptionStatus === 'trialing'
+                      ? 'Active Pro Free Trial'
+                      : 'Active Pro Plan'
+                }
+              >
+                <Symbol name="verified" size={11} style={{ color: '#c7d2fe' }} />
+                <span>{effectivePlanLevel === 'business' ? 'BUSINESS' : 'PRO'}</span>
+              </span>
+            )}
             <button
               type="button"
               className={styles.heroGreenBadge}
@@ -319,13 +358,15 @@ export default function SettingsPage() {
             icon="workspace_premium"
             label="Subscriptions"
             subtitle={
-              currentShop?.subscriptionStatus === 'active'
-                ? 'Pro Member · Active Plan'
-                : currentShop?.subscriptionStatus === 'trialing'
-                  ? 'Free Trial Active'
-                  : currentShop?.subscriptionStatus === 'past_due'
-                    ? 'Payment Failed · Update Card'
-                    : 'Free Tier · Tap to Upgrade'
+              effectivePlanLevel === 'business'
+                ? 'Business Member · Active Plan'
+                : billingShop?.subscriptionStatus === 'active'
+                  ? 'Pro Member · Active Plan'
+                  : billingShop?.subscriptionStatus === 'trialing'
+                    ? 'Free Trial Active'
+                    : billingShop?.subscriptionStatus === 'past_due'
+                      ? 'Payment Failed · Update Card'
+                      : 'Free Tier · Tap to Upgrade'
             }
             external
             onClick={() => router.push(ROUTES.settingsBilling)}
@@ -363,10 +404,21 @@ export default function SettingsPage() {
         <div className={styles.groupCard}>
           <SettingsRow
             icon="group"
-            label="Staff &amp; Master Cutters"
-            subtitle={`${activeStaffCount} active workshop members`}
-            meta={!currentShop || !PREMIUM_STATUSES.includes(currentShop.subscriptionStatus) ? <span className={styles.premiumBadge}>Premium</span> : undefined}
+            label="Staff &amp; Team"
+            subtitle={
+              effectivePlanLevel === 'pro'
+                ? `${activeStaffCount} active · Up to 3 staff (+ Owner)`
+                : `${activeStaffCount} active workshop members`
+            }
+            meta={effectivePlanLevel === 'free' ? <span className={styles.premiumBadge}>Pro</span> : undefined}
             onClick={() => router.push(ROUTES.settingsStaff)}
+          />
+          <SettingsRow
+            icon="history"
+            label="Activity Log"
+            subtitle="Anti-theft audit trail of orders, payments &amp; edits"
+            meta={!isBusiness ? <span className={styles.premiumBadge}>Business</span> : undefined}
+            onClick={() => router.push(ROUTES.settingsActivity)}
           />
           <SettingsRow
             icon="verified_user"
@@ -381,27 +433,36 @@ export default function SettingsPage() {
             subtitle="Push alerts and customer status pings"
             onClick={() => router.push('/notifications')}
           />
-          {FEATURE_FLAGS.orgBranchMultiTenancy && (
+          {effectivePlanLevel !== 'free' && (
             <>
-              {shops.map((branch) => (
-                <SettingsRow
-                  key={branch.id}
-                  icon="storefront"
-                  label={branch.name}
-                  subtitle={
-                    branch.isPrimary
-                      ? (branch.address || 'Primary branch')
-                      : (branch.address || 'Branch')
-                  }
-                  meta={branch.isPrimary ? <span className={styles.primaryBadge}>Primary</span> : undefined}
-                  onClick={() => { }}
-                />
-              ))}
+              {isBusiness &&
+                shops.map((branch) => (
+                  <SettingsRow
+                    key={branch.id}
+                    icon="storefront"
+                    label={branch.name}
+                    subtitle={
+                      branch.isPrimary
+                        ? (branch.address || 'Primary branch')
+                        : (branch.address || 'Branch')
+                    }
+                    meta={branch.isPrimary ? <span className={styles.primaryBadge}>Primary</span> : undefined}
+                    onClick={() => { }}
+                  />
+                ))}
               <SettingsRow
-                icon="add"
+                icon="add_business"
                 label="Add Branch"
-                subtitle="Add another physical location"
-                onClick={() => setAddBranchOpen(true)}
+                subtitle="Add another physical workshop location"
+                meta={!isBusiness ? <span className={styles.premiumBadge}>Business</span> : undefined}
+                onClick={() => {
+                  if (!isBusiness) {
+                    showToast('Multiple branches unlock on the Business plan.', 'info');
+                    router.push(ROUTES.settingsBilling);
+                    return;
+                  }
+                  setAddBranchOpen(true);
+                }}
               />
             </>
           )}

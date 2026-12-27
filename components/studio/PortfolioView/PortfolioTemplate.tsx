@@ -69,7 +69,13 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPortfolio }) {
+export default function PortfolioTemplate({
+  portfolio,
+  embedded = false,
+}: {
+  portfolio: PublicPortfolio;
+  embedded?: boolean;
+}) {
   const realShop = portfolio.shop;
   const shop = {
     ...realShop,
@@ -106,7 +112,8 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
   const heroPhoto = outfits[0]?.displayPhotos[0];
   const city = shop.address ? shop.address.split(',').pop()?.trim() : null;
   const whatsappHref = shop.phone ? getWhatsAppLink(shop.phone) : null;
-  const hasStory = Boolean(shop.tagline || shop.bio || shop.foundedYear);
+  const hasBio = Boolean(shop.bio?.trim());
+  const catalogueHref = shop.slug ? `/catalogue/${shop.slug}` : null;
 
   const currentIndex = storyOutfit ? filteredOutfits.findIndex((o) => o.id === storyOutfit.id) : -1;
   const hasNext = currentIndex !== -1 && currentIndex < filteredOutfits.length - 1;
@@ -129,8 +136,14 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
       document.body.style.overflow = 'hidden';
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') setStoryOutfit(null);
-        if (e.key === 'ArrowRight' && hasNext) setStoryOutfit(filteredOutfits[currentIndex + 1]);
-        if (e.key === 'ArrowLeft' && hasPrev) setStoryOutfit(filteredOutfits[currentIndex - 1]);
+        if (e.key === 'ArrowRight' && hasNext) {
+          setStoryOutfit(filteredOutfits[currentIndex + 1]);
+          setSelectedPhotoIndex(0);
+        }
+        if (e.key === 'ArrowLeft' && hasPrev) {
+          setStoryOutfit(filteredOutfits[currentIndex - 1]);
+          setSelectedPhotoIndex(0);
+        }
       };
       window.addEventListener('keydown', handleKeyDown);
 
@@ -181,7 +194,9 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
               <span className={styles.avatarInitial}>{shop.name[0]?.toUpperCase()}</span>
             )}
           </div>
-          <span className={styles.eyebrow}>Bespoke Tailoring{city ? ` · ${city}` : ''}</span>
+          <span className={styles.eyebrow}>
+            Bespoke Tailoring{city ? ` · ${city}` : ''}{shop.foundedYear ? ` · Est. ${shop.foundedYear}` : ''}
+          </span>
           <h1 className={styles.heroName}>{shop.name}</h1>
           {isXpSystemEnabled() && shop.xp !== undefined && shop.xp > 0 && (
             <div className={styles.heroMasterBadge}>
@@ -192,18 +207,31 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
             </div>
           )}
           {shop.tagline && <p className={styles.heroTagline}>{shop.tagline}</p>}
-          {whatsappHref && (
-            <a
-              href={getWhatsAppLink(
-                shop.phone,
-                `Hello ${shop.name}, I am exploring your bespoke portfolio and would like to commission an outfit.`
+          {(whatsappHref || catalogueHref) && (
+            <div className={styles.heroCtaRow}>
+              {whatsappHref && (
+                <a
+                  href={getWhatsAppLink(
+                    shop.phone,
+                    `Hello ${shop.name}, I am exploring your bespoke portfolio and would like to commission an outfit.`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={styles.ctaPrimary}
+                >
+                  <WhatsappIcon size={20} /> Commission on WhatsApp
+                </a>
               )}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${styles.ctaPrimary} ${styles.heroMobileOnly}`}
-            >
-              <WhatsappIcon size={20} /> Commission on WhatsApp
-            </a>
+              {catalogueHref && (
+                <a
+                  href={catalogueHref}
+                  className={styles.heroSecondaryCta}
+                >
+                  <Symbol name="photo_library" size={17} />
+                  <span>Explore Lookbook</span>
+                </a>
+              )}
+            </div>
           )}
         </motion.div>
       </section>
@@ -270,9 +298,11 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
         </motion.section>
 
         {/* 3. Our Story */}
-        {hasStory && (
+        {hasBio && (
           <motion.section className={styles.storySection} {...reveal(0.05)}>
-            <span className={styles.storyEyebrow}>About Our Shop</span>
+            <span className={styles.storyEyebrow}>
+              About Our Shop{shop.foundedYear ? ` · Est. ${shop.foundedYear}` : ''}
+            </span>
             <p className={styles.storyBody}>{shop.bio}</p>
           </motion.section>
         )}
@@ -405,30 +435,38 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
         )}
 
         {/* 7. Direct Bespoke Commission / WhatsApp consultation */}
-        <motion.section className={styles.commissionSection} {...reveal(0.1)}>
-          <div className={styles.commissionCard}>
-            <h2 className={styles.commissionTitle}>Commission Your Bespoke Piece</h2>
-            <p className={styles.commissionSubtitle}>
-              Every bespoke garment begins with a personal conversation. Reach out directly to
-              discuss fabrics, timings, and measurements.
-            </p>
-            {whatsappHref && (
+        {(whatsappHref || catalogueHref) && (
+          <motion.section className={styles.commissionSection} {...reveal(0.1)}>
+            <div className={styles.commissionCard}>
+              <h2 className={styles.commissionTitle}>Commission Your Bespoke Piece</h2>
+              <p className={styles.commissionSubtitle}>
+                Every bespoke garment begins with a personal conversation. Reach out directly to
+                discuss fabrics, timings, and measurements.
+              </p>
               <div className={styles.commissionDirect}>
-                <a
-                  href={getWhatsAppLink(
-                    shop.phone,
-                    `Hello ${shop.name}, I would like to inquire about commissioning a bespoke garment.`
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.ctaPrimary}
-                >
-                  <WhatsappIcon size={20} /> Start Commission on WhatsApp
-                </a>
+                {whatsappHref && (
+                  <a
+                    href={getWhatsAppLink(
+                      shop.phone,
+                      `Hello ${shop.name}, I would like to inquire about commissioning a bespoke garment.`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.ctaPrimary}
+                  >
+                    <WhatsappIcon size={20} /> Start Commission on WhatsApp
+                  </a>
+                )}
+                {catalogueHref && (
+                  <a href={catalogueHref} className={styles.commissionSecondaryBtn}>
+                    <Symbol name="photo_library" size={17} />
+                    <span>Browse Style Lookbook</span>
+                  </a>
+                )}
               </div>
-            )}
-          </div>
-        </motion.section>
+            </div>
+          </motion.section>
+        )}
 
         {!portfolio.isPremium && (
           <footer className={styles.footer}>
@@ -439,8 +477,8 @@ export default function PortfolioTemplate({ portfolio }: { portfolio: PublicPort
         )}
       </div>
 
-      {/* Floating Action Button (WhatsApp) */}
-      {whatsappHref && (
+      {/* Floating Action Button (WhatsApp) — public storefront only, never leaked into embedded studio preview */}
+      {whatsappHref && !embedded && (
         <FixedBottomPortal>
           <a
             href={getWhatsAppLink(

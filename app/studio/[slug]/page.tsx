@@ -22,11 +22,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
   const shopName = portfolio?.shop.name || `${formattedSlug} Tailors`;
-  const completed = portfolio?.stats.completed ?? 148;
+  const completed = portfolio?.stats.completed ?? 0;
 
   const title = `${shopName} — Custom Tailoring`;
-  const description = `See ${shopName}'s finished work — ${completed} garments completed. Chat on WhatsApp to place an order.`;
-  const previewImage = portfolio?.photos[0]?.url || '/images/blog/agbada-ceremonial-amurode.jpg';
+  const description =
+    completed > 0
+      ? `See ${shopName}'s finished work — ${completed} garments completed. Chat on WhatsApp to place an order.`
+      : `Explore ${shopName}'s bespoke collection and chat on WhatsApp to commission your piece.`;
+  const previewImage =
+    portfolio?.outfits?.[0]?.displayPhotos?.[0]?.url ||
+    portfolio?.photos?.[0]?.url ||
+    '/images/blog/agbada-ceremonial-amurode.jpg';
 
   return {
     title,

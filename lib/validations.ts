@@ -12,6 +12,10 @@ export const signupSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   confirmPw: z.string().min(1, 'Please confirm your password'),
+  acceptTerms: z.boolean().refine((val) => val === true, {
+    message: 'Please confirm you are 18+ and agree to our Terms and Privacy Policy',
+  }),
+  marketingOptIn: z.boolean().optional(),
 }).refine((data) => data.password === data.confirmPw, {
   message: "Passwords don't match",
   path: ['confirmPw'],
@@ -57,8 +61,19 @@ export const customerSchema = z.object({
 
 export type CustomerInput = z.infer<typeof customerSchema>;
 
+export const MAX_SHOP_NAME_LENGTH = 60;
+export const MAX_ORDER_AMOUNT = 999_999_999;
+
+export function isValidOrderAmount(value: number): boolean {
+  return Number.isFinite(value) && value >= 0 && value <= MAX_ORDER_AMOUNT;
+}
+
 export const onboardingSchema = z.object({
-  shopName: z.string().min(2, "Shop name is too short"),
+  shopName: z
+    .string()
+    .trim()
+    .min(2, 'Shop name is too short')
+    .max(MAX_SHOP_NAME_LENGTH, `Shop name must be ${MAX_SHOP_NAME_LENGTH} characters or less`),
   name: z.string().optional(),
   goal: z.string().optional(),
   businessMode: z.enum(['bespoke', 'rtw', 'hybrid']),
@@ -67,6 +82,7 @@ export const onboardingSchema = z.object({
   monthlyRevenueTarget: z.number().optional(),
   teamSize: z.string().optional(),
   apprenticeNames: z.string().optional(),
+  marketingOptIn: z.boolean().optional(),
 });
 
 export type OnboardingInput = z.infer<typeof onboardingSchema>;

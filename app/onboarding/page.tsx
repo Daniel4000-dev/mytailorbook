@@ -13,7 +13,7 @@ import { completeOnboarding } from '@/app/auth-actions';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import AuthInput from '@/components/ui/AuthInput/AuthInput';
-import { onboardingSchema, type OnboardingInput } from '@/lib/validations';
+import { MAX_SHOP_NAME_LENGTH, onboardingSchema, type OnboardingInput } from '@/lib/validations';
 import { ROUTES } from '@/lib/routes';
 import { APP_CONFIG } from '@/lib/config';
 import Symbol from '@/components/ui/Symbol/Symbol';
@@ -86,7 +86,7 @@ function getMonogram(name: string): string {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { googleUserInfo, needsOnboarding, loading, refreshProfile } = useAuth();
+  const { googleUserInfo, needsOnboarding, loading, refreshProfile, logout } = useAuth();
   const [apiError, setApiError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -137,6 +137,20 @@ export default function OnboardingPage() {
 
   const [showVision, setShowVision] = useState(false);
   const [confirmedShopName, setConfirmedShopName] = useState('');
+  const [googleTermsAccepted, setGoogleTermsAccepted] = useState(false);
+  const [googleTermsError, setGoogleTermsError] = useState('');
+
+  // If the user already ticked 18+/Terms on /signup before Google OAuth, pre-check it here
+  useEffect(() => {
+    if (!isGoogleAccount || typeof window === 'undefined') return;
+    try {
+      if (sessionStorage.getItem('mtb_terms_accepted') === '1') {
+        setGoogleTermsAccepted(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [isGoogleAccount]);
 
   // Redirect to dashboard if user lands here without needing onboarding
   useEffect(() => {
@@ -177,12 +191,18 @@ export default function OnboardingPage() {
   const onSubmit = async (data: OnboardingInput) => {
     setApiError('');
 
-    // For Google accounts, enforce name locally if required
+    // For Google accounts, enforce name and 18+/Terms consent (covers users who
+    // signed up directly via Google on /login and bypassed /signup)
     if (isGoogleAccount && (!data.name || data.name.trim().length < 2)) {
       setApiError('Please provide a valid full name');
       setStep(2);
       return;
     }
+    if (isGoogleAccount && !googleTermsAccepted) {
+      setGoogleTermsError('Please confirm you are 18+ and agree to our Terms and Privacy Policy');
+      return;
+    }
+    setGoogleTermsError('');
 
     setSubmitting(true);
     try {
@@ -192,7 +212,9 @@ export default function OnboardingPage() {
         isGoogleAccount ? data.name : undefined,
         data.businessMode,
         data.weeklyCapacity,
-        data.rtwSourcingMethod
+        data.rtwSourcingMethod,
+        undefined,
+        isGoogleAccount ? Boolean(data.marketingOptIn) : undefined
       );
 
       if (result?.error) {
@@ -200,6 +222,14 @@ export default function OnboardingPage() {
         return;
       }
 
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('mtb-swr-cache');
+        try {
+          sessionStorage.removeItem('mtb_terms_accepted');
+        } catch {
+          // ignore
+        }
+      }
       await refreshProfile();
       window.location.href = ROUTES.dashboard;
     } catch (err) {
@@ -370,6 +400,7 @@ export default function OnboardingPage() {
                       type="text"
                       label="Shop / Brand Name"
                       placeholder="e.g. Savile Row Tailors"
+                      maxLength={MAX_SHOP_NAME_LENGTH}
                       autoFocus
                       {...register('shopName')}
                       onKeyDown={(e) => {
@@ -379,6 +410,24 @@ export default function OnboardingPage() {
                         }
                       }}
                     />
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginTop: '4px',
+                        fontSize: '11.5px',
+                        color:
+                          watchedShopName.length >= MAX_SHOP_NAME_LENGTH
+                            ? '#b45309'
+                            : 'var(--sf-text-tertiary, #64748b)',
+                      }}
+                    >
+                      <span>Shown on receipts and your public storefront</span>
+                      <span>
+                        {watchedShopName.length}/{MAX_SHOP_NAME_LENGTH}
+                      </span>
+                    </div>
                     {errors.shopName && <div className={styles.errorText}>{errors.shopName.message}</div>}
                   </div>
                 </div>
@@ -610,71 +659,60 @@ export default function OnboardingPage() {
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.22, ease: 'easeOut' }}
               >
-                <h2 className={styles.cardTitle}>Set your workshop focus</h2>
+                <h2 className={styles.cardTitle}>What do you want clients to know you for?</h2>
                 <p className={styles.cardSubtitle}>
-                  Choose the core reputation you want clients to praise you for.
+                  Pick one focus to keep front and center on your dashboard.
                 </p>
 
-                {/* Section A: Studio Reputation / Main Goal */}
-                <div className={styles.sectionBlock}>
-                  <div className={styles.sectionHeader}>
-                    <Symbol name="auto_awesome" size={18} />
-                    <span>What do you want clients to know you for?</span>
-                  </div>
-                  <p className={styles.sectionSubtext}>
-                    Displayed on your daily studio dashboard to keep your team aligned.
-                  </p>
-
-                  <div className={styles.goalGrid}>
-                    {(watchedBusinessMode === 'rtw' ? [
-                      {
-                        val: 'Instant off-the-rack availability',
-                        icon: 'checkroom',
-                        label: 'Always having popular sizes in stock',
-                      },
-                      {
-                        val: 'Fast delivery & instant WhatsApp ordering',
-                        icon: 'bolt',
-                        label: 'Fast delivery & instant WhatsApp ordering',
-                      },
-                      {
-                        val: 'High quality ready-to-wear finishes',
-                        icon: 'verified',
-                        label: 'High quality ready-to-wear finishes',
-                      },
-                      {
-                        val: 'Running a more organised business',
-                        icon: 'storefront',
-                        label: 'Running a more organised retail business',
-                      },
-                    ] : [
-                      {
-                        val: 'Always knowing what is happening with their order',
-                        icon: 'visibility',
-                        label: 'Always knowing what is happening with their order',
-                      },
-                      {
-                        val: 'Keeping my word on delivery dates',
-                        icon: 'schedule',
-                        label: 'Keeping my word on delivery dates',
-                      },
-                      {
-                        val: 'Remembering every customer details',
-                        icon: 'assignment',
-                        label: "Remembering every customer's details",
-                      },
-                      {
-                        val: 'Running a more organised business',
-                        icon: 'storefront',
-                        label: 'Running a more organised business',
-                      },
-                    ]).map((g) => (
+                <div
+                  className={styles.goalGrid}
+                  role="radiogroup"
+                  aria-label="Workshop focus"
+                >
+                  {(watchedBusinessMode === 'rtw' ? [
+                    {
+                      val: 'Instant off-the-rack availability',
+                      label: 'Always having popular sizes in stock',
+                    },
+                    {
+                      val: 'Fast delivery & instant WhatsApp ordering',
+                      label: 'Fast delivery & instant WhatsApp ordering',
+                    },
+                    {
+                      val: 'High quality ready-to-wear finishes',
+                      label: 'High quality ready-to-wear finishes',
+                    },
+                    {
+                      val: 'Running a more organised business',
+                      label: 'Running a more organised retail business',
+                    },
+                  ] : [
+                    {
+                      val: 'Always knowing what is happening with their order',
+                      label: 'Always knowing what is happening with their order',
+                    },
+                    {
+                      val: 'Keeping my word on delivery dates',
+                      label: 'Keeping my word on delivery dates',
+                    },
+                    {
+                      val: 'Remembering every customer details',
+                      label: "Remembering every customer's details",
+                    },
+                    {
+                      val: 'Running a more organised business',
+                      label: 'Running a more organised business',
+                    },
+                  ]).map((g) => {
+                    const isSelected = watchedGoal === g.val;
+                    return (
                       <div
                         key={g.val}
-                        role="button"
+                        role="radio"
+                        aria-checked={isSelected}
                         tabIndex={0}
                         className={`${styles.goalCard} ${
-                          watchedGoal === g.val ? styles.goalCardActive : ''
+                          isSelected ? styles.goalCardActive : ''
                         }`}
                         onClick={() => setValue('goal', g.val, { shouldValidate: true })}
                         onKeyDown={(e) => {
@@ -684,17 +722,111 @@ export default function OnboardingPage() {
                           }
                         }}
                       >
-                        <div className={styles.goalIconBox}>
-                          <Symbol name={g.icon} size={18} />
-                        </div>
                         <span className={styles.goalText}>{g.label}</span>
-                        <div className={styles.checkIndicator}>
-                          {watchedGoal === g.val && <Symbol name="check" size={14} />}
+                        <div
+                          className={`${styles.checkIndicator} ${
+                            isSelected ? styles.checkIndicatorActive : ''
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {isSelected && <Symbol name="check" size={14} />}
                         </div>
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
+
+                {isGoogleAccount && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '14px' }}>
+                    <label
+                      htmlFor="onboarding-accept-terms"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '9px',
+                        cursor: 'pointer',
+                        padding: googleTermsError ? '8px 10px' : '0 2px',
+                        borderRadius: 'var(--sf-radius-sm)',
+                        background: googleTermsError ? 'var(--sf-error-bg, rgba(220, 38, 38, 0.08))' : 'transparent',
+                        border: googleTermsError ? '1px solid var(--sf-error, #dc2626)' : 'none',
+                      }}
+                    >
+                      <input
+                        id="onboarding-accept-terms"
+                        type="checkbox"
+                        checked={googleTermsAccepted}
+                        onChange={(e) => {
+                          setGoogleTermsAccepted(e.target.checked);
+                          if (e.target.checked) setGoogleTermsError('');
+                        }}
+                        style={{
+                          width: '16px',
+                          height: '16px',
+                          marginTop: '2px',
+                          flexShrink: 0,
+                          accentColor: 'var(--sf-brand-primary)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                      <span
+                        style={{
+                          fontSize: '12.5px',
+                          lineHeight: 1.45,
+                          color: 'var(--sf-text-secondary)',
+                        }}
+                      >
+                        I confirm I am at least 18 years old and agree to the{' '}
+                        <a href={ROUTES.terms} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--sf-brand-primary)', fontWeight: 700, textDecoration: 'underline' }}>
+                          Terms of Service
+                        </a>{' '}
+                        and{' '}
+                        <a href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--sf-brand-primary)', fontWeight: 700, textDecoration: 'underline' }}>
+                          Privacy Policy
+                        </a>
+                        <span style={{ color: 'var(--sf-error)', fontWeight: 700 }} aria-hidden="true"> *</span>
+                      </span>
+                    </label>
+                    {googleTermsError && (
+                      <div role="alert" style={{ color: 'var(--sf-error)', fontSize: '12px', paddingLeft: '2px' }}>
+                        {googleTermsError}
+                      </div>
+                    )}
+
+                    <label
+                      htmlFor="onboarding-marketing-opt-in"
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '9px',
+                        padding: '0 2px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        id="onboarding-marketing-opt-in"
+                        type="checkbox"
+                        style={{
+                          width: '16px',
+                          height: '16px',
+                          marginTop: '2px',
+                          flexShrink: 0,
+                          accentColor: 'var(--sf-brand-primary)',
+                          cursor: 'pointer',
+                        }}
+                        {...register('marketingOptIn')}
+                      />
+                      <span
+                        style={{
+                          fontSize: '12.5px',
+                          lineHeight: 1.45,
+                          color: 'var(--sf-text-tertiary, var(--sf-text-secondary))',
+                        }}
+                      >
+                        Send me product updates and tailoring tips (optional)
+                      </span>
+                    </label>
+                  </div>
+                )}
 
                 <div className={styles.actionsRow}>
                   <button
@@ -728,6 +860,32 @@ export default function OnboardingPage() {
             )}
           </AnimatePresence>
         </form>
+        <div
+          style={{
+            marginTop: '18px',
+            textAlign: 'center',
+            fontSize: '13px',
+            color: 'var(--sf-text-secondary, #64748B)',
+          }}
+        >
+          {googleUserInfo?.email ? `Signed in as ${googleUserInfo.email} · ` : ''}
+          <button
+            type="button"
+            onClick={() => logout()}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              color: 'var(--sf-brand-indigo, #4338CA)',
+              fontWeight: 600,
+              fontSize: '13px',
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            Use a different account
+          </button>
+        </div>
       </div>
     </div>
   );

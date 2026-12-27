@@ -135,7 +135,8 @@ export const ROUTES = {
   resetPassword: '/reset-password',
   /** Server route handler — email links AND the Google OAuth redirect both
    *  land here (see app/auth/confirm/route.ts). */
-  authConfirm: (next?: string) => (next ? `/auth/confirm?next=${next}` : '/auth/confirm'),
+  authConfirm: (next?: string) =>
+    next ? `/auth/confirm?next=${next.includes('?') ? encodeURIComponent(next) : next}` : '/auth/confirm',
 
   // ---- Authenticated app (app.<domain>) ----
   dashboard: '/dashboard',
@@ -145,6 +146,10 @@ export const ROUTES = {
     `/customers/${toCustomerSlug(customerOrId)}`,
   orderNew: '/orders/new',
   orderNewForCustomer: (customerId: string) => `/orders/new?customer=${customerId}`,
+  orderRepeat: (order: Pick<Order, 'id' | 'customerId'>) =>
+    order.customerId
+      ? `/orders/new?customer=${order.customerId}&repeatOrder=${order.id}`
+      : `/orders/new?repeatOrder=${order.id}`,
   /** No bare /orders page exists — this is a prefix-only entry (used by
    *  APP_PREFIXES below) so /orders/new and any future /orders/[id] stay
    *  grouped as one auth/domain rule in proxy.ts. */
@@ -154,10 +159,10 @@ export const ROUTES = {
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => `/production/${toOrderSlug(orderOrId)}`,
   catalogues: '/catalogues',
   catalogueDetail: (catalogueOrId: string | (Pick<StyleCatalogue, 'id'> & { title?: string | null })) =>
@@ -175,6 +180,7 @@ export const ROUTES = {
   quotes: '/quotes',
   stock: '/stock', // New RTW Stock / POS route
   reports: '/reports', // Standalone Financial Intelligence & Margin Telemetry
+  health: '/health', // Shop Health & Silent Leaks Diagnosis
   reconciliation: '/reconciliation',
   notes: '/notes',
   calendar: '/calendar',
@@ -210,37 +216,37 @@ export const ROUTES = {
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => `/track/${toOrderSlug(orderOrId, { publicToken: true })}`,
   publicTrackUrl: (
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => getCanonicalPublicUrl(ROUTES.track(orderOrId)),
   receipt: (
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => `/receipt/${toOrderSlug(orderOrId, { publicToken: true })}`,
   publicReceiptUrl: (
     orderOrId:
       | string
       | (Pick<Order, 'id'> & {
-          customerName?: string | null;
-          styleName?: string | null;
-          orderDetails?: string | null;
-        })
+        customerName?: string | null;
+        styleName?: string | null;
+        orderDetails?: string | null;
+      })
   ) => getCanonicalPublicUrl(ROUTES.receipt(orderOrId)),
 
   // ---- Public tenant content (bare domain, indexed) ----
@@ -291,7 +297,7 @@ export function isPublicPath(pathname: string) {
  *  what lives at app.<domain> once the two are split by hostname. Auth
  *  pages count as app-side even though they're unauthenticated, since
  *  they're part of getting into the app, not marketing content. */
-export const APP_PREFIXES = [ROUTES.dashboard, ROUTES.customers, ROUTES.ordersPrefix, ROUTES.production, ROUTES.catalogues, ROUTES.settings, ROUTES.styles, ROUTES.notifications, ROUTES.onboarding, ROUTES.portfolio, ROUTES.fabrics, ROUTES.collections, ROUTES.inventory, ROUTES.quotes, ROUTES.stock, ROUTES.reports, ROUTES.reconciliation, ROUTES.notes, ROUTES.calendar, ROUTES.circle, ROUTES.admin, '/auth'];
+export const APP_PREFIXES = [ROUTES.dashboard, ROUTES.customers, ROUTES.ordersPrefix, ROUTES.production, ROUTES.catalogues, ROUTES.settings, ROUTES.styles, ROUTES.notifications, ROUTES.onboarding, ROUTES.portfolio, ROUTES.fabrics, ROUTES.collections, ROUTES.inventory, ROUTES.quotes, ROUTES.stock, ROUTES.reports, ROUTES.health, ROUTES.reconciliation, ROUTES.notes, ROUTES.calendar, ROUTES.circle, ROUTES.admin, '/auth'];
 
 export function isAppPath(pathname: string) {
   if ((AUTH_PAGES as readonly string[]).includes(pathname)) return true;
@@ -325,6 +331,7 @@ export const SEARCH_DISALLOW = [
   ROUTES.quotes,
   ROUTES.stock,
   ROUTES.reports,
+  ROUTES.health,
   ROUTES.reconciliation,
   ROUTES.notes,
   ROUTES.calendar,

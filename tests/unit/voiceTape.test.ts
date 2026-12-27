@@ -179,6 +179,25 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
       expect(results[3]).toMatchObject({ matchedKey: 'sleeveLength', value: '25' });
     });
 
+    it('matches clear English AND accented/homophone mishearings strictly without misattributing filler words', () => {
+      const activeKeys = ['neck', 'shoulder', 'chest', 'sleeveLength', 'waist', 'trouserLength', 'hips', 'thigh', 'ankle'];
+      // Clear standard English always works
+      expect(parseVoiceTapeSpeech('waist 36', activeKeys)).toMatchObject({ matchedKey: 'waist', value: '36' });
+      expect(parseVoiceTapeSpeech('shoulder 18 point 2', activeKeys)).toMatchObject({ matchedKey: 'shoulder', value: '18.2' });
+      expect(parseVoiceTapeSpeech('chest forty to', activeKeys)).toMatchObject({ matchedKey: 'chest', value: '42' });
+      expect(parseVoiceTapeSpeech('hips thirty ate', activeKeys)).toMatchObject({ matchedKey: 'hips', value: '38' });
+      // Local/accented mishearings work accurately
+      expect(parseVoiceTapeSpeech('waste 36', activeKeys)).toMatchObject({ matchedKey: 'waist', value: '36' });
+      expect(parseVoiceTapeSpeech('sleep 25 and have', activeKeys)).toMatchObject({ matchedKey: 'sleeveLength', value: '25.5' });
+      expect(parseVoiceTapeSpeech('soldier 18.5', activeKeys)).toMatchObject({ matchedKey: 'shoulder', value: '18.5' });
+      expect(parseVoiceTapeSpeech('uncle 14', activeKeys)).toMatchObject({ matchedKey: 'ankle', value: '14' });
+      expect(parseVoiceTapeSpeech('traza 42', activeKeys)).toMatchObject({ matchedKey: 'trouserLength', value: '42' });
+      // Common filler words & off-list chatter are STRICTLY ignored (zero wrong attribution!)
+      expect(parseVoiceTapeSpeech('next 24', activeKeys)).toBeNull();
+      expect(parseVoiceTapeSpeech('need 20', activeKeys)).toBeNull();
+      expect(parseVoiceTapeSpeech('bring me 20 yards of lace', activeKeys)).toBeNull();
+    });
+
     it('preserves decimals when speech recognizer appends trailing periods or unit words', () => {
       expect(parseSpokenNumber('42.5.')).toBe(42.5);
       expect(parseSpokenNumber('18.5 inches')).toBe(18.5);
@@ -192,11 +211,9 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
   });
 
   describe('VoiceTapeHUD Component Mount & Integration Tests', () => {
-    it('Rich Data State: tapping the mic button or the bar toggles listening; undo and stepper work', () => {
+    it('Rich Data State: tapping the mic button or the bar toggles listening and undo works without rendering extra stepper clutter', () => {
       const onToggle = vi.fn();
       const onUndo = vi.fn();
-      const onNudge = vi.fn();
-      const onNext = vi.fn();
 
       render(
         React.createElement(VoiceTapeHUD, {
@@ -205,28 +222,27 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
           lastCapture: { key: 'chest', label: 'Chest', value: '42' },
           onUndoLastCapture: onUndo,
           activePoint: { key: 'waist', label: 'Waist', value: '36' },
-          onNudgeActive: onNudge,
-          onNextActive: onNext,
+          onNudgeActive: vi.fn(),
+          onNextActive: vi.fn(),
           isSupported: true,
           interimTranscript: 'waist 36',
         })
       );
 
-      expect(screen.getByText('Voice Tape Active')).toBeDefined();
+      expect(screen.getByText('Listening for Measurements')).toBeDefined();
       expect(screen.getByText(/Listening: "waist 36"/)).toBeDefined();
       expect(screen.getByText(/Chest: 42/)).toBeDefined();
 
-      fireEvent.click(screen.getByText('Voice Tape Active'));
+      fireEvent.click(screen.getByText('Listening for Measurements'));
       expect(onToggle).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByLabelText('Stop Voice Tape'));
+      fireEvent.click(screen.getByLabelText('Stop Listening'));
       expect(onToggle).toHaveBeenCalledTimes(2);
 
       fireEvent.click(screen.getByText('Undo'));
       expect(onUndo).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByLabelText('Increase by half inch'));
-      expect(onNudge).toHaveBeenCalledWith(0.5);
-      fireEvent.click(screen.getByLabelText('Next measurement point'));
-      expect(onNext).toHaveBeenCalledTimes(1);
+      // Extra measurement stepper bar should NOT render when active
+      expect(screen.queryByLabelText('Increase by half inch')).toBeNull();
+      expect(screen.queryByLabelText('Next measurement point')).toBeNull();
     });
 
     it('Edge-Case State: shows the real error and never renders a keyboard dictation box', () => {
@@ -247,7 +263,7 @@ describe('Voice Tape Parser (Nigerian Market Terminology)', () => {
       expect(screen.queryByLabelText('Voice dictation measurement input')).toBeNull();
       expect(screen.queryByText('Apply')).toBeNull();
 
-      fireEvent.click(screen.getByLabelText('Start Voice Tape Dictation'));
+      fireEvent.click(screen.getByLabelText('Start Speaking Measurements'));
       expect(onToggle).toHaveBeenCalledTimes(1);
     });
   });

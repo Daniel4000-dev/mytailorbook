@@ -8,7 +8,7 @@ import MoneyInput from '@/components/ui/MoneyInput/MoneyInput';
 import Select from '@/components/ui/Select/Select';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import type { Payment, PaymentMethod } from '@/lib/types';
-import { addPayment, getOrderPayments } from '@/app/actions/order_payments';
+import { addPayment, deletePaymentAction, getOrderPayments } from '@/app/actions/order_payments';
 import { updateCustomerWallet } from '@/app/actions/customers';
 import { toggleOrderReminderMuteAction } from '@/app/actions';
 import styles from '../page.module.css';
@@ -21,6 +21,8 @@ interface OrderPaymentsProps {
   initialAmountPaid: number;
   currency?: string;
   initialMuteBalance?: boolean;
+  defaultOpen?: boolean;
+  canVoidPayments?: boolean;
   onPaymentAdded: (newTotalPaid: number) => void;
   onMuteToggled?: (muted: boolean) => void;
 }
@@ -33,10 +35,12 @@ export default function OrderPayments({
   initialAmountPaid,
   currency,
   initialMuteBalance,
+  defaultOpen = false,
+  canVoidPayments = true,
   onPaymentAdded,
   onMuteToggled,
 }: OrderPaymentsProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,8 +56,14 @@ export default function OrderPayments({
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('transfer');
   const [note, setNote] = useState('');
+  const [confirmVoidId, setConfirmVoidId] = useState<string | null>(null);
+  const [voidingId, setVoidingId] = useState<string | null>(null);
 
-  const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0) || initialAmountPaid;
+  const [paymentsLoaded, setPaymentsLoaded] = useState(false);
+  const paymentsSum = payments.reduce((sum, p) => sum + p.amount, 0);
+  const totalPaid = paymentsLoaded && payments.length > 0
+    ? Math.max(paymentsSum, initialAmountPaid)
+    : initialAmountPaid;
   const balance = Math.max(0, totalBill - totalPaid);
 
   async function handleToggleMute(e: React.MouseEvent) {
@@ -77,10 +87,10 @@ export default function OrderPayments({
   }
 
   useEffect(() => {
-    if (isOpen && payments.length === 0) {
+    if (isOpen) {
       loadPayments();
     }
-  }, [isOpen]);
+  }, [isOpen, initialAmountPaid]);
 
   async function loadPayments() {
     setLoading(true);
@@ -89,6 +99,7 @@ export default function OrderPayments({
       showToast(error, 'error');
     } else if (data) {
       setPayments(data);
+      setPaymentsLoaded(true);
     }
     setLoading(false);
   }
@@ -104,10 +115,13 @@ export default function OrderPayments({
       return;
     }
 
-    // Calculate overpayment (only for non-store-credit methods)
-    const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0) + initialAmountPaid;
-    const balance = Math.max(0, totalBill - totalPaid);
-    const overpayment = (method !== 'store_credit' && numAmount > balance) ? numAmount - balance : 0;
+    // Calculate overpayment (only for non-store-credit methods) using the same
+    // single source of truth as the displayed balance (never double-counting initialAmountPaid).
+    const currentTotalPaid = paymentsLoaded && payments.length > 0
+      ? Math.max(payments.reduce((sum, p) => sum + p.amount, 0), initialAmountPaid)
+      : initialAmountPaid;
+    const currentBalance = Math.max(0, totalBill - currentTotalPaid);
+    const overpayment = (method !== 'store_credit' && numAmount > currentBalance) ? numAmount - currentBalance : 0;
 
     submittingRef.current = true;
     setIsSubmitting(true);
@@ -136,11 +150,17 @@ export default function OrderPayments({
       }
 
       if (data) {
+        const hadNoPriorRows = payments.length === 0;
         const newPayments = [data, ...payments];
         setPayments(newPayments);
+        setPaymentsLoaded(true);
         setAmount('');
         setNote('');
-        const newTotal = newPayments.reduce((sum, p) => sum + p.amount, 0);
+        const ledgerTotal = newPayments.reduce((sum, p) => sum + p.amount, 0);
+        // Preserve legacy/offline deposit if no prior payment rows existed yet
+        const newTotal = hadNoPriorRows && initialAmountPaid > 0
+          ? initialAmountPaid + numAmount
+          : Math.max(ledgerTotal, initialAmountPaid + numAmount);
         onPaymentAdded(newTotal);
         if (overpayment <= 0) {
           showToast('Payment logged successfully', 'success');
@@ -152,14 +172,39 @@ export default function OrderPayments({
     }
   }
 
+  async function handleVoidPayment(payment: Payment) {
+    if (voidingId) return;
+    setVoidingId(payment.id);
+    try {
+      const res = await deletePaymentAction(payment.id);
+      if (!res.success) {
+        showToast(res.error || 'Could not void payment', 'error');
+        return;
+      }
+      if (res.refundedMethod === 'store_credit' && res.refundedAmount && res.refundedAmount > 0) {
+        await updateCustomerWallet(customerId, res.refundedAmount);
+      }
+      setPayments((prev) => prev.filter((item) => item.id !== payment.id));
+      setConfirmVoidId(null);
+      if (typeof res.updatedDepositPaid === 'number') {
+        onPaymentAdded(res.updatedDepositPaid);
+      }
+      showToast('Payment voided — order balance updated', 'success');
+    } catch {
+      showToast('Failed to void payment', 'error');
+    } finally {
+      setVoidingId(null);
+    }
+  }
+
   return (
     <section className={`${styles.card} ${styles.gaPayment}`}>
-      <div 
+      <div
         style={{ cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
         onClick={() => setIsOpen(!isOpen)}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Payment Ledger</h3>
+          <h3 className={styles.sectionTitle} style={{ margin: 0 }}>Money In</h3>
           {isMuted && (
             <span
               style={{
@@ -232,8 +277,26 @@ export default function OrderPayments({
 
           {balance > 0 && (
             <form onSubmit={handleAddPayment} className={styles.payForm}>
-              <label className={styles.capsLabel}>Log New Payment</label>
-              
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '8px' }}>
+                <label className={styles.capsLabel} style={{ margin: 0 }}>Log New Payment</label>
+                <button
+                  type="button"
+                  onClick={() => setAmount(String(balance))}
+                  style={{
+                    border: '1px solid var(--sf-border-light, #e5e7eb)',
+                    borderRadius: '999px',
+                    padding: '3px 10px',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    background: 'var(--sf-bg-surface-elevated, #f3f4f6)',
+                    color: 'var(--sf-brand-primary, #1b365d)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Full Balance ({formatCurrency(balance, currency)})
+                </button>
+              </div>
+
               <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                 <div style={{ flex: 1 }}>
                   <MoneyInput
@@ -282,7 +345,7 @@ export default function OrderPayments({
 
           <div className={styles.payHistory}>
             <span className={styles.capsLabel}>Payment History</span>
-            
+
             {loading ? (
               <div style={{ padding: '20px', textAlign: 'center', color: 'var(--sf-text-tertiary)', fontSize: '13px' }}>
                 Loading payments...
@@ -293,15 +356,74 @@ export default function OrderPayments({
               </div>
             ) : (
               payments.map(p => (
-                <div key={p.id} className={styles.payHistoryRow} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--sf-border-light)' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <div key={p.id} className={styles.payHistoryRow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '8px 0', borderBottom: '1px solid var(--sf-border-light)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                     <span style={{ fontSize: '14px', fontWeight: 500 }}>{p.method.replace('_', ' ')}</span>
                     {p.reference_note && <span style={{ fontSize: '12px', color: 'var(--sf-text-tertiary)' }}>{p.reference_note}</span>}
                     <span className={styles.payHistoryMeta} style={{ marginTop: '2px' }}>{formatDate(p.date)}</span>
                   </div>
-                  <span className={styles.payHistoryAmount} style={{ color: 'var(--sf-success)' }}>
-                    +{formatCurrency(p.amount, currency)}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                    <span className={styles.payHistoryAmount} style={{ color: 'var(--sf-success)' }}>
+                      +{formatCurrency(p.amount, currency)}
+                    </span>
+                    {canVoidPayments && (confirmVoidId === p.id ? (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleVoidPayment(p)}
+                          disabled={voidingId === p.id}
+                          style={{
+                            border: 'none',
+                            borderRadius: '6px',
+                            padding: '3px 8px',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            background: '#dc2626',
+                            color: '#ffffff',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {voidingId === p.id ? 'Voiding...' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmVoidId(null)}
+                          disabled={voidingId === p.id}
+                          style={{
+                            border: '1px solid var(--sf-border-light, #e5e7eb)',
+                            borderRadius: '6px',
+                            padding: '3px 7px',
+                            fontSize: '11px',
+                            fontWeight: 600,
+                            background: 'transparent',
+                            color: 'var(--sf-text-secondary)',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmVoidId(p.id)}
+                        aria-label={`Void ${formatCurrency(p.amount, currency)} payment`}
+                        title="Void mistyped payment"
+                        style={{
+                          border: '1px solid var(--sf-border-light, #e5e7eb)',
+                          borderRadius: '6px',
+                          padding: '2px 7px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          background: 'transparent',
+                          color: 'var(--sf-text-tertiary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Void
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ))
             )}

@@ -15,16 +15,18 @@ export default function ProductionPage() {
   return (
     <PageLayout
       header={
-        <TopBar
-          title="Production Board"
-          subtitle="From first cut to final stitch."
-          showLogo
-          rightAction={
-            <div className={styles.headerActions}>
-              <NotificationBell />
-            </div>
-          }
-        />
+        <div className={styles.mobileHeader}>
+          <TopBar
+            title="Production Board"
+            subtitle="From first cut to final stitch."
+            showLogo
+            rightAction={
+              <div className={styles.headerActions}>
+                <NotificationBell />
+              </div>
+            }
+          />
+        </div>
       }
     >
       <div className={styles.boardWrapper}>

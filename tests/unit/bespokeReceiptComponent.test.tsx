@@ -141,9 +141,13 @@ describe('Bespoke Receipt & OPay Styling Suite', () => {
       expect(screen.getByText('Payment History')).toBeDefined();
       expect(screen.getByText('Recorded by Master Tailor Chidi')).toBeDefined();
 
-      // Verify platform dual branding
+      // Verify clean MyStitchBook brand footer with real logo and no tracking/verified clutter
       expect(screen.getByText('MyStitchBook')).toBeDefined();
-      expect(screen.getByText('Verified Bespoke Receipt')).toBeDefined();
+      const brandImg = screen.getByAltText('MyStitchBook') as HTMLImageElement;
+      expect(brandImg.getAttribute('src')).toBe('/images/logo.png');
+      expect(screen.queryByText('Verified Bespoke Receipt')).toBeNull();
+      expect(screen.queryByText(/Official bespoke order/i)).toBeNull();
+      expect(screen.queryByText(/Live tracking:/i)).toBeNull();
     });
 
     it('mounts and renders gracefully under Sparse / Minimal Data state', () => {

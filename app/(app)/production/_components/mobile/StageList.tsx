@@ -38,6 +38,8 @@ interface StageListProps {
 /** Stage filter pills, then vertical stage-by-stage sections of compact
  *  cards — the mobile production view. Each card carries its own Move
  *  Back/Move to X footer buttons in place of desktop's drag-and-drop. */
+const SWIPE_HINT_STORAGE_KEY = 'mtb_dismissed_prod_swipe_hint_v1';
+
 export default function StageList({
   stageFilter,
   setStageFilter,
@@ -61,6 +63,23 @@ export default function StageList({
   isFiltered,
 }: StageListProps) {
   const [collapsedStages, setCollapsedStages] = useState<Record<string, boolean>>({});
+  const [showSwipeHint, setShowSwipeHint] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(SWIPE_HINT_STORAGE_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const dismissSwipeHint = () => {
+    setShowSwipeHint(false);
+    try {
+      window.localStorage.setItem(SWIPE_HINT_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const toggleStageCollapse = (status: OrderStatus) => {
     setCollapsedStages((prev) => ({
@@ -101,6 +120,47 @@ export default function StageList({
           })}
         </div>
       </div>
+
+      {showSwipeHint && hasAnyVisible && (
+        <div
+          role="note"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            margin: '8px 0 10px',
+            padding: '8px 12px',
+            borderRadius: '12px',
+            background: 'rgba(67, 56, 202, 0.08)',
+            border: '1px solid rgba(67, 56, 202, 0.16)',
+            fontSize: '12px',
+            color: 'var(--sf-text-secondary)',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', lineHeight: 1.35 }}>
+            <Symbol name="arrow_forward" size={14} style={{ color: '#4338CA', flexShrink: 0 }} />
+            <span>Tip: Swipe right on any order card to move it forward, or swipe left to move it back.</span>
+          </span>
+          <button
+            type="button"
+            onClick={dismissSwipeHint}
+            aria-label="Dismiss swipe tip"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#4338CA',
+              fontSize: '12px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              flexShrink: 0,
+              padding: '2px 6px',
+            }}
+          >
+            Got it
+          </button>
+        </div>
+      )}
 
       {!hasAnyVisible ? (
         <div className={styles.workshopEmptyContainer}>

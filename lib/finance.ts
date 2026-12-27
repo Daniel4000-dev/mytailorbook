@@ -90,6 +90,38 @@ export function computeOrderCashCollectedInRange(
   return collectedInRange;
 }
 
+export interface OrderCashSplit {
+  total: number;
+  fromPeriodOrders: number;
+  fromEarlierOrders: number;
+}
+
+/**
+ * Splits cash collected for a single order within [fromMs, toMs) into:
+ * - `fromPeriodOrders`: cash from orders created inside [fromMs, toMs)
+ * - `fromEarlierOrders`: balances collected inside [fromMs, toMs) on orders booked before `fromMs`
+ */
+export function computeOrderCashSplitInRange(
+  order: LedgerOrderLike,
+  orderPayments: LedgerPaymentLike[] = [],
+  fromMs?: number,
+  toMs?: number
+): OrderCashSplit {
+  const total = computeOrderCashCollectedInRange(order, orderPayments, fromMs, toMs);
+  if (total <= 0) {
+    return { total: 0, fromPeriodOrders: 0, fromEarlierOrders: 0 };
+  }
+  if (fromMs === undefined) {
+    return { total, fromPeriodOrders: total, fromEarlierOrders: 0 };
+  }
+  const createdRaw = order.createdAt || order.created_at;
+  const createdMs = createdRaw ? new Date(createdRaw).getTime() : null;
+  if (createdMs !== null && !Number.isNaN(createdMs) && createdMs < fromMs) {
+    return { total, fromPeriodOrders: 0, fromEarlierOrders: total };
+  }
+  return { total, fromPeriodOrders: total, fromEarlierOrders: 0 };
+}
+
 export interface ReceivablesSummary {
   totalOutstanding: number;
   deliveredDebt: number;

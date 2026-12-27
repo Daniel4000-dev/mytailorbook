@@ -5,6 +5,7 @@ import { isValidAnatomy, getMeasurementFingerprint } from '@/lib/validations/ana
 import { createAtelierNotification } from '@/lib/notifications';
 import { getTierForXp, isXpSystemEnabled } from '@/lib/xp';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
+import { hasActiveProAccess } from '@/lib/subscription';
 
 export async function POST(req: Request) {
   const xpEnabled = isXpSystemEnabled();
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
 
     const { data: shop } = await admin
       .from('shops')
-      .select('id, name, subscription_status, streak_current, streak_best, streak_last_counted_at, streak_freezes, work_days, vacation_mode, xp, daily_quests, buddy_shop_id, buddy_streak_count, buddy_last_active_at, referred_by_shop_id, referral_reward_claimed, business_mode')
+      .select('id, name, subscription_status, trial_ends_at, current_period_end, grace_expires_at, paystack_subscription_code, streak_current, streak_best, streak_last_counted_at, streak_freezes, work_days, vacation_mode, xp, daily_quests, buddy_shop_id, buddy_streak_count, buddy_last_active_at, referred_by_shop_id, referral_reward_claimed, business_mode')
       .eq('id', profile.shop_id)
       .single();
 
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
     // -------------------------------------------------------------
     // 2. Premium 2x Multiplier
     // -------------------------------------------------------------
-    const isPremium = shop.subscription_status === 'active' || shop.subscription_status === 'trialing';
+    const isPremium = hasActiveProAccess(shop);
     let earnedXp = xpEnabled ? (isPremium ? baseReward * 2 : baseReward) : 0;
 
     // -------------------------------------------------------------

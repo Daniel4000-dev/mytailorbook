@@ -18,6 +18,12 @@
   height: auto;
 }
 
+@media (max-width: 639px) {
+  .sewingMachineSvg {
+    width: 54px;
+  }
+}
+
 .brandTitle {
   display: flex;
   justify-content: center;
@@ -257,4 +263,69 @@
 
 .googleIcon {
   flex-shrink: 0;
+}
+
+.consentGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0 2px;
+}
+
+.consentRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.consentCheckbox {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--sf-accent-emerald);
+  cursor: pointer;
+}
+
+.consentText {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sf-text-secondary);
+  font-family: var(--sf-font-body);
+}
+
+.consentTextMuted {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--sf-text-tertiary, var(--sf-text-secondary));
+  font-family: var(--sf-font-body);
+}
+
+.consentLink {
+  color: var(--sf-accent-emerald);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.requiredMark {
+  color: var(--sf-error);
+  font-weight: 700;
+}
+
+.consentRowError {
+  padding: 8px 10px;
+  margin: -4px -10px 0;
+  border-radius: var(--sf-radius-sm);
+  background: var(--sf-error-bg, rgba(220, 38, 38, 0.08));
+  border: 1px solid var(--sf-error, #dc2626);
+  animation: consentShake 0.28s ease;
+}
+
+@keyframes consentShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
 }

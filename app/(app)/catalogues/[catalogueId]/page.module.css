@@ -26,7 +26,14 @@
 
 @media (min-width: 1024px) {
   .content {
-    padding: var(--sf-space-lg) var(--sf-space-lg) var(--sf-space-2xl);
+    max-width: var(--sf-desktop-max-width, 1640px);
+    margin: 0 auto;
+    padding: 24px var(--sf-desktop-gutter, 28px) 64px;
+    gap: 20px;
+  }
+
+  .albumHeaderCard {
+    padding: 22px 28px;
   }
 }
 
@@ -216,6 +223,20 @@
   grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 14px;
   width: 100%;
+}
+
+@media (min-width: 1280px) {
+  .masonryGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .masonryGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 20px;
+  }
 }
 
 @media (max-width: 1024px) {

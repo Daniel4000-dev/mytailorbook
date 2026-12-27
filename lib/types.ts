@@ -92,6 +92,7 @@ export interface Shop {
   paystackSubscriptionCode?: string;
   subscriptionPlan?: string;
   subscriptionStatus: 'free' | 'trialing' | 'active' | 'past_due' | 'canceled' | 'paused';
+  currentPeriodEnd?: string;
   /** Set when subscription is paused by user (1 to 3 months) */
   subscriptionPausedAt?: string;
   subscriptionPauseEndsAt?: string;
@@ -208,7 +209,15 @@ export interface OrderComment {
 
 export type Priority = 'normal' | 'urgent' | 'rush';
 
-export type AtelierCraftRole = 'cutter' | 'tailor' | 'apprentice' | 'finisher' | 'embroiderer' | 'general';
+export type AtelierCraftRole =
+  | 'cutter'
+  | 'tailor'
+  | 'apprentice'
+  | 'finisher'
+  | 'embroiderer'
+  | 'front_desk'
+  | 'storekeeper'
+  | 'general';
 
 export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
   cutter: 'Master Cutter',
@@ -216,6 +225,8 @@ export const CRAFT_ROLE_LABELS: Record<AtelierCraftRole, string> = {
   apprentice: 'Apprentice / Trainee',
   finisher: 'Finisher / Presser',
   embroiderer: 'Embroiderer',
+  front_desk: 'Front Desk / Client Coordinator',
+  storekeeper: 'Storekeeper / Inventory',
   general: 'Workshop Staff',
 };
 
@@ -246,6 +257,8 @@ export interface User {
   avatarUrl?: string;
   payrollType?: 'piece_rate' | 'percentage' | 'salary' | 'none';
   payrollAmount?: number;
+  marketingOptIn?: boolean;
+  marketingOptInAt?: string;
   createdAt: string;
 }
 
@@ -278,6 +291,7 @@ export interface Measurements {
   frontLength?: number;
   backLength?: number;
   shirtLength?: number;
+  kaftanLength?: number;
   dressLength?: number;
   gownLength?: number;
   trouserLength?: number;
@@ -450,6 +464,7 @@ export interface InventoryItem {
   quantity: number;
   unit: string;
   lowStockThreshold?: number;
+  imageUrl?: string;
   /** True when inventory item is consigned by an external designer/artisan */
   isConsignment?: boolean;
   consignorName?: string;
@@ -635,6 +650,8 @@ export interface NavItem {
   rtwOnly?: boolean;
   /** Only show in Bespoke or Hybrid mode */
   bespokeOnly?: boolean;
+  /** Only show once the shop has enough orders & clients for Shop Health diagnostics */
+  requiresHealthData?: boolean;
   /** Rendered as this item's `data-tour-id` on both BottomNav and
    *  SidebarMenu's matching link, so AppTour (components/system/AppTour)
    *  can find and spotlight the real on-screen element regardless of

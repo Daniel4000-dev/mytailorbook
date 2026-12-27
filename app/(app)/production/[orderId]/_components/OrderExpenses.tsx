@@ -25,7 +25,7 @@ export default function OrderExpenses({ orderId, shopId, totalBill, currency }: 
 
   return (
     <ExpenseLoggerCard
-      title="Cost & Profit Calculator"
+      title="Money Out"
       shopId={shopId}
       orderId={orderId}
       currency={currency}
@@ -33,7 +33,7 @@ export default function OrderExpenses({ orderId, shopId, totalBill, currency }: 
       categoryOptions={ORDER_CATEGORIES}
       descriptionPlaceholder="e.g. Guinea Brocade 5 yards"
       addButtonLabel="Add"
-      sectionSubheading="Expense Breakdown"
+      sectionSubheading="Money Out Breakdown"
       emptyText="No expenses logged for this order yet."
       successToast="Expense added"
       loadExpenses={loadExpenses}
@@ -51,11 +51,11 @@ export default function OrderExpenses({ orderId, shopId, totalBill, currency }: 
         return (
           <div className={styles.payRows}>
             <div className={styles.payRow}>
-              <span className={styles.payLabel}>Total Order Value</span>
+              <span className={styles.payLabel}>Order Bill</span>
               <span className={styles.payValue}>{formatCurrency(totalBill, currency)}</span>
             </div>
             <div className={styles.payRow}>
-              <span className={styles.payLabel}>Total Costs Logged</span>
+              <span className={styles.payLabel}>Total Money Out</span>
               <span className={styles.payValueAccent}>-{formatCurrency(totalExpenses, currency)}</span>
             </div>
             <div className={styles.payRowTotal}>
