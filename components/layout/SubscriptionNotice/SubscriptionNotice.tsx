@@ -397,25 +397,25 @@ export function SubscriptionPastDueBanner() {
             </p>
           </div>
 
-          <div className={styles.actions}>
+          <div className={styles.modalActions}>
+            <Button
+              variant="secondary"
+              size="md"
+              className={styles.modalActionBtn}
+              onClick={handleDismissModal}
+            >
+              Cancel
+            </Button>
             {isOwner && (
               <Button
                 variant="primary"
-                size="lg"
-                fullWidth
+                size="md"
+                className={styles.modalActionBtn}
                 onClick={handleGoToBilling}
               >
                 Renew Now
               </Button>
             )}
-            <Button
-              variant="secondary"
-              size="lg"
-              fullWidth
-              onClick={handleDismissModal}
-            >
-              Cancel
-            </Button>
           </div>
         </div>
       </div>
@@ -443,13 +443,13 @@ export function SubscriptionPastDueBanner() {
             </p>
           </div>
           {isOwner && (
-            <button
-              type="button"
-              className={`${styles.bannerAction} ${styles.bannerActionSubtle}`}
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => router.push(ROUTES.settingsBilling)}
             >
               Manage Pause
-            </button>
+            </Button>
           )}
         </div>
       </div>
