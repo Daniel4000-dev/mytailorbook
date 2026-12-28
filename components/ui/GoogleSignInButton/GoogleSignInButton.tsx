@@ -196,7 +196,7 @@ export default function GoogleSignInButton({
         size: 'large',
         text: mode === 'signup' ? 'signup_with' : 'signin_with',
         shape: 'rectangular',
-        logo_alignment: 'left',
+        logo_alignment: 'center',
         width: buttonWidth,
       });
       setGisReady(true);

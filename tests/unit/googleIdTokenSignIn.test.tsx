@@ -101,6 +101,7 @@ describe('Google Identity Services ID-Token Sign-In Integration', () => {
     const initArg = mockInitialize.mock.calls[0][0];
     expect(initArg.client_id).toBe('12345-test.apps.googleusercontent.com');
     expect(initArg.ux_mode).toBe('popup');
+    expect(mockRenderButton.mock.calls[0][1].logo_alignment).toBe('center');
 
     await act(async () => {
       await capturedCallback?.({ credential: 'header.payload.signature-token' });
