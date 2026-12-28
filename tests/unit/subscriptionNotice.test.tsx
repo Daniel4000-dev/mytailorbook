@@ -130,26 +130,16 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
 
       render(<TestAppShellHarness />);
 
-      expect(screen.getByTestId('subscription-expiry-screen')).toBeTruthy();
-      expect(screen.getByText('Your Pro subscription has ended')).toBeTruthy();
-      expect(screen.getByText(/Lagos Bespoke House's/)).toBeTruthy();
-      expect(screen.getByText(/15 bespoke \+ 30 rack pieces \/ month free/i)).toBeTruthy();
-
-      fireEvent.click(screen.getByRole('button', { name: 'Renew Pro Plan' }));
-      expect(mockPush).toHaveBeenCalledWith('/settings/billing');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Continue on Free Plan' }));
+      // Owners are never blocked by a full-screen takeover so they can always use Free features
       expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
       expect(screen.getByTestId('app-content')).toBeTruthy();
 
       const expectedState = getSubscriptionNoticeState(expiredShop);
       expect(expectedState.kind).toBe('expired');
-      if (expectedState.kind === 'expired') {
-        expect(window.localStorage.getItem(expectedState.ackKey)).toBe('1');
-      }
     });
 
-    it('shows persistent past-due banner during 3-day grace window and navigates owner to billing', () => {
+    it('shows session-scoped past-due modal (without top banner) during 3-day grace window and navigates owner to billing', () => {
+      window.sessionStorage.clear();
       const futureGrace = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
       const pastDueShop: Partial<Shop> = {
         id: 'shop-grace-1',
@@ -168,12 +158,14 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
       render(<TestAppShellHarness />);
 
       expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
-      const banner = screen.getByTestId('subscription-past-due-banner');
-      expect(banner.textContent).toMatch(/Renewal payment failed/i);
-      expect(banner.textContent).toMatch(/2 days left/i);
+      expect(screen.queryByTestId('subscription-past-due-banner')).toBeNull();
+      const modal = screen.getByTestId('subscription-past-due-modal');
+      expect(modal.textContent).toMatch(/Renewal payment failed/i);
+      expect(modal.textContent).toMatch(/2 days remaining before Free plan/i);
 
       fireEvent.click(screen.getByRole('button', { name: 'Renew Now' }));
       expect(mockPush).toHaveBeenCalledWith('/settings/billing');
+      expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
     });
 
     it('shows calm paused banner during paid-through pause window without blocking Pro access', () => {
@@ -223,14 +215,16 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
 
       render(<TestAppShellHarness />);
 
-      const screenEl = screen.getByTestId('subscription-expiry-screen');
-      expect(screenEl.textContent).toMatch(/Your Pro subscription is paused/i);
-      expect(screenEl.textContent).toMatch(/catalogue photos and albums remain 100% protected/i);
-      expect(screen.getByRole('button', { name: 'Resume Pro Plan' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Continue on Free Plan' })).toBeTruthy();
+      expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
+      expect(screen.getByTestId('app-content')).toBeTruthy();
+      const state = getSubscriptionNoticeState(activelyPausedShop);
+      expect(state.kind).toBe('expired');
+      if (state.kind === 'expired') {
+        expect(state.reason).toBe('paused');
+      }
     });
 
-    it('shows trial-ended copy when free trial expires without conversion', () => {
+    it('classifies trial-ended state without blocking owners from Free features', () => {
       const trialEndedShop: Partial<Shop> = {
         id: 'shop-trial-1',
         name: 'Abuja Stitch Room',
@@ -248,9 +242,13 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
 
       render(<TestAppShellHarness />);
 
-      expect(screen.getByText('Your free trial has ended')).toBeTruthy();
-      expect(screen.getByText(/30 rack pieces sold \/ month free/i)).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Subscribe to Pro' })).toBeTruthy();
+      expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
+      expect(screen.getByTestId('app-content')).toBeTruthy();
+      const state = getSubscriptionNoticeState(trialEndedShop);
+      expect(state.kind).toBe('expired');
+      if (state.kind === 'expired') {
+        expect(state.reason).toBe('trial_ended');
+      }
     });
   });
 
@@ -289,9 +287,8 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
 
       render(<TestAppShellHarness />);
 
-      expect(screen.getByTestId('subscription-expiry-screen')).toBeTruthy();
-      expect(screen.getByText('Your Pro subscription has ended')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Resubscribe to Pro' })).toBeTruthy();
+      expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
+      expect(screen.getByTestId('app-content')).toBeTruthy();
     });
 
     it('locks non-owner staff on expired shops without a Continue on Free Plan button', () => {
@@ -349,12 +346,16 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
 
       render(<TestAppShellHarness />);
 
-      const screenEl = screen.getByTestId('subscription-expiry-screen');
-      expect(screenEl.textContent).not.toMatch(/Invalid Date/i);
-      expect(screenEl.textContent).toMatch(/15 bespoke commissions \/ month free/i);
+      expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
+      expect(screen.getByTestId('app-content')).toBeTruthy();
+      const state = getSubscriptionNoticeState(corruptedShop);
+      expect(state.kind).toBe('expired');
+      if (state.kind === 'expired') {
+        expect(state.freeLimitDescription).toMatch(/15 bespoke commissions \/ month free/i);
+      }
     });
 
-    it('recovers gracefully when localStorage throws SecurityError on read and write', () => {
+    it('recovers gracefully when sessionStorage throws SecurityError on read and write', () => {
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('SecurityError');
       });
@@ -362,27 +363,29 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
         throw new Error('QuotaExceededError');
       });
 
-      const expiredShop: Partial<Shop> = {
+      const pastDueShop: Partial<Shop> = {
         id: 'shop-storage-1',
         name: 'Private Mode Shop',
         isPrimary: true,
-        subscriptionStatus: 'canceled',
+        subscriptionStatus: 'past_due',
+        graceExpiresAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
       };
       mockDataState = {
         ...mockDataState,
-        currentShop: expiredShop,
-        shops: [expiredShop],
+        currentShop: pastDueShop,
+        shops: [pastDueShop],
       };
 
       render(<TestAppShellHarness />);
-      expect(screen.getByTestId('subscription-expiry-screen')).toBeTruthy();
+      expect(screen.getByTestId('subscription-past-due-modal')).toBeTruthy();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Continue on Free Plan' }));
-      expect(screen.queryByTestId('subscription-expiry-screen')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
       expect(screen.getByTestId('app-content')).toBeTruthy();
     });
 
     it('resolves billing state from the primary org shop when viewing a secondary branch', () => {
+      window.sessionStorage.clear();
       const primaryShop: Partial<Shop> = {
         id: 'shop-primary',
         name: 'HQ Workshop',
@@ -404,8 +407,9 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
 
       render(<TestAppShellHarness />);
 
-      expect(screen.getByTestId('subscription-past-due-banner')).toBeTruthy();
-      expect(screen.getByTestId('subscription-past-due-banner').textContent).toMatch(/1 day left/i);
+      expect(screen.queryByTestId('subscription-past-due-banner')).toBeNull();
+      expect(screen.getByTestId('subscription-past-due-modal')).toBeTruthy();
+      expect(screen.getByTestId('subscription-past-due-modal').textContent).toMatch(/1 day remaining/i);
     });
 
     it('never blocks owners on /settings/billing, while still blocking staff on /settings/billing', () => {

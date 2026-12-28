@@ -258,3 +258,45 @@
     padding: 7px 14px;
   }
 }
+
+/* ── Past-Due Daily Confirmation Modal ─────────────────────── */
+
+.modalBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(10, 9, 16, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modalCard {
+  width: 100%;
+  max-width: 440px;
+  background: var(--sf-bg-surface);
+  border: 1px solid var(--sf-border-medium);
+  border-radius: var(--sf-radius-xl);
+  box-shadow: var(--sf-shadow-xl);
+  padding: 26px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  text-align: center;
+}
+
+.modalCountdown {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  padding: 6px 14px;
+  border-radius: var(--sf-radius-full);
+  background: var(--sf-error-bg, rgba(220, 38, 38, 0.1));
+  color: var(--sf-error, #DC2626);
+  font-size: var(--sf-text-xs);
+  font-weight: var(--sf-weight-bold);
+  letter-spacing: 0.02em;
+}

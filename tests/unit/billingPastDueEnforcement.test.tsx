@@ -160,11 +160,22 @@ describe('Billing Past-Due Banner & 3-Day Grace Enforcement', () => {
       graceExpiresAt: updatePayload.grace_expires_at,
     };
 
+    window.sessionStorage.clear();
     render(<SubscriptionPastDueBanner />);
-    const banner = screen.getByTestId('subscription-past-due-banner');
-    expect(banner.textContent).toMatch(/Renewal payment failed\. You have 3 days left/i);
+    expect(screen.queryByTestId('subscription-past-due-banner')).toBeNull();
+    const modal = screen.getByTestId('subscription-past-due-modal');
+    expect(modal.textContent).toMatch(/3 days remaining before Free plan/i);
     fireEvent.click(screen.getByRole('button', { name: /Renew Now/i }));
     expect(mockPush).toHaveBeenCalledWith('/settings/billing');
+    expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
+
+    // Closing and reopening the app (new session) shows the modal again until Cancel is clicked
+    cleanup();
+    window.sessionStorage.clear();
+    render(<SubscriptionPastDueBanner />);
+    expect(screen.getByTestId('subscription-past-due-modal')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Cancel/i }));
+    expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
   });
 
   it('State 2 (Sparse / Retry Failure): preserves original 3-day grace_expires_at on subsequent Paystack retries', async () => {

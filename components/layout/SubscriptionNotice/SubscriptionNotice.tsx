@@ -14,19 +14,28 @@ import Button from '@/components/ui/Button/Button';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import styles from './SubscriptionNotice.module.css';
 
-function readAckFromStorage(ackKey: string): boolean {
+function writeAckToStorage(ackKey: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ackKey, '1');
+  } catch {
+    // Private browsing or storage quota errors must never block dismissal.
+  }
+}
+
+function readSessionAck(ackKey: string): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return window.localStorage.getItem(ackKey) === '1';
+    return window.sessionStorage.getItem(ackKey) === '1';
   } catch {
     return false;
   }
 }
 
-function writeAckToStorage(ackKey: string): void {
+function writeSessionAck(ackKey: string): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(ackKey, '1');
+    window.sessionStorage.setItem(ackKey, '1');
   } catch {
     // Private browsing or storage quota errors must never block dismissal.
   }
@@ -99,11 +108,9 @@ function getOwnerExpiryCopy(
 }
 
 export function useSubscriptionExpiryGate() {
-  const pathname = usePathname();
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
   const { currentShop, shops, isLoaded, refreshShop, refreshBranches } = useData();
-  const [ackedKeys, setAckedKeys] = useState<Record<string, boolean>>({});
 
   const billingShop = useMemo(
     () => (shops ?? []).find((s) => s.isPrimary) ?? currentShop,
@@ -116,20 +123,10 @@ export function useSubscriptionExpiryGate() {
   );
 
   const isOwner = user?.role === 'OrgAdmin';
-  const isOnBillingPage = pathname === ROUTES.settingsBilling;
-
-  // Only the workshop owner (OrgAdmin) can acknowledge and continue on the Free
-  // tier. Team/staff seats are a Pro feature, so staff remain locked until the
-  // workshop owner renews or resumes the subscription.
-  const isOwnerAcknowledged =
-    isOwner && notice.kind === 'expired'
-      ? Boolean(ackedKeys[notice.ackKey] || readAckFromStorage(notice.ackKey))
-      : false;
 
   const handleContinueFree = useCallback(() => {
     if (!isOwner || notice.kind !== 'expired') return;
     writeAckToStorage(notice.ackKey);
-    setAckedKeys((prev) => ({ ...prev, [notice.ackKey]: true }));
   }, [isOwner, notice]);
 
   const handleRenew = useCallback(() => {
@@ -141,12 +138,15 @@ export function useSubscriptionExpiryGate() {
     refreshShop();
   }, [refreshBranches, refreshShop]);
 
+  // Full-screen blocking NEVER takes over for workshop owners (OrgAdmin),
+  // because Free users always have access to Free features. Only non-owner
+  // team/staff seats (a Pro-only feature) remain locked when Pro expires.
   const shouldBlock =
     isLoaded &&
     !authLoading &&
     Boolean(user) &&
     notice.kind === 'expired' &&
-    (!isOwner || (!isOnBillingPage && !isOwnerAcknowledged));
+    !isOwner;
 
   return {
     shouldBlock,
@@ -329,6 +329,7 @@ export function SubscriptionPastDueBanner() {
   const router = useRouter();
   const { user } = useAuth();
   const { currentShop, shops, isLoaded } = useData();
+  const [dismissedModalKey, setDismissedModalKey] = useState<string | null>(null);
 
   const billingShop = useMemo(
     () => (shops ?? []).find((s) => s.isPrimary) ?? currentShop,
@@ -348,32 +349,74 @@ export function SubscriptionPastDueBanner() {
 
   if (notice.kind === 'past_due') {
     const daysText = `${notice.daysLeft} day${notice.daysLeft === 1 ? '' : 's'}`;
+    const modalAckKey = `mtb_past_due_modal_session_${billingShop?.id || 'org'}_${notice.daysLeft}`;
+    const isModalDismissed =
+      dismissedModalKey === modalAckKey || readSessionAck(modalAckKey);
+
+    if (isModalDismissed) {
+      return null;
+    }
+
+    const handleDismissModal = () => {
+      writeSessionAck(modalAckKey);
+      setDismissedModalKey(modalAckKey);
+    };
+
+    const handleGoToBilling = () => {
+      writeSessionAck(modalAckKey);
+      setDismissedModalKey(modalAckKey);
+      router.push(ROUTES.settingsBilling);
+    };
+
     return (
       <div
-        className={`${styles.banner} ${styles.bannerUrgent}`}
-        role="alert"
-        data-testid="subscription-past-due-banner"
+        className={styles.modalBackdrop}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="past-due-modal-title"
+        data-testid="subscription-past-due-modal"
       >
-        <div className={styles.bannerInner}>
-          <div className={styles.bannerContent}>
-            <span className={styles.bannerIcon}>
-              <Symbol name="credit_card_off" size={18} />
+        <div className={styles.modalCard}>
+          <div className={styles.brandRow}>
+            <div className={styles.iconBadge}>
+              <Symbol name="credit_card_off" size={28} />
+            </div>
+            <span className={styles.modalCountdown}>
+              {daysText} remaining before Free plan
             </span>
-            <p className={styles.bannerText}>
+          </div>
+
+          <div className={styles.header}>
+            <h2 id="past-due-modal-title" className={styles.title}>
+              Renewal payment failed
+            </h2>
+            <p className={styles.subtitle}>
               {isOwner
-                ? `Renewal payment failed. You have ${daysText} left before your plan switches to Free.`
-                : `Workshop renewal payment failed (${daysText} left before team access pauses). Please notify your workshop owner.`}
+                ? `We couldn't charge your card on file for your Pro subscription. Please update your payment method within ${daysText} to avoid reverting to the Free plan.`
+                : `Your workshop's renewal payment failed. Team access will pause in ${daysText} unless the workshop owner updates billing.`}
             </p>
           </div>
-          {isOwner && (
-            <button
-              type="button"
-              className={styles.bannerAction}
-              onClick={() => router.push(ROUTES.settingsBilling)}
+
+          <div className={styles.actions}>
+            {isOwner && (
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={handleGoToBilling}
+              >
+                Renew Now
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="lg"
+              fullWidth
+              onClick={handleDismissModal}
             >
-              Renew Now
-            </button>
-          )}
+              Cancel
+            </Button>
+          </div>
         </div>
       </div>
     );

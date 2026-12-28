@@ -82,7 +82,7 @@ export default function ShopControlsCard({
   const [overridePlan, setOverridePlan] = useState<'free' | 'pro' | 'business'>(
     shop.subscriptionPlan === 'business' ? 'business' : shop.subscriptionPlan === 'pro' ? 'pro' : 'free'
   );
-  const [overrideGraceDays, setOverrideGraceDays] = useState(7);
+  const [overrideGraceDays, setOverrideGraceDays] = useState(3);
 
   // Profile & storefront editor state
   const [profileName, setProfileName] = useState(shop.name || '');
@@ -161,7 +161,7 @@ export default function ShopControlsCard({
         orgId,
         status: overrideStatus,
         plan: overridePlan,
-        graceDays: overrideStatus === 'past_due' ? Number(overrideGraceDays) || 7 : undefined,
+        graceDays: overrideStatus === 'past_due' ? Number(overrideGraceDays) || 3 : undefined,
         reason: `Admin set status to ${overrideStatus}`,
       });
       setBanner({
