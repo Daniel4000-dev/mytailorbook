@@ -1,8 +1,10 @@
 #!/bin/sh
 # -----------------------------------------------------------------------------
-# Pre-Push CI Pipeline Hook
-# Last line of defense before code leaves the local machine.
-# Runs full unit tests and Next.js build matching Vercel's deployment build.
+# Fast Affected-Only Pre-Push Hook (Optimized for Local Dev)
+# 1. Pre-execution static integrity guard (~0.1s)
+# 2. ESLint on JS/TS files changed in commits being pushed (~3-5s)
+# 3. Vitest related tests for changed files (~10-45s)
+# Full 105-file `npm run test` and `npm run build` run in GitHub Actions / Vercel.
 # -----------------------------------------------------------------------------
 
 set -e
@@ -10,8 +12,23 @@ set -e
 # 0. Pre-execution static integrity guard (blocks pushing any injected payload files)
 sh scripts/security-integrity-check.sh
 
-echo "Running Pre-Push test suite (npm run test)..."
-npm run test
+# Determine base ref to diff commits being pushed
+BASE_REF="origin/staging"
+if ! git rev-parse --verify "$BASE_REF" >/dev/null 2>&1; then
+  BASE_REF="HEAD~1"
+fi
 
-echo "Running Pre-Push CI build check (npm run build)..."
-npm run build
+CHANGED_CODE=$(git diff --name-only --diff-filter=ACMR "$BASE_REF"...HEAD 2>/dev/null | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' || true)
+
+if [ -z "$CHANGED_CODE" ]; then
+  echo "No JS/TS files changed since $BASE_REF — skipping lint and related tests."
+  exit 0
+fi
+
+echo "Running Pre-Push ESLint on changed files..."
+npx eslint --no-warn-ignored $CHANGED_CODE
+
+echo "Running Pre-Push related tests (vitest related)..."
+npx vitest related --run --passWithNoTests $CHANGED_CODE
+
+echo "Pre-Push checks passed!"
