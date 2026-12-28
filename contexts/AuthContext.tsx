@@ -41,6 +41,11 @@ interface AuthContextValue {
     marketingOptIn?: boolean
   ) => Promise<{ needsEmailConfirmation: boolean }>;
   signInWithGoogle: () => Promise<void>;
+  signInWithGoogleIdToken: (
+    idToken: string,
+    nonce?: string,
+    marketingOptIn?: boolean
+  ) => Promise<{ hasProfile: boolean }>;
   logout: () => void;
   resetPassword: (email: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -338,6 +343,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Browser navigates away to Google here — nothing else to do client-side.
   }, [supabase]);
 
+  const signInWithGoogleIdToken = useCallback(
+    async (idToken: string, nonce?: string, marketingOptIn?: boolean): Promise<{ hasProfile: boolean }> => {
+      if (!idToken || typeof idToken !== 'string') {
+        throw new Error('Missing Google sign-in token. Please try again.');
+      }
+      setLoading(true);
+      try {
+        const { data, error } = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: idToken,
+          ...(nonce ? { nonce } : {}),
+        });
+        if (error) {
+          throw new Error(formatUserFriendlyError(error, 'Could not sign in with Google. Please try again.'));
+        }
+
+        if (marketingOptIn && data.user) {
+          await supabase.auth
+            .updateUser({
+              data: {
+                marketing_opt_in: true,
+                marketing_opt_in_at: new Date().toISOString(),
+              },
+            })
+            .catch(() => undefined);
+        }
+
+        let hasProfile = false;
+        if (data.user) {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('id')
+            .eq('id', data.user.id)
+            .maybeSingle();
+          hasProfile = Boolean(profile);
+        }
+
+        await syncFromSession(data.session, 'SIGNED_IN');
+        return { hasProfile };
+      } finally {
+        setLoading(false);
+      }
+    },
+    [supabase, syncFromSession]
+  );
+
   const logout = useCallback(async () => {
     // Flip this first — the layout swaps to a full-screen overlay the
     // instant this is set, so the frame where `user`/shop data clears to
@@ -398,12 +449,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       signup,
       signInWithGoogle,
+      signInWithGoogleIdToken,
       logout,
       resetPassword,
       refreshProfile,
       updateAvatar,
     }),
-    [user, loading, needsOnboarding, googleUserInfo, isLoggingOut, login, signup, signInWithGoogle, logout, resetPassword, refreshProfile, updateAvatar]
+    [user, loading, needsOnboarding, googleUserInfo, isLoggingOut, login, signup, signInWithGoogle, signInWithGoogleIdToken, logout, resetPassword, refreshProfile, updateAvatar]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
