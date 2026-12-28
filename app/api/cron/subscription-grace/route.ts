@@ -52,6 +52,7 @@ export async function GET(request: NextRequest) {
   ).toISOString();
 
   let remindedUpcoming = 0;
+  let overdueRenewalsFlagged = 0;
   let remindedPastDue = 0;
   let remindedCanceled = 0;
   let demoted = 0;
@@ -64,6 +65,12 @@ export async function GET(request: NextRequest) {
   const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim() || '';
   const billingEnv = getBillingEnv();
   const CONVERSION_ENABLED = process.env.SUBSCRIPTION_CONVERSION_ENABLED === 'true';
+  // In live mode, also include legacy/migrated shops whose paystack_environment is NULL
+  // so overdue subscriptions from an older Paystack account still enter 3-day grace and revert to Free.
+  const envFilter =
+    billingEnv === 'live'
+      ? 'paystack_environment.eq.live,paystack_environment.is.null'
+      : 'paystack_environment.eq.test';
 
   // 0a. Recover any active trials whose ₦50 refund failed halfway
   const { data: failedRefundTrials } = await admin
@@ -352,12 +359,62 @@ export async function GET(request: NextRequest) {
     remindedUpcoming++;
   }
 
+  // 1b. Overdue active renewals (current_period_end > 24h in the past without a renewal charge)
+  // Catches missed Paystack webhooks or subscriptions left behind on a previous Paystack account:
+  // moves them to past_due with a 3-day grace banner, after which Section 3 reverts them to Free.
+  const overdueCutoffIso = new Date(now.getTime() - DAY_MS).toISOString();
+  const { data: overdueActive } = await admin
+    .from('shops')
+    .select('id')
+    .eq('subscription_status', 'active')
+    .or(envFilter)
+    .not('paystack_subscription_code', 'is', null)
+    .not('current_period_end', 'is', null)
+    .lte('current_period_end', overdueCutoffIso);
+
+  for (const shop of overdueActive || []) {
+    const graceEndIso = new Date(now.getTime() + GRACE_PERIOD_MS).toISOString();
+    const { data: updated } = await admin
+      .from('shops')
+      .update({
+        subscription_status: 'past_due',
+        grace_expires_at: graceEndIso,
+        last_billing_reminder_sent_at: now.toISOString(),
+      })
+      .eq('id', shop.id)
+      .eq('subscription_status', 'active')
+      .select('id')
+      .maybeSingle();
+
+    if (!updated) continue;
+
+    await recordSubscriptionEvent(admin, {
+      shopId: shop.id,
+      eventType: 'renewal_payment_overdue',
+      status: 'past_due',
+    });
+    await createAtelierNotification({
+      shopId: shop.id,
+      category: 'system',
+      tone: 'alert',
+      badgeIcon: 'credit_card_off',
+      badgeBg: '#FEE2E2',
+      badgeColor: '#DC2626',
+      title: 'Payment failed',
+      subtitle:
+        "We couldn't renew your subscription. You have 3 days left before your plan reverts to Free.",
+      actionLabel: 'Update Payment',
+      actionHref: '/settings/billing',
+    });
+    overdueRenewalsFlagged++;
+  }
+
   // 2. Past-due reminder
   const { data: pastDue } = await admin
     .from('shops')
     .select('id, grace_expires_at, last_billing_reminder_sent_at')
     .eq('subscription_status', 'past_due')
-    .eq('paystack_environment', billingEnv)
+    .or(envFilter)
     .not('grace_expires_at', 'is', null)
     .gt('grace_expires_at', now.toISOString());
 
@@ -385,14 +442,18 @@ export async function GET(request: NextRequest) {
     .from('shops')
     .select('id')
     .eq('subscription_status', 'past_due')
-    .eq('paystack_environment', billingEnv)
+    .or(envFilter)
     .not('grace_expires_at', 'is', null)
     .lte('grace_expires_at', now.toISOString());
 
   if (expired && expired.length > 0) {
     await admin
       .from('shops')
-      .update({ subscription_status: 'free', grace_expires_at: null })
+      .update({
+        subscription_status: 'free',
+        grace_expires_at: null,
+        paystack_subscription_code: null,
+      })
       .in('id', expired.map((s) => s.id));
     demoted = expired.length;
     await Promise.all(
@@ -596,6 +657,7 @@ export async function GET(request: NextRequest) {
     trialsRecovered,
     refundsRecovered,
     remindedUpcoming,
+    overdueRenewalsFlagged,
     remindedPastDue,
     remindedCanceled,
     remindedPaused,

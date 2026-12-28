@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { createAtelierNotification } from '@/lib/notifications';
 import { recordSubscriptionEvent } from '@/lib/subscriptionEvents';
 import {
   encodeSubscriptionPlan,
@@ -64,7 +65,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
     const { data: primary } = await supabaseAdmin
       .from('shops')
       .select(
-        'id, org_id, business_mode, subscription_status, subscription_plan, trial_plan_code, current_period_end, paystack_subscription_code, paystack_environment'
+        'id, org_id, business_mode, subscription_status, subscription_plan, trial_plan_code, current_period_end, grace_expires_at, paystack_subscription_code, paystack_environment'
       )
       .eq('paystack_customer_code', customerCode)
       .eq('paystack_environment', mode)
@@ -75,7 +76,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
     const { data: fallback } = await supabaseAdmin
       .from('shops')
       .select(
-        'id, org_id, business_mode, subscription_status, subscription_plan, trial_plan_code, current_period_end, paystack_subscription_code, paystack_environment'
+        'id, org_id, business_mode, subscription_status, subscription_plan, trial_plan_code, current_period_end, grace_expires_at, paystack_subscription_code, paystack_environment'
       )
       .eq('paystack_customer_code', customerCode)
       .eq('paystack_environment', mode)
@@ -464,13 +465,34 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
           break;
         }
 
-        await supabaseAdmin
-          .from('shops')
-          .update({
-            subscription_status: 'past_due',
-            grace_expires_at: new Date(Date.now() + GRACE_PERIOD_MS).toISOString(),
-          })
-          .eq('id', targetShop.id);
+        const alreadyPastDueWithGrace =
+          targetShop.subscription_status === 'past_due' && Boolean(targetShop.grace_expires_at);
+
+        // Preserve the original 3-day grace deadline across Paystack retry attempts
+        // so repeated insufficient-balance retries cannot reset the countdown indefinitely.
+        if (!alreadyPastDueWithGrace) {
+          await supabaseAdmin
+            .from('shops')
+            .update({
+              subscription_status: 'past_due',
+              grace_expires_at: new Date(Date.now() + GRACE_PERIOD_MS).toISOString(),
+            })
+            .eq('id', targetShop.id);
+
+          await createAtelierNotification({
+            shopId: targetShop.id,
+            category: 'system',
+            tone: 'alert',
+            badgeIcon: 'credit_card_off',
+            badgeBg: '#FEE2E2',
+            badgeColor: '#DC2626',
+            title: 'Payment failed',
+            subtitle:
+              "We couldn't renew your subscription. You have 3 days left before your plan reverts to Free.",
+            actionLabel: 'Update Payment',
+            actionHref: '/settings/billing',
+          });
+        }
 
         await recordSubscriptionEvent(supabaseAdmin, {
           shopId: targetShop.id,
