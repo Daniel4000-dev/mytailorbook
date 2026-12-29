@@ -103,13 +103,12 @@ export default function UpgradeModal({
             </div>
             <h3 className={styles.modalTitle}>{title}</h3>
             <p className={styles.modalSub}>
-              {reason} To manage or upgrade your workshop subscription, sign in on the web at{' '}
-              <strong>mystitchbooks.com</strong>. Your plan syncs automatically with this app.
+              This feature is included with MyStitchBook Pro. Your workshop plan is managed outside this app and syncs automatically with your account.
             </p>
           </div>
           <div className={styles.actionRow}>
             <button type="button" className={styles.dismissBtn} onClick={onClose}>
-              {dismissLabel}
+              Close
             </button>
           </div>
         </div>

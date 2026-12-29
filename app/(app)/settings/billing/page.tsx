@@ -424,8 +424,7 @@ export default function BillingSettingsPage() {
             </h2>
           </div>
           <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5, color: 'var(--sf-text-secondary)' }}>
-            Your workshop subscription is synced automatically with your MyStitchBook account. To manage your plan, invoices, or billing preferences, sign in on the web at{' '}
-            <strong>mystitchbooks.com</strong>.
+            Your workshop plan is managed outside this app and syncs automatically with your MyStitchBook account.
           </p>
         </div>
       </PageLayout>

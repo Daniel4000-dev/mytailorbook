@@ -74,11 +74,12 @@ describe('UpgradeModal Play Store Native Compliance', () => {
     );
 
     const notice = screen.getByTestId('native-upgrade-notice');
-    expect(notice.textContent).toMatch(/mystitchbooks\.com/i);
+    expect(notice.textContent).toMatch(/managed outside this app/i);
+    expect(notice.textContent).not.toMatch(/mystitchbooks\.com/i);
     expect(screen.queryByRole('button', { name: /Start 30-Day Free Trial/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Upgrade to Premium/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(mockInitSub).not.toHaveBeenCalled();
     expect(mockStartTrial).not.toHaveBeenCalled();
@@ -109,3 +110,4 @@ describe('UpgradeModal Play Store Native Compliance', () => {
     expect(mockInitSub).not.toHaveBeenCalled();
   });
 });
+
