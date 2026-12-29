@@ -458,12 +458,20 @@
   flex-direction: column;
   gap: 16px;
   padding-bottom: var(--sf-space-lg);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  box-sizing: border-box;
 }
 
 .fieldGroup {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .fieldLabel {
@@ -474,6 +482,11 @@
 
 .selectInput {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 11px 12px;
   border-radius: 10px;
   border: 1px solid var(--sf-border-light);

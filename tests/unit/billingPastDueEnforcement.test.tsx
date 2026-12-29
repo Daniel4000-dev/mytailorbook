@@ -44,6 +44,11 @@ vi.mock('@/components/ui/Symbol/Symbol', () => ({
   default: ({ name }: { name: string }) => <span data-testid={`sym-${name}`} />,
 }));
 
+vi.mock('@/components/settings/UpgradeModal/UpgradeModal', () => ({
+  default: ({ isOpen, title }: { isOpen: boolean; title?: string }) =>
+    isOpen ? <div data-testid="renew-upgrade-modal">{title}</div> : null,
+}));
+
 vi.mock('@/lib/billing/environment', () => ({
   validateWebhookEnvironment: vi.fn(),
 }));
@@ -166,7 +171,7 @@ describe('Billing Past-Due Banner & 3-Day Grace Enforcement', () => {
     const modal = screen.getByTestId('subscription-past-due-modal');
     expect(modal.textContent).toMatch(/3 days remaining before Free plan/i);
     fireEvent.click(screen.getByRole('button', { name: /Renew Now/i }));
-    expect(mockPush).toHaveBeenCalledWith('/settings/billing');
+    expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
     expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
 
     // Closing and reopening the app (new session) shows the modal again until Cancel is clicked

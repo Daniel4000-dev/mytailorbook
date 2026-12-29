@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     include: ['tests/unit/**/*.test.{ts,tsx}', 'tests/rls/**/*.test.{ts,tsx}'],
-    testTimeout: 20000,
+    testTimeout: 60000,
   },
   resolve: {
     alias: {

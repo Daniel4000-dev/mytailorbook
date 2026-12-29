@@ -43,6 +43,11 @@ let mockDataState: {
 
 vi.mock('server-only', () => ({}));
 
+vi.mock('@/components/settings/UpgradeModal/UpgradeModal', () => ({
+  default: ({ isOpen, title }: { isOpen: boolean; title?: string }) =>
+    isOpen ? <div data-testid="renew-upgrade-modal">{title}</div> : null,
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
@@ -164,7 +169,7 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
       expect(modal.textContent).toMatch(/2 days remaining before Free plan/i);
 
       fireEvent.click(screen.getByRole('button', { name: 'Renew Now' }));
-      expect(mockPush).toHaveBeenCalledWith('/settings/billing');
+      expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
       expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
     });
 

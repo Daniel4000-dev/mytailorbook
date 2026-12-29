@@ -96,6 +96,22 @@ export function clearUserLocalCaches() {
     // Ignore storage access errors
   }
   try {
+    // Clear session-scoped past-due modal dismissals so signing back in
+    // always shows the billing warning modal immediately.
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i++) {
+      const k = window.sessionStorage.key(i);
+      if (k && k.startsWith('mtb_past_due_modal_session_')) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      window.sessionStorage.removeItem(k);
+    }
+  } catch {
+    // Ignore sessionStorage access errors
+  }
+  try {
     if ('caches' in window && typeof window.caches?.delete === 'function') {
       void window.caches.delete('app-rsc-payloads-v1').catch(() => false);
     }

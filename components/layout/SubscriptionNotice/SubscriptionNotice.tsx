@@ -12,6 +12,7 @@ import {
 import { ROUTES } from '@/lib/routes';
 import Button from '@/components/ui/Button/Button';
 import Symbol from '@/components/ui/Symbol/Symbol';
+import UpgradeModal from '@/components/settings/UpgradeModal/UpgradeModal';
 import styles from './SubscriptionNotice.module.css';
 
 function writeAckToStorage(ackKey: string): void {
@@ -234,15 +235,25 @@ export function SubscriptionExpiryScreen({
             </ul>
           </div>
 
-          <div className={styles.actions}>
-            {onCheckAgain && (
-              <Button variant="primary" fullWidth onClick={onCheckAgain}>
-                Check Again
+          <div className={styles.modalActions}>
+            {onLogout && (
+              <Button
+                variant="secondary"
+                size="md"
+                className={styles.modalActionBtn}
+                onClick={onLogout}
+              >
+                Log Out
               </Button>
             )}
-            {onLogout && (
-              <Button variant="secondary" fullWidth onClick={onLogout}>
-                Log Out
+            {onCheckAgain && (
+              <Button
+                variant="primary"
+                size="md"
+                className={styles.modalActionBtn}
+                onClick={onCheckAgain}
+              >
+                Check Again
               </Button>
             )}
           </div>
@@ -330,6 +341,7 @@ export function SubscriptionPastDueBanner() {
   const { user } = useAuth();
   const { currentShop, shops, isLoaded } = useData();
   const [dismissedModalKey, setDismissedModalKey] = useState<string | null>(null);
+  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
 
   const billingShop = useMemo(
     () => (shops ?? []).find((s) => s.isPrimary) ?? currentShop,
@@ -353,72 +365,85 @@ export function SubscriptionPastDueBanner() {
     const isModalDismissed =
       dismissedModalKey === modalAckKey || readSessionAck(modalAckKey);
 
-    if (isModalDismissed) {
-      return null;
-    }
-
     const handleDismissModal = () => {
       writeSessionAck(modalAckKey);
       setDismissedModalKey(modalAckKey);
     };
 
-    const handleGoToBilling = () => {
+    const handleOpenRenewPopup = () => {
       writeSessionAck(modalAckKey);
       setDismissedModalKey(modalAckKey);
-      router.push(ROUTES.settingsBilling);
+      setUpgradeModalOpen(true);
     };
 
     return (
-      <div
-        className={styles.modalBackdrop}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="past-due-modal-title"
-        data-testid="subscription-past-due-modal"
-      >
-        <div className={styles.modalCard}>
-          <div className={styles.brandRow}>
-            <div className={styles.iconBadge}>
-              <Symbol name="credit_card_off" size={28} />
+      <>
+        {!isModalDismissed && (
+          <div
+            className={styles.modalBackdrop}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="past-due-modal-title"
+            data-testid="subscription-past-due-modal"
+          >
+            <div className={styles.modalCard}>
+              <div className={styles.brandRow}>
+                <div className={styles.iconBadge}>
+                  <Symbol name="credit_card_off" size={28} />
+                </div>
+                <span className={styles.modalCountdown}>
+                  {isOwner
+                    ? `${daysText} remaining before Free plan`
+                    : `Team access pauses in ${daysText}`}
+                </span>
+              </div>
+
+              <div className={styles.header}>
+                <h2 id="past-due-modal-title" className={styles.title}>
+                  Renewal payment failed
+                </h2>
+                <p className={styles.subtitle}>
+                  {isOwner
+                    ? `We couldn't charge your card on file for your Pro subscription. Please update your payment method within ${daysText} to avoid reverting to the Free plan.`
+                    : `Your workshop's renewal payment failed. Team access will pause in ${daysText} unless the workshop owner updates billing.`}
+                </p>
+              </div>
+
+              <div className={styles.modalActions}>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  className={styles.modalActionBtn}
+                  onClick={handleDismissModal}
+                >
+                  Cancel
+                </Button>
+                {isOwner && (
+                  <Button
+                    variant="primary"
+                    size="md"
+                    className={styles.modalActionBtn}
+                    onClick={handleOpenRenewPopup}
+                  >
+                    Renew Now
+                  </Button>
+                )}
+              </div>
             </div>
-            <span className={styles.modalCountdown}>
-              {daysText} remaining before Free plan
-            </span>
           </div>
+        )}
 
-          <div className={styles.header}>
-            <h2 id="past-due-modal-title" className={styles.title}>
-              Renewal payment failed
-            </h2>
-            <p className={styles.subtitle}>
-              {isOwner
-                ? `We couldn't charge your card on file for your Pro subscription. Please update your payment method within ${daysText} to avoid reverting to the Free plan.`
-                : `Your workshop's renewal payment failed. Team access will pause in ${daysText} unless the workshop owner updates billing.`}
-            </p>
-          </div>
-
-          <div className={styles.modalActions}>
-            <Button
-              variant="secondary"
-              size="md"
-              className={styles.modalActionBtn}
-              onClick={handleDismissModal}
-            >
-              Cancel
-            </Button>
-            {isOwner && (
-              <Button
-                variant="primary"
-                size="md"
-                className={styles.modalActionBtn}
-                onClick={handleGoToBilling}
-              >
-                Renew Now
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
+        {isOwner && upgradeModalOpen && (
+          <UpgradeModal
+            isOpen={upgradeModalOpen}
+            onClose={() => setUpgradeModalOpen(false)}
+            title="Renew Your Pro Plan"
+            reason={`Your renewal payment could not be completed. Enter your card below within ${daysText} to keep all Pro workshop features active.`}
+            returnPath={`${pathname || ROUTES.dashboard}?payment=success`}
+            upgradeSource="billing_page"
+          />
+        )}
+      </>
     );
   }
 

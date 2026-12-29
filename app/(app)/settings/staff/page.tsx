@@ -39,7 +39,8 @@ import styles from './page.module.css';
 
 type StaffSheetView = 'actions' | 'edit' | 'password' | 'payroll';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
 
 const ACCESS_ROLE_HINTS: Record<'Staff' | 'Accountant' | 'BranchManager', string> = {
   Staff:
@@ -302,7 +303,7 @@ export default function StaffSettingsPage() {
       setAddError("Please enter the team member's full name.");
       return;
     }
-    if (!EMAIL_PATTERN.test(normalizedEmail)) {
+    if (!EMAIL_PATTERN.test(normalizedEmail) || normalizedEmail.includes('..')) {
       setAddError('Please enter a valid email address (e.g. chioma.eze@gmail.com).');
       return;
     }
@@ -1000,8 +1001,18 @@ export default function StaffSettingsPage() {
             <Input
               label="Email Address"
               type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               placeholder="e.g. chioma.eze@gmail.com"
               value={email}
+              error={
+                email.trim().length > 0 &&
+                (!EMAIL_PATTERN.test(email.trim().toLowerCase()) || email.trim().includes('..'))
+                  ? 'Enter a valid email address (e.g. name@example.com)'
+                  : undefined
+              }
               onChange={(e) => {
                 setEmail(e.target.value);
                 if (addError) setAddError('');

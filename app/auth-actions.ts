@@ -283,6 +283,17 @@ export async function createStaffAccount(
     return { error: 'Invalid role' };
   }
 
+  const trimmedStaffName = (name || '').trim();
+  const normalizedStaffEmail = (email || '').trim().toLowerCase();
+  const strictEmailRe =
+    /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\.[a-zA-Z]{2,}$/;
+  if (!trimmedStaffName) {
+    return { error: 'Please enter the team member full name.' };
+  }
+  if (!strictEmailRe.test(normalizedStaffEmail) || normalizedStaffEmail.includes('..')) {
+    return { error: 'Please enter a valid email address (e.g. chioma.eze@gmail.com).' };
+  }
+
   const supabase = await createClient();
   const { data: { user: caller } } = await supabase.auth.getUser();
   if (!caller) return { error: 'Not authenticated' };
