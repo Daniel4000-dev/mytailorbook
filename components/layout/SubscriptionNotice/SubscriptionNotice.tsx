@@ -441,6 +441,8 @@ export function SubscriptionPastDueBanner() {
             reason={`Your renewal payment could not be completed. Enter your card below within ${daysText} to keep all Pro workshop features active.`}
             returnPath={`${pathname || ROUTES.dashboard}?payment=success`}
             upgradeSource="billing_page"
+            ctaLabel="Renew Pro Plan"
+            dismissLabel="Cancel"
           />
         )}
       </>

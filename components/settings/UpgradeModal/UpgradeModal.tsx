@@ -23,6 +23,8 @@ export interface UpgradeModalProps {
   returnPath?: string;
   upgradeSource?: UpgradeTriggerSource;
   onBeforeRedirect?: () => void;
+  ctaLabel?: string;
+  dismissLabel?: string;
 }
 
 export default function UpgradeModal({
@@ -33,6 +35,8 @@ export default function UpgradeModal({
   returnPath = '/orders/new?payment=success',
   upgradeSource = 'order_limit',
   onBeforeRedirect,
+  ctaLabel = 'Upgrade to Premium',
+  dismissLabel = 'I will upgrade later (keep draft)',
 }: UpgradeModalProps) {
   const { currentShop } = useData();
   const { showToast } = useToast();
@@ -171,14 +175,14 @@ export default function UpgradeModal({
               </>
             ) : (
               <>
-                <span>Upgrade to Premium</span>
+                <span>{ctaLabel}</span>
                 <Symbol name="arrow_forward" size={16} />
               </>
             )}
           </button>
 
           <button type="button" className={styles.dismissBtn} onClick={onClose} disabled={upgrading}>
-            I will upgrade later (keep draft)
+            {dismissLabel}
           </button>
         </div>
       </div>
