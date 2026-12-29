@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/admin/requireAdmin';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAdminAction } from '@/lib/admin/queries';
+import { disablePaystackSubscription } from '@/lib/billing/paystackHelpers';
 
 export interface ActionResult {
   success: boolean;
@@ -908,13 +909,162 @@ export async function toggleWorkshopSuspensionAction(params: {
       },
     });
 
-    revalidatePath(`/admin/organizations/${params.orgId}`);
+      revalidatePath(`/admin/organizations/${params.orgId}`);
     revalidatePath('/admin/organizations');
     return {
       success: true,
       message: params.suspend
         ? `Suspended ${params.shopName} (${(members ?? []).length} account(s) deactivated).`
         : `Reactivated ${params.shopName} (${(members ?? []).length} account(s) restored).`,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'An unexpected error occurred.',
+    };
+  }
+}
+
+const WHITELIST_SENTINEL_PERIOD_END = '2099-12-31T23:59:59.000Z';
+
+/**
+ * Whitelist or unwhitelist a workshop from the Admin Control Tower.
+ * - Whitelisting grants complimentary Pro or Business access indefinitely (disabling
+ *   any active Paystack recurring debit so the user is never accidentally charged).
+ * - Unwhitelisting removes the VIP bypass and reverts the shop to Free.
+ */
+export async function toggleShopWhitelistAction(params: {
+  shopId: string;
+  orgId: string;
+  whitelist: boolean;
+  plan?: 'pro' | 'business';
+  reason?: string;
+}): Promise<ActionResult> {
+  try {
+    const adminUser = await requireAdmin();
+    const admin = createAdminClient();
+
+    const { data: shop, error: fetchErr } = await admin
+      .from('shops')
+      .select('id, org_id, name, subscription_status, subscription_plan, paystack_subscription_code')
+      .eq('id', params.shopId)
+      .maybeSingle();
+
+    if (fetchErr || !shop) {
+      return { success: false, error: 'Tailor shop not found.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const chosenPlan = params.plan === 'business' ? 'business' : 'pro';
+    const cleanReason = params.reason?.trim() || (params.whitelist ? 'Admin VIP Whitelist' : 'Admin removed whitelist');
+
+    if (params.whitelist) {
+      const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
+      if (shop.paystack_subscription_code && secret) {
+        await disablePaystackSubscription(shop.paystack_subscription_code, secret).catch(() => undefined);
+      }
+
+      const fullPayload = {
+        is_whitelisted: true,
+        whitelisted_at: nowIso,
+        whitelisted_reason: cleanReason,
+        subscription_status: 'active',
+        subscription_plan: chosenPlan,
+        current_period_end: WHITELIST_SENTINEL_PERIOD_END,
+        paystack_subscription_code: null,
+        grace_expires_at: null,
+        trial_ends_at: null,
+        trial_canceled_at: null,
+        catalogue_photos_purge_warning_sent_at: null,
+      };
+
+      const { error: updateErr } = await admin
+        .from('shops')
+        .update(fullPayload)
+        .eq('id', params.shopId);
+
+      // Graceful fallback if migration 0081 has not been applied on the DB yet
+      if (updateErr && (updateErr.code === '42703' || updateErr.message?.includes('is_whitelisted'))) {
+        const { error: fallbackErr } = await admin
+          .from('shops')
+          .update({
+            subscription_status: 'active',
+            subscription_plan: chosenPlan,
+            current_period_end: WHITELIST_SENTINEL_PERIOD_END,
+            paystack_subscription_code: null,
+            grace_expires_at: null,
+            trial_ends_at: null,
+          })
+          .eq('id', params.shopId);
+        if (fallbackErr) {
+          return { success: false, error: fallbackErr.message || 'Failed to whitelist workshop.' };
+        }
+      } else if (updateErr) {
+        return { success: false, error: updateErr.message || 'Failed to whitelist workshop.' };
+      }
+    } else {
+      const { error: updateErr } = await admin
+        .from('shops')
+        .update({
+          is_whitelisted: false,
+          whitelisted_at: null,
+          whitelisted_reason: null,
+          subscription_status: 'free',
+          subscription_plan: null,
+          current_period_end: null,
+          grace_expires_at: null,
+        })
+        .eq('id', params.shopId);
+
+      if (updateErr && (updateErr.code === '42703' || updateErr.message?.includes('is_whitelisted'))) {
+        const { error: fallbackErr } = await admin
+          .from('shops')
+          .update({
+            subscription_status: 'free',
+            subscription_plan: null,
+            current_period_end: null,
+            grace_expires_at: null,
+          })
+          .eq('id', params.shopId);
+        if (fallbackErr) {
+          return { success: false, error: fallbackErr.message || 'Failed to remove whitelist.' };
+        }
+      } else if (updateErr) {
+        return { success: false, error: updateErr.message || 'Failed to remove whitelist.' };
+      }
+    }
+
+    await admin.from('subscription_events').insert({
+      shop_id: params.shopId,
+      org_id: shop.org_id || params.orgId,
+      event_type: params.whitelist ? 'admin_whitelisted' : 'admin_unwhitelisted',
+      status: params.whitelist ? 'active' : 'free',
+      amount_kobo: 0,
+    });
+
+    await logAdminAction({
+      adminUserId: adminUser.userId,
+      adminName: adminUser.name,
+      action: params.whitelist ? 'whitelist_shop' : 'unwhitelist_shop',
+      targetType: 'shop',
+      targetId: params.shopId,
+      diff: {
+        shopName: shop.name,
+        whitelisted: params.whitelist,
+        plan: params.whitelist ? chosenPlan : 'free',
+        reason: cleanReason,
+      },
+    });
+
+    revalidatePath(`/admin/organizations/${params.orgId}`);
+    revalidatePath('/admin/organizations');
+    revalidatePath('/admin');
+
+    return {
+      success: true,
+      message: params.whitelist
+        ? `Whitelisted ${shop.name} on ${chosenPlan.toUpperCase()} (complimentary lifetime access).`
+        : `Removed whitelist for ${shop.name} — reverted to Free plan.`,
     };
   } catch (err: unknown) {
     return {

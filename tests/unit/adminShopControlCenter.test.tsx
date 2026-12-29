@@ -19,6 +19,7 @@ const mockUpdateProfile = vi.fn();
 const mockResetAiQuota = vi.fn();
 const mockSendNudge = vi.fn();
 const mockToggleWorkshopSuspension = vi.fn();
+const mockToggleShopWhitelist = vi.fn();
 
 vi.mock('@/app/(admin)/admin/organizations/[id]/actions', () => ({
   updateStaffMemberRoleAction: (...args: unknown[]) => mockUpdateRole(...args),
@@ -34,6 +35,7 @@ vi.mock('@/app/(admin)/admin/organizations/[id]/actions', () => ({
   resetShopAiQuotaTodayAction: (...args: unknown[]) => mockResetAiQuota(...args),
   sendShopDirectNudgeAction: (...args: unknown[]) => mockSendNudge(...args),
   toggleWorkshopSuspensionAction: (...args: unknown[]) => mockToggleWorkshopSuspension(...args),
+  toggleShopWhitelistAction: (...args: unknown[]) => mockToggleShopWhitelist(...args),
 }));
 
 const mockShowToast = vi.fn();
@@ -322,11 +324,70 @@ describe('Admin Shop Staff & Total Control Center Integration', () => {
     expect(screen.getByText('Unnamed Member')).toBeTruthy();
     expect(screen.getByText('Suspended')).toBeTruthy();
 
-    // Trigger suspension failure and verify error banner renders safely
+    // Trigger suspension failure and verify error banner & toast render safely
     fireEvent.click(screen.getByRole('button', { name: /Security & Nudge/i }));
     fireEvent.click(screen.getByRole('button', { name: /Suspend Entire Workshop/i }));
     await waitFor(() => {
       expect(screen.getByText('Database temporarily unavailable')).toBeTruthy();
+      expect(mockShowToast).toHaveBeenCalledWith('Database temporarily unavailable', 'error');
+    });
+  });
+
+  it('whitelists and unwhitelists workshops via Subscription tab with toast feedback', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mockToggleShopWhitelist.mockResolvedValueOnce({
+      success: true,
+      message: 'Whitelisted House of Amina on PRO (complimentary lifetime access).',
+    });
+
+    const { unmount } = render(
+      <ShopControlsCard orgId="org-1" shop={{ ...RICH_SHOP, subscriptionStatus: 'free' }} />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Subscription/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Whitelist VIP/i }));
+
+    await waitFor(() => {
+      expect(mockToggleShopWhitelist).toHaveBeenCalledWith({
+        shopId: RICH_SHOP.id,
+        orgId: 'org-1',
+        whitelist: true,
+        plan: 'pro',
+      });
+      expect(mockShowToast).toHaveBeenCalledWith(
+        'Whitelisted House of Amina on PRO (complimentary lifetime access).',
+        'success'
+      );
+    });
+    unmount();
+
+    mockToggleShopWhitelist.mockResolvedValueOnce({
+      success: true,
+      message: 'Removed whitelist for House of Amina — reverted to Free plan.',
+    });
+
+    render(
+      <ShopControlsCard
+        orgId="org-1"
+        shop={{
+          ...RICH_SHOP,
+          subscriptionStatus: 'active',
+          currentPeriodEnd: '2099-12-31T23:59:59.000Z',
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Subscription/i }));
+    expect(screen.getByText(/Lifetime \(No Billing\)/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Unwhitelist/i }));
+
+    await waitFor(() => {
+      expect(mockToggleShopWhitelist).toHaveBeenCalledWith({
+        shopId: RICH_SHOP.id,
+        orgId: 'org-1',
+        whitelist: false,
+        plan: 'pro',
+      });
     });
   });
 });

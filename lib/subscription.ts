@@ -68,6 +68,8 @@ export interface SubscriptionAccessInput {
   grace_expires_at?: string | null;
   paystackSubscriptionCode?: string | null;
   paystack_subscription_code?: string | null;
+  isWhitelisted?: boolean | null;
+  is_whitelisted?: boolean | null;
 }
 
 /** Authoritative Pro access check enforcing trial expiry, grace window, and
@@ -77,6 +79,7 @@ export function hasActiveProAccess(
   nowMs: number = Date.now()
 ): boolean {
   if (!shop) return false;
+  if (shop.isWhitelisted || shop.is_whitelisted) return true;
   const status = shop.subscriptionStatus ?? shop.subscription_status ?? 'free';
   const trialEndsAt = shop.trialEndsAt ?? shop.trial_ends_at ?? null;
   const currentPeriodEnd = shop.currentPeriodEnd ?? shop.current_period_end ?? null;

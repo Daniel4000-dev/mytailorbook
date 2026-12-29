@@ -14,6 +14,7 @@ import {
   sendShopDirectNudgeAction,
   resetMemberPasswordAction,
   toggleWorkshopSuspensionAction,
+  toggleShopWhitelistAction,
 } from './actions';
 import styles from './ShopControlsCard.module.css';
 
@@ -27,6 +28,8 @@ export interface ShopData {
   subscriptionPlan: string | null;
   currentPeriodEnd: string | null;
   graceExpiresAt: string | null;
+  isWhitelisted?: boolean;
+  whitelistedReason?: string | null;
   streakCurrent: number;
   streakBest: number;
   streakFreezes: number;
@@ -119,6 +122,41 @@ export default function ShopControlsCard({
 
   const currentMode = shop.businessMode || 'bespoke';
   const isCompedActive = shop.subscriptionStatus === 'active' || shop.subscriptionStatus === 'trialing';
+  const isWhitelisted = Boolean(
+    shop.isWhitelisted ||
+      (shop.subscriptionStatus === 'active' &&
+        shop.currentPeriodEnd &&
+        new Date(shop.currentPeriodEnd).getUTCFullYear() >= 2090)
+  );
+
+  function handleToggleWhitelist(whitelist: boolean, plan: 'pro' | 'business' = 'pro') {
+    if (isPending) return;
+    if (
+      !window.confirm(
+        whitelist
+          ? `Whitelist "${shop.name}" for free lifetime ${plan.toUpperCase()} access (disabling any active Paystack debit)?`
+          : `Remove whitelist from "${shop.name}" and revert to the Free plan?`
+      )
+    ) {
+      return;
+    }
+    setBanner(null);
+
+    startTransition(async () => {
+      const res = await toggleShopWhitelistAction({
+        shopId: shop.id,
+        orgId,
+        whitelist,
+        plan,
+      });
+      setBanner({
+        type: res.success ? 'success' : 'error',
+        text: res.success
+          ? res.message || (whitelist ? 'Workshop whitelisted.' : 'Whitelist removed.')
+          : res.error || 'Failed to update whitelist status.',
+      });
+    });
+  }
 
   function handleModeChange(newMode: 'bespoke' | 'rtw' | 'hybrid') {
     if (newMode === currentMode || isPending) return;
@@ -574,7 +612,9 @@ export default function ShopControlsCard({
             <div className={styles.subSummaryDetails}>
               <span className={styles.subSummaryLabel}>Current Plan Status</span>
               <span className={styles.subSummaryValue}>
-                {shop.subscriptionStatus === 'active'
+                {isWhitelisted
+                  ? `Whitelisted VIP (${(shop.subscriptionPlan || 'pro').toUpperCase()})`
+                  : shop.subscriptionStatus === 'active'
                   ? `Active ${shop.subscriptionPlan ? `(${shop.subscriptionPlan.toUpperCase()})` : 'Premium'}`
                   : shop.subscriptionStatus === 'past_due'
                   ? 'Past Due / In Grace Period'
@@ -582,13 +622,42 @@ export default function ShopControlsCard({
               </span>
             </div>
             <div className={styles.subSummaryDetails}>
-              <span className={styles.subSummaryLabel}>Valid Through</span>
+              <span className={styles.subSummaryLabel}>
+                {shop.subscriptionStatus === 'past_due' && shop.graceExpiresAt
+                  ? 'Grace Period Ends'
+                  : 'Valid Through'}
+              </span>
               <span className={styles.subSummaryValue}>
-                {formatDate(shop.currentPeriodEnd)}
+                {isWhitelisted
+                  ? 'Lifetime (No Billing)'
+                  : shop.subscriptionStatus === 'past_due' && shop.graceExpiresAt
+                  ? formatDate(shop.graceExpiresAt)
+                  : formatDate(shop.currentPeriodEnd)}
               </span>
             </div>
 
             <div className={styles.quickGrantRow}>
+              {isWhitelisted ? (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleToggleWhitelist(false)}
+                  className={styles.quickGrantBtn}
+                >
+                  <Symbol name="remove_moderator" size={14} />
+                  <span>Unwhitelist</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleToggleWhitelist(true, 'pro')}
+                  className={styles.quickGrantBtn}
+                >
+                  <Symbol name="verified_user" size={14} />
+                  <span>Whitelist VIP</span>
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isPending}
