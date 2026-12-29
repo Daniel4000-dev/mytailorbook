@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ROUTES } from '@/lib/routes';
+import { ToastProvider } from '@/contexts/ToastContext';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import AdminNavLink from './AdminNavLink';
 import AdminThemeToggle from './AdminThemeToggle';
@@ -76,7 +77,8 @@ export default function AdminShellClient({
   const avatarInitial = (adminName || adminEmail || 'A')[0].toUpperCase();
 
   return (
-    <div className={styles.shell}>
+    <ToastProvider>
+      <div className={styles.shell}>
       {/* ── Top Navigation Header (Desktop + Compact Mobile) ── */}
       <header className={styles.header}>
         <div className={styles.headerInner}>
@@ -246,6 +248,7 @@ export default function AdminShellClient({
         </main>
       </div>
     </div>
+    </ToastProvider>
   );
 }
 

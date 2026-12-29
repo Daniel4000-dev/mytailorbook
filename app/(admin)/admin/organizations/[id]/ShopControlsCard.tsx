@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useToast } from '@/contexts/ToastContext';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import {
   updateShopBusinessModeAction,
@@ -60,13 +61,22 @@ export default function ShopControlsCard({
   ownerEmail,
   isWorkshopSuspended = false,
 }: ShopControlsCardProps) {
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<TabType>('mode');
   const [isPending, startTransition] = useTransition();
-  const [banner, setBanner] = useState<{
+  const [banner, setBannerState] = useState<{
     type: 'success' | 'error';
     text: string;
     recoveryLink?: string;
   } | null>(null);
+  const setBanner = (
+    next: { type: 'success' | 'error'; text: string; recoveryLink?: string } | null
+  ) => {
+    setBannerState(next);
+    if (next) {
+      showToast(next.text, next.type);
+    }
+  };
   const [copiedRecovery, setCopiedRecovery] = useState(false);
 
   // Custom comp form state

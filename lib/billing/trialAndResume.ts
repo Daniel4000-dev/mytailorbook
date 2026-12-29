@@ -115,9 +115,14 @@ export async function activateTrialFromVerifiedTransaction(params: {
   const authorizationCode = authorization.authorization_code;
 
   const secretKey = process.env.PAYSTACK_SECRET_KEY?.trim() || '';
-  let resolvedPlanCode = isValidPaystackPlanCode(trialPlanCode) ? trialPlanCode : null;
-  if (!resolvedPlanCode && secretKey) {
+  // Always resolve the expected plan for the shop's CURRENT businessMode to prevent
+  // pre-payment business_mode switching (e.g. initializing on bespoke then flipping to hybrid).
+  let resolvedPlanCode: string | null = null;
+  if (secretKey) {
     resolvedPlanCode = await resolveValidPlanCode(interval, businessMode, secretKey);
+  }
+  if (!resolvedPlanCode && isValidPaystackPlanCode(trialPlanCode)) {
+    resolvedPlanCode = trialPlanCode;
   }
   if (!resolvedPlanCode) {
     throw new Error('Could not resolve a valid Paystack recurring plan for this trial');
@@ -360,13 +365,14 @@ export async function resumePausedSubscriptionCore(params: {
         };
       }
 
-      await admin
+      const { error: caseAUpdateErr } = await admin
         .from('shops')
         .update({
           subscription_status: 'active',
           subscription_plan: storedPlanValue ?? planCode,
           paystack_subscription_code: sched.subscriptionCode,
           current_period_end: startDateIso,
+          status_transition_started_at: null,
           subscription_paused_at: null,
           subscription_pause_ends_at: null,
           subscription_pause_months: null,
@@ -375,6 +381,9 @@ export async function resumePausedSubscriptionCore(params: {
           paystack_environment: mode,
         })
         .eq('id', billingShopId);
+      if (caseAUpdateErr) {
+        throw new Error(`Failed to save resumed subscription state: ${caseAUpdateErr.message}`);
+      }
 
       return { ok: true, renewed: true, charged: false, nextPaymentDate: startDateIso };
     }
@@ -387,12 +396,18 @@ export async function resumePausedSubscriptionCore(params: {
     }
 
     const dayStamp = now.toISOString().slice(0, 10).replace(/-/g, '');
-    const chargeRef = `resume_${billingShopId.slice(0, 8)}_${dayStamp}`;
+    const fullShopSlug = billingShopId.replace(/-/g, '');
+    // Use full shop UUID (no 8-char collision) and allow manual same-day retries with a unique suffix
+    const chargeRef =
+      source === 'manual'
+        ? `resume_${fullShopSlug}_${dayStamp}_${Date.now().toString(36)}`
+        : `resume_${fullShopSlug}_${dayStamp}`;
     const chargeRes = await chargeSavedAuthorization({
       email: ownerEmail,
       amountKobo: pricing.amountKobo,
       authorizationCode: claimed.paystack_authorization_code,
       reference: chargeRef,
+      expectedShopId: billingShopId,
       metadata: {
         shop_id: billingShopId,
         plan_code: planCode,
@@ -421,7 +436,7 @@ export async function resumePausedSubscriptionCore(params: {
       secretKey,
     });
 
-    await admin
+    const { error: caseBUpdateErr } = await admin
       .from('shops')
       .update({
         subscription_status: 'active',
@@ -429,6 +444,7 @@ export async function resumePausedSubscriptionCore(params: {
         paystack_subscription_code: sched.ok ? sched.subscriptionCode : null,
         current_period_end: nextPeriodEnd,
         grace_expires_at: null,
+        status_transition_started_at: null,
         subscription_paused_at: null,
         subscription_pause_ends_at: null,
         subscription_pause_months: null,
@@ -437,6 +453,13 @@ export async function resumePausedSubscriptionCore(params: {
         paystack_environment: mode,
       })
       .eq('id', billingShopId);
+    if (caseBUpdateErr) {
+      console.error(
+        `CRITICAL: Saved card was charged (${chargeRef}) for shop ${billingShopId} but DB activation failed:`,
+        caseBUpdateErr
+      );
+      throw new Error(`Payment succeeded but database update failed: ${caseBUpdateErr.message}`);
+    }
 
     return {
       ok: true,

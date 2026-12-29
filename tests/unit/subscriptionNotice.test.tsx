@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import type { Shop, User } from '@/lib/types';
 import { getSubscriptionNoticeState } from '@/lib/subscription';
 import {
@@ -13,9 +13,12 @@ import {
 } from '@/components/layout/SubscriptionNotice/SubscriptionNotice';
 
 const mockPush = vi.fn();
+const mockRefresh = vi.fn();
 const mockLogout = vi.fn();
 const mockRefreshShop = vi.fn();
 const mockRefreshBranches = vi.fn();
+const mockShowToast = vi.fn();
+const mockRetryPastDue = vi.fn().mockResolvedValue({ needsCheckout: true });
 
 let mockPathname = '/dashboard';
 let mockAuthState: {
@@ -48,9 +51,18 @@ vi.mock('@/components/settings/UpgradeModal/UpgradeModal', () => ({
     isOpen ? <div data-testid="renew-upgrade-modal">{title}</div> : null,
 }));
 
+vi.mock('@/contexts/ToastContext', () => ({
+  useToast: () => ({ showToast: mockShowToast }),
+}));
+
+vi.mock('@/app/actions/payments', () => ({
+  retryPastDuePaymentAction: (...args: unknown[]) => mockRetryPastDue(...args),
+}));
+
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
+    refresh: mockRefresh,
     replace: vi.fn(),
     back: vi.fn(),
     prefetch: vi.fn(),
@@ -143,8 +155,9 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
       expect(expectedState.kind).toBe('expired');
     });
 
-    it('shows session-scoped past-due modal (without top banner) during 3-day grace window and navigates owner to billing', () => {
+    it('shows session-scoped past-due modal (without top banner) during 3-day grace window and falls back to UpgradeModal when no saved card exists', async () => {
       window.sessionStorage.clear();
+      mockRetryPastDue.mockResolvedValueOnce({ needsCheckout: true });
       const futureGrace = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString();
       const pastDueShop: Partial<Shop> = {
         id: 'shop-grace-1',
@@ -169,7 +182,41 @@ describe('SubscriptionNotice integration (Rich, Sparse, Edge-Case)', () => {
       expect(modal.textContent).toMatch(/2 days remaining before Free plan/i);
 
       fireEvent.click(screen.getByRole('button', { name: 'Renew Now' }));
-      expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
+      await waitFor(() => {
+        expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
+      });
+      expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
+    });
+
+    it('immediately charges saved card on Renew Now when card exists and succeeds without opening UpgradeModal', async () => {
+      window.sessionStorage.clear();
+      mockRetryPastDue.mockResolvedValueOnce({ success: true, charged: true });
+      const futureGrace = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const pastDueShop: Partial<Shop> = {
+        id: 'shop-grace-saved-card',
+        name: 'Lagos Bespoke House',
+        isPrimary: true,
+        businessMode: 'bespoke',
+        subscriptionStatus: 'past_due',
+        graceExpiresAt: futureGrace,
+      };
+      mockDataState = {
+        ...mockDataState,
+        currentShop: pastDueShop,
+        shops: [pastDueShop],
+      };
+
+      render(<TestAppShellHarness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Renew Now' }));
+
+      await waitFor(() => {
+        expect(mockShowToast).toHaveBeenCalledWith(
+          'Renewal payment successful — your Pro plan is active.',
+          'success'
+        );
+      });
+      expect(mockRefreshShop).toHaveBeenCalled();
+      expect(screen.queryByTestId('renew-upgrade-modal')).toBeNull();
       expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
     });
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
+import { useToast } from '@/contexts/ToastContext';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import type { OrganizationTeamMember, ShopStaffActivityItem } from '@/lib/admin/queries';
 import {
@@ -63,15 +64,24 @@ export default function ShopStaffDashboard({
   team,
   shopActivity,
 }: ShopStaffDashboardProps) {
+  const { showToast } = useToast();
   const [selectedMemberId, setSelectedMemberId] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<'all' | ShopStaffActivityItem['category']>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
-  const [banner, setBanner] = useState<{
+  const [banner, setBannerState] = useState<{
     type: 'success' | 'error';
     text: string;
     recoveryLink?: string;
   } | null>(null);
+  const setBanner = (
+    next: { type: 'success' | 'error'; text: string; recoveryLink?: string } | null
+  ) => {
+    setBannerState(next);
+    if (next) {
+      showToast(next.text, next.type);
+    }
+  };
   const [copiedLink, setCopiedLink] = useState(false);
 
   const branchNameById = useMemo(

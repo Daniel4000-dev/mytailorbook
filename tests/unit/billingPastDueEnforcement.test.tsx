@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import crypto from 'crypto';
 import { handlePaystackWebhook } from '@/lib/billing/webhookHandler';
 import { SubscriptionPastDueBanner } from '@/components/layout/SubscriptionNotice/SubscriptionNotice';
@@ -17,8 +17,16 @@ let mockBannerShop: Record<string, unknown> | null = null;
 
 vi.mock('server-only', () => ({}));
 
+vi.mock('@/contexts/ToastContext', () => ({
+  useToast: () => ({ showToast: vi.fn() }),
+}));
+
+vi.mock('@/app/actions/payments', () => ({
+  retryPastDuePaymentAction: vi.fn().mockResolvedValue({ needsCheckout: true }),
+}));
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, refresh: vi.fn() }),
   usePathname: () => '/dashboard',
 }));
 
@@ -171,7 +179,9 @@ describe('Billing Past-Due Banner & 3-Day Grace Enforcement', () => {
     const modal = screen.getByTestId('subscription-past-due-modal');
     expect(modal.textContent).toMatch(/3 days remaining before Free plan/i);
     fireEvent.click(screen.getByRole('button', { name: /Renew Now/i }));
-    expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
+    });
     expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
 
     // Closing and reopening the app (new session) shows the modal again until Cancel is clicked

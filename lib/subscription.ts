@@ -679,7 +679,7 @@ export async function checkOrderQuota(
   if (isPosSale) {
     query = query.eq('metadata->>channel', 'pos_counter');
   } else {
-    query = query.neq('metadata->>channel', 'pos_counter');
+    query = query.or('metadata->>channel.is.null,metadata->>channel.neq.pos_counter');
   }
 
   const { count, error: countError } = await query;

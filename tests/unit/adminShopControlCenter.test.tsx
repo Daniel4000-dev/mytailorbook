@@ -36,6 +36,11 @@ vi.mock('@/app/(admin)/admin/organizations/[id]/actions', () => ({
   toggleWorkshopSuspensionAction: (...args: unknown[]) => mockToggleWorkshopSuspension(...args),
 }));
 
+const mockShowToast = vi.fn();
+vi.mock('@/contexts/ToastContext', () => ({
+  useToast: () => ({ showToast: mockShowToast }),
+}));
+
 vi.mock('@/components/ui/Symbol/Symbol', () => ({
   default: ({ name }: { name: string }) => <span data-testid={`sym-${name}`} />,
 }));

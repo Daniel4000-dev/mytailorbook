@@ -31,6 +31,7 @@ function makeFakeClient(responses: Record<string, unknown[]>) {
       select: () => chain,
       eq: () => chain,
       neq: () => chain,
+      or: () => chain,
       in: () => chain,
       gte: () => chain,
       order: () => chain,
@@ -80,10 +81,11 @@ describe('getOrgSubscriptionStatus', () => {
 
 describe('checkOrderQuota', () => {
   it('is unlimited when the org is active, without counting orders', async () => {
+    const futurePeriodEnd = new Date(Date.now() + 15 * 86400000).toISOString();
     const client = makeFakeClient({
       shops: [
         { data: { org_id: 'org-1' }, error: null },
-        { data: { org_id: 'org-1', subscription_status: 'active', is_primary: true }, error: null },
+        { data: { org_id: 'org-1', subscription_status: 'active', current_period_end: futurePeriodEnd, is_primary: true }, error: null },
       ],
     });
     const result = await checkOrderQuota(client, 'shop-1');
@@ -213,7 +215,7 @@ describe('isOrgPremium / isOrgPremiumByOrgId', () => {
     const futureDate = new Date(Date.now() + 15 * 86400000).toISOString();
     for (const status of PREMIUM_STATUSES) {
       const client = makeFakeClient({
-        shops: [{ data: { org_id: 'org-1', subscription_status: status, trial_ends_at: futureDate, grace_expires_at: futureDate, is_primary: true }, error: null }],
+        shops: [{ data: { org_id: 'org-1', subscription_status: status, trial_ends_at: futureDate, grace_expires_at: futureDate, current_period_end: futureDate, is_primary: true }, error: null }],
       });
       expect(await isOrgPremium(client, 'shop-1'), `expected "${status}" to be premium`).toBe(true);
     }
@@ -227,8 +229,9 @@ describe('isOrgPremium / isOrgPremiumByOrgId', () => {
   });
 
   it('isOrgPremiumByOrgId reads the primary shop directly by org id', async () => {
+    const futureDate = new Date(Date.now() + 15 * 86400000).toISOString();
     const client = makeFakeClient({
-      shops: [{ data: { subscription_status: 'active' }, error: null }],
+      shops: [{ data: { subscription_status: 'active', current_period_end: futureDate }, error: null }],
     });
     expect(await isOrgPremiumByOrgId(client, 'org-1')).toBe(true);
   });

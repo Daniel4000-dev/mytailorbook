@@ -4,9 +4,33 @@ import type { createAdminClient } from '@/lib/supabase/admin';
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
+export function canonicalizeTrialEmail(email?: string | null): string | null {
+  if (!email || typeof email !== 'string') return null;
+  const trimmed = email.trim().toLowerCase();
+  if (!trimmed) return null;
+  const atIdx = trimmed.lastIndexOf('@');
+  if (atIdx <= 0) return trimmed;
+  let local = trimmed.slice(0, atIdx);
+  let domain = trimmed.slice(atIdx + 1);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  // Strip +subaddress tags across all email providers (e.g. user+trial1@gmail.com)
+  const plusIdx = local.indexOf('+');
+  if (plusIdx > 0) {
+    local = local.slice(0, plusIdx);
+  }
+  // Gmail ignores dots in the local part (u.s.e.r@gmail.com === user@gmail.com)
+  if (domain === 'gmail.com') {
+    local = local.replace(/\./g, '');
+  }
+  if (!local) return trimmed;
+  return `${local}@${domain}`;
+}
+
 export function hashTrialIdentifier(value?: string | null): string | null {
   if (!value || typeof value !== 'string') return null;
-  const normalized = value.trim().toLowerCase();
+  const normalized = value.includes('@')
+    ? canonicalizeTrialEmail(value)
+    : value.trim().toLowerCase();
   if (!normalized) return null;
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
@@ -63,13 +87,17 @@ export async function recordTrialHistory(
   if (!emailHash && !cardSigHash) return;
 
   try {
-    await admin.from('trial_history').insert({
+    const { error } = await admin.from('trial_history').insert({
       email_hash: emailHash,
       card_signature_hash: cardSigHash,
       shop_id: params.shopId,
       org_id: params.orgId || null,
     });
-  } catch {
-    // Best-effort if migration 0079 has not been applied yet
+    if (error && error.code !== '23505' && error.code !== '42P01') {
+      console.error('recordTrialHistory insert error:', error);
+    }
+  } catch (err) {
+    console.error('recordTrialHistory unexpected error:', err);
   }
 }
+

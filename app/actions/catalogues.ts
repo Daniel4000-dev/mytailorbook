@@ -84,19 +84,60 @@ export async function createCatalogueAction(shopId: string, title: string): Prom
 
 export async function updateCatalogueAction(catalogueId: string, title: string): Promise<void> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const { data: cat } = await supabase
+    .from('style_catalogues')
+    .select('shop_id')
+    .eq('id', catalogueId)
+    .maybeSingle();
+  if (!cat?.shop_id) throw new Error('Album not found');
+
+  const subRecord = await getOrgSubscriptionRecord(supabase, cat.shop_id);
+  if (!hasActiveProAccess(subRecord)) {
+    throw new Error('Editing style catalogues requires an active Pro subscription.');
+  }
+
   const { error } = await supabase
     .from('style_catalogues')
     .update({ title: title.trim() })
-    .eq('id', catalogueId);
+    .eq('id', catalogueId)
+    .eq('shop_id', cat.shop_id);
   if (error) throw new Error(error.message);
 }
 
 export async function deleteCatalogueAction(catalogueId: string): Promise<void> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const { data: cat } = await supabase
+    .from('style_catalogues')
+    .select('shop_id')
+    .eq('id', catalogueId)
+    .maybeSingle();
+  if (!cat?.shop_id) throw new Error('Album not found');
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('shop_id, org_id')
+    .eq('id', user.id)
+    .single();
+  const { data: shopRow } = await supabase
+    .from('shops')
+    .select('org_id')
+    .eq('id', cat.shop_id)
+    .maybeSingle();
+  if (!profile || !shopRow || profile.org_id !== shopRow.org_id) {
+    throw new Error('Unauthorized to delete this album');
+  }
+
   const { error } = await supabase
     .from('style_catalogues')
     .delete()
-    .eq('id', catalogueId);
+    .eq('id', catalogueId)
+    .eq('shop_id', cat.shop_id);
   if (error) throw new Error(error.message);
 }
 
@@ -132,6 +173,33 @@ export async function addCataloguePhotoAction(catalogueId: string, imageUrl: str
 
 export async function deleteCataloguePhotoAction(photoId: string): Promise<void> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+
+  const { data: photo } = await supabase
+    .from('style_catalogue_photos')
+    .select('catalogue_id')
+    .eq('id', photoId)
+    .maybeSingle();
+  if (!photo?.catalogue_id) throw new Error('Photo not found');
+
+  const { data: cat } = await supabase
+    .from('style_catalogues')
+    .select('shop_id')
+    .eq('id', photo.catalogue_id)
+    .maybeSingle();
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('org_id')
+    .eq('id', user.id)
+    .single();
+  const { data: shopRow } = cat?.shop_id
+    ? await supabase.from('shops').select('org_id').eq('id', cat.shop_id).maybeSingle()
+    : { data: null };
+  if (!profile || !shopRow || profile.org_id !== shopRow.org_id) {
+    throw new Error('Unauthorized to delete this photo');
+  }
+
   const { error } = await supabase
     .from('style_catalogue_photos')
     .delete()

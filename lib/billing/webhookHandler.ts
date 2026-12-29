@@ -116,21 +116,48 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
 
         // 1. Trial verification charge (₦50 / 5,000 kobo)
         if (metadata?.trial) {
-          await activateTrialFromVerifiedTransaction({
-            admin: supabaseAdmin,
-            shopIdsToUpdate: [targetShop.id],
-            primaryShopId: targetShop.id,
-            reference,
-            amountKobo: Number(amount || 0),
-            currency: String(currency || 'NGN'),
-            customerCode: customer?.customer_code || null,
-            customerEmail: customer?.email || null,
-            authorization,
-            trialPlanCode: metadata.trial_plan_code || null,
-            interval: metadata.interval === 'yearly' ? 'yearly' : 'monthly',
-            businessMode,
-            mode,
-          });
+          if (reference) {
+            const refKey = `paystack_ref:${reference}`;
+            const { error: refDedupeErr } = await supabaseAdmin
+              .from('payment_webhook_events')
+              .insert({ body_hash: refKey, event_type: 'charge.success.trial.ref' });
+            if (refDedupeErr?.code === '23505') {
+              break;
+            }
+            if (!refDedupeErr) {
+              claimedRefKey = refKey;
+            }
+          }
+
+          try {
+            await activateTrialFromVerifiedTransaction({
+              admin: supabaseAdmin,
+              shopIdsToUpdate: [targetShop.id],
+              primaryShopId: targetShop.id,
+              reference,
+              amountKobo: Number(amount || 0),
+              currency: String(currency || 'NGN'),
+              customerCode: customer?.customer_code || null,
+              customerEmail: customer?.email || null,
+              authorization,
+              trialPlanCode: metadata.trial_plan_code || null,
+              interval: metadata.interval === 'yearly' ? 'yearly' : 'monthly',
+              businessMode,
+              mode,
+            });
+          } catch (trialErr) {
+            const msg = trialErr instanceof Error ? trialErr.message : '';
+            // Permanent business rejections (already used trial, non-reusable card)
+            // should NOT trigger a 24h Paystack 500 retry storm.
+            if (
+              msg.includes('already used its 30-day free trial') ||
+              msg.includes('does not support recurring billing')
+            ) {
+              console.warn(`Permanent trial rejection for shop ${targetShop.id}: ${msg}`);
+              break;
+            }
+            throw trialErr;
+          }
 
           await recordSubscriptionEvent(supabaseAdmin, {
             shopId: targetShop.id,
@@ -239,11 +266,13 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             subscription_status: 'active',
             current_period_end: nextPeriodEnd,
             trial_ends_at: null,
+            trial_canceled_at: null,
             grace_expires_at: null,
             subscription_paused_at: null,
             subscription_pause_ends_at: null,
             subscription_pause_months: null,
             subscription_pause_reason: null,
+            catalogue_photos_purge_warning_sent_at: null,
             status_transition_started_at: null,
             paystack_environment: mode,
           })
@@ -343,7 +372,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             .update({
               paystack_subscription_code: subscription_code,
               ...(encodedIncomingPlan ? { subscription_plan: encodedIncomingPlan } : {}),
-              current_period_end: updatedPeriodEnd || null,
+              ...(updatedPeriodEnd ? { current_period_end: updatedPeriodEnd } : {}),
               grace_expires_at: null,
             })
             .eq('id', targetShop.id);
@@ -353,6 +382,11 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             eventType: event.event,
             status: 'active',
           });
+          break;
+        }
+
+        // Never re-attach a stale subscription_code onto a paused shop
+        if (targetShop.subscription_status === 'paused') {
           break;
         }
 
@@ -548,9 +582,23 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
       case 'refund.failed':
       case 'refund.processing':
       case 'refund.processed': {
-        const customerCode = event.data.customer?.customer_code;
+        const customerCode =
+          event.data.customer?.customer_code ||
+          event.data.transaction?.customer?.customer_code;
+        const transactionRef =
+          event.data.transaction_reference ||
+          event.data.transaction?.reference ||
+          null;
         const refundedAmountKobo = Number(event.data.amount || 0);
-        const targetShop = await findShopForCustomer(customerCode);
+        let targetShop = await findShopForCustomer(customerCode);
+        if (!targetShop && transactionRef) {
+          const { data: refShop } = await supabaseAdmin
+            .from('shops')
+            .select('id, org_id, subscription_status, paystack_subscription_code, trial_verification_reference')
+            .eq('trial_verification_reference', transactionRef)
+            .maybeSingle();
+          if (refShop) targetShop = refShop as typeof targetShop;
+        }
         const eventStatus =
           event.event === 'refund.failed'
             ? 'refund_failed'
@@ -565,10 +613,14 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
               : 'processing';
 
         if (targetShop) {
-          // Only treat refunds <= ₦50 (5,000 kobo) as trial verification refunds.
-          // Larger processed refunds are real subscription refunds and must revoke paid access.
+          const shopTrialRef = (targetShop as { trial_verification_reference?: string | null })
+            .trial_verification_reference;
+          const isKnownTrialVerificationRefund = Boolean(
+            (shopTrialRef && transactionRef && shopTrialRef === transactionRef) ||
+              (!shopTrialRef && refundedAmountKobo > 0 && refundedAmountKobo <= 5000)
+          );
           const isPaidSubscriptionRefund =
-            event.event === 'refund.processed' && refundedAmountKobo > 5000;
+            event.event === 'refund.processed' && !isKnownTrialVerificationRefund;
 
           if (isPaidSubscriptionRefund) {
             if (targetShop.paystack_subscription_code) {

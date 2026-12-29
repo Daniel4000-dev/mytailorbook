@@ -12,6 +12,7 @@ import { refundTrialChargeOnce } from '@/lib/paystackRefund';
 import {
   chargeSavedAuthorization,
   computeNextPeriodEnd,
+  disablePaystackSubscription,
   findExistingPaystackSubscription,
   isValidPaystackPlanCode,
   schedulePaystackSubscription,
@@ -84,10 +85,13 @@ export async function GET(request: NextRequest) {
 
   // 00. Watchdog: recover shops stuck in transitional states ('converting' or 'resuming')
   // for more than 15 minutes (e.g. serverless timeout or crash mid-transition).
+  // Track recovered IDs so Section 7 does NOT immediately re-charge a shop in the same run.
+  const watchdogRecoveredIds = new Set<string>();
   const stuckCutoffIso = new Date(now.getTime() - STUCK_TRANSITION_MS).toISOString();
   const { data: stuckShopsRaw } = await admin
     .from('shops')
     .select('id, subscription_status, status_transition_started_at, paystack_environment')
+    .eq('is_primary', true)
     .in('subscription_status', ['converting', 'resuming'])
     .or(`status_transition_started_at.lte.${stuckCutoffIso},status_transition_started_at.is.null`);
 
@@ -112,6 +116,7 @@ export async function GET(request: NextRequest) {
           .select('id')
           .maybeSingle();
         if (recovered) {
+          watchdogRecoveredIds.add(shop.id);
           await recordSubscriptionEvent(admin, {
             shopId: shop.id,
             eventType: 'stuck_converting_recovered',
@@ -131,6 +136,7 @@ export async function GET(request: NextRequest) {
           .select('id')
           .maybeSingle();
         if (recovered) {
+          watchdogRecoveredIds.add(shop.id);
           await recordSubscriptionEvent(admin, {
             shopId: shop.id,
             eventType: 'stuck_resuming_recovered',
@@ -210,8 +216,9 @@ export async function GET(request: NextRequest) {
   const { data: endingTrials, error: endingTrialsError } = await admin
     .from('shops')
     .select(
-      'id, owner_id, business_mode, paystack_customer_code, paystack_authorization_code, paystack_subscription_code, trial_plan_code, trial_ends_at'
+      'id, owner_id, business_mode, paystack_customer_code, paystack_authorization_code, paystack_subscription_code, trial_plan_code, trial_ends_at, trial_canceled_at'
     )
+    .eq('is_primary', true)
     .eq('subscription_status', 'trialing')
     .or(envFilter)
     .lte('trial_ends_at', now.toISOString());
@@ -223,6 +230,21 @@ export async function GET(request: NextRequest) {
   if (endingTrials && endingTrials.length > 0) {
     for (const shop of endingTrials) {
       try {
+      // If the user explicitly canceled the trial on Paystack, revert to free without charging!
+      if (shop.trial_canceled_at) {
+        await admin
+          .from('shops')
+          .update({
+            subscription_status: 'free',
+            trial_ends_at: null,
+            paystack_subscription_code: null,
+            status_transition_started_at: null,
+          })
+          .eq('id', shop.id)
+          .eq('subscription_status', 'trialing');
+        demotedCanceled++;
+        continue;
+      }
       // NEVER create a second subscription if one is already scheduled on Paystack!
       if (shop.paystack_subscription_code) {
         // Give Paystack 24h after trial_ends_at for the scheduled debit webhook to arrive.
@@ -337,12 +359,13 @@ export async function GET(request: NextRequest) {
         yearlyCode && shop.trial_plan_code === yearlyCode ? 'yearly' : 'monthly';
       const pricing = getTierPricing(businessMode, interval);
 
-      const chargeRef = `trial_conv_${shop.id.slice(0, 8)}_${now.toISOString().slice(0, 10).replace(/-/g, '')}`;
+      const chargeRef = `trial_conv_${shop.id.replace(/-/g, '')}_${now.toISOString().slice(0, 10).replace(/-/g, '')}`;
       const chargeRes = await chargeSavedAuthorization({
         email: ownerEmail,
         amountKobo: pricing.amountKobo,
         authorizationCode: shop.paystack_authorization_code,
         reference: chargeRef,
+        expectedShopId: shop.id,
         metadata: {
           shop_id: shop.id,
           plan_code: shop.trial_plan_code,
@@ -547,28 +570,43 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // 3. Grace expired -> free
-  const { data: expired } = await admin
+  // 3. Grace expired (or missing grace_expires_at on past_due) -> free
+  // Guarded with .eq('subscription_status', 'past_due') to prevent TOCTOU clobbering newly-paid shops.
+  const { data: expiredRaw } = await admin
     .from('shops')
-    .select('id')
+    .select('id, paystack_subscription_code, grace_expires_at, paystack_environment')
+    .eq('is_primary', true)
     .eq('subscription_status', 'past_due')
-    .or(envFilter)
-    .not('grace_expires_at', 'is', null)
-    .lte('grace_expires_at', now.toISOString());
+    .or(`grace_expires_at.lte.${now.toISOString()},grace_expires_at.is.null`);
 
-  if (expired && expired.length > 0) {
-    await admin
-      .from('shops')
-      .update({
-        subscription_status: 'free',
-        grace_expires_at: null,
-        paystack_subscription_code: null,
-      })
-      .in('id', expired.map((s) => s.id));
-    demoted = expired.length;
-    await Promise.all(
-      expired.map((shop) =>
-        createAtelierNotification({
+  const expired = (expiredRaw || []).filter((s) =>
+    billingEnv === 'live'
+      ? s.paystack_environment === 'live' || s.paystack_environment === null
+      : s.paystack_environment === 'test'
+  );
+
+  if (expired.length > 0) {
+    for (const shop of expired) {
+      try {
+        if (shop.paystack_subscription_code && PAYSTACK_SECRET) {
+          await disablePaystackSubscription(shop.paystack_subscription_code, PAYSTACK_SECRET).catch(() => undefined);
+        }
+        const { data: demotedRow } = await admin
+          .from('shops')
+          .update({
+            subscription_status: 'free',
+            grace_expires_at: null,
+            paystack_subscription_code: null,
+          })
+          .eq('id', shop.id)
+          .eq('subscription_status', 'past_due')
+          .select('id')
+          .maybeSingle();
+
+        if (!demotedRow) continue;
+        demoted++;
+
+        await createAtelierNotification({
           shopId: shop.id,
           category: 'system',
           tone: 'alert',
@@ -579,9 +617,11 @@ export async function GET(request: NextRequest) {
           subtitle: 'Your grace period ended without a successful payment, so your account is now on the Free plan.',
           actionLabel: 'Resubscribe',
           actionHref: '/settings/billing',
-        })
-      )
-    );
+        });
+      } catch (err) {
+        console.error(`Grace-expired demotion failed for shop ${shop.id}:`, err);
+      }
+    }
   }
 
   // 4. Canceled, period ending soon reminder
@@ -613,10 +653,11 @@ export async function GET(request: NextRequest) {
     remindedCanceled++;
   }
 
-  // 5. Canceled expired -> free
+  // 5. Canceled expired -> free (guarded to avoid clobbering shops that just resubscribed)
   const { data: canceledExpired } = await admin
     .from('shops')
     .select('id')
+    .eq('is_primary', true)
     .eq('subscription_status', 'active')
     .or(envFilter)
     .is('paystack_subscription_code', null)
@@ -624,13 +665,19 @@ export async function GET(request: NextRequest) {
     .lte('current_period_end', now.toISOString());
 
   if (canceledExpired && canceledExpired.length > 0) {
-    await admin
+    const { data: demotedRows } = await admin
       .from('shops')
       .update({ subscription_status: 'free' })
-      .in('id', canceledExpired.map((s) => s.id));
-    demotedCanceled = canceledExpired.length;
+      .in('id', canceledExpired.map((s) => s.id))
+      .eq('subscription_status', 'active')
+      .is('paystack_subscription_code', null)
+      .lte('current_period_end', now.toISOString())
+      .select('id');
+
+    const actuallyDemoted = demotedRows || [];
+    demotedCanceled += actuallyDemoted.length;
     await Promise.all(
-      canceledExpired.map((shop) =>
+      actuallyDemoted.map((shop) =>
         createAtelierNotification({
           shopId: shop.id,
           category: 'system',
@@ -688,12 +735,14 @@ export async function GET(request: NextRequest) {
   const { data: pausedEnded } = await admin
     .from('shops')
     .select('id, owner_id')
+    .eq('is_primary', true)
     .eq('subscription_status', 'paused')
     .or(envFilter)
     .not('subscription_pause_ends_at', 'is', null)
     .lte('subscription_pause_ends_at', now.toISOString());
 
   for (const shop of pausedEnded || []) {
+    if (watchdogRecoveredIds.has(shop.id)) continue;
     try {
       let ownerEmail: string | null = null;
       if (shop.owner_id) {

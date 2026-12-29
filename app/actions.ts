@@ -2780,10 +2780,11 @@ function rollup(
     { label: 'General', value: expensesByCategory.general || 0, color: '#ef4444' },
   ];
 
-  // True chronological 6-month Cash Collected vs Shop Expenses trend
+  // True chronological 6-month Cash Collected vs Shop Expenses trend (clamped to current month on Free)
   const anchor = toMs ? new Date(toMs - 1) : new Date();
   const trendData: { label: string; revenue: number; expenses: number }[] = [];
-  for (let offset = 5; offset >= 0; offset--) {
+  const startOffset = isPro ? 5 : 0;
+  for (let offset = startOffset; offset >= 0; offset--) {
     const d = new Date(anchor.getFullYear(), anchor.getMonth() - offset, 1);
     const { fromMs: mFrom, toMs: mTo } = getCalendarMonthBounds(d.getFullYear(), d.getMonth());
     const monthLabel = d.toLocaleString('en-US', { month: 'short' });

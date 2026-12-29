@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CATALOGUE_PHOTO_PURGE_GRACE_DAYS } from '@/lib/subscription';
-import { validateCronEnvironment } from '@/lib/billing/environment';
+import { validateCronEnvironment, getBillingEnv } from '@/lib/billing/environment';
 
 export const maxDuration = 60;
 
@@ -63,17 +63,37 @@ export async function GET(request: NextRequest) {
   // 2. Catalogue photos purge for Free shops past the 14-day purge grace window
   let purgedCataloguePhotos = 0;
   const purgeCutoff = new Date(Date.now() - CATALOGUE_PHOTO_PURGE_GRACE_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const billingEnv = getBillingEnv();
+  const envFilter =
+    billingEnv === 'live'
+      ? 'paystack_environment.eq.live,paystack_environment.is.null'
+      : 'paystack_environment.eq.test';
 
   const { data: shopsToPurge } = await admin
     .from('shops')
     .select('id')
+    .eq('is_primary', true)
     .eq('subscription_status', 'free')
+    .or(envFilter)
     .not('catalogue_photos_purge_warning_sent_at', 'is', null)
     .lte('catalogue_photos_purge_warning_sent_at', purgeCutoff)
     .is('catalogue_photos_purged_at', null);
 
   if (shopsToPurge && shopsToPurge.length > 0) {
     for (const shop of shopsToPurge) {
+      // Re-verify shop is still Free with active purge warning right before deleting files
+      const { data: freshShop } = await admin
+        .from('shops')
+        .select('id, subscription_status, catalogue_photos_purge_warning_sent_at')
+        .eq('id', shop.id)
+        .maybeSingle();
+      if (
+        !freshShop ||
+        freshShop.subscription_status !== 'free' ||
+        !freshShop.catalogue_photos_purge_warning_sent_at
+      ) {
+        continue;
+      }
       const { data: catalogues } = await admin
         .from('style_catalogues')
         .select('id')

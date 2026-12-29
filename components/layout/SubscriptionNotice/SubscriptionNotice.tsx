@@ -4,6 +4,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useToast } from '@/contexts/ToastContext';
+import { retryPastDuePaymentAction } from '@/app/actions/payments';
 import {
   getSubscriptionNoticeState,
   type SubscriptionExpiryReason,
@@ -339,9 +341,11 @@ export function SubscriptionPastDueBanner() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuth();
-  const { currentShop, shops, isLoaded } = useData();
+  const { currentShop, shops, isLoaded, refreshShop } = useData();
+  const { showToast } = useToast();
   const [dismissedModalKey, setDismissedModalKey] = useState<string | null>(null);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
+  const [retryingCharge, setRetryingCharge] = useState(false);
 
   const billingShop = useMemo(
     () => (shops ?? []).find((s) => s.isPrimary) ?? currentShop,
@@ -370,10 +374,36 @@ export function SubscriptionPastDueBanner() {
       setDismissedModalKey(modalAckKey);
     };
 
-    const handleOpenRenewPopup = () => {
-      writeSessionAck(modalAckKey);
-      setDismissedModalKey(modalAckKey);
-      setUpgradeModalOpen(true);
+    const handleRenewNow = async () => {
+      if (retryingCharge) return;
+      setRetryingCharge(true);
+      try {
+        const res = await retryPastDuePaymentAction();
+        if ('success' in res && res.success) {
+          writeSessionAck(modalAckKey);
+          setDismissedModalKey(modalAckKey);
+          showToast('Renewal payment successful — your Pro plan is active.', 'success');
+          refreshShop();
+          router.refresh();
+          return;
+        }
+        if ('needsCheckout' in res && res.needsCheckout) {
+          if (res.error) {
+            showToast(res.error, 'info');
+          }
+          writeSessionAck(modalAckKey);
+          setDismissedModalKey(modalAckKey);
+          setUpgradeModalOpen(true);
+          return;
+        }
+        showToast(('error' in res && res.error) || 'Could not process renewal right now.', 'error');
+      } catch {
+        writeSessionAck(modalAckKey);
+        setDismissedModalKey(modalAckKey);
+        setUpgradeModalOpen(true);
+      } finally {
+        setRetryingCharge(false);
+      }
     };
 
     return (
@@ -423,7 +453,8 @@ export function SubscriptionPastDueBanner() {
                     variant="primary"
                     size="md"
                     className={styles.modalActionBtn}
-                    onClick={handleOpenRenewPopup}
+                    loading={retryingCharge}
+                    onClick={handleRenewNow}
                   >
                     Renew Now
                   </Button>

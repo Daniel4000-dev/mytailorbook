@@ -116,6 +116,17 @@ describe('Billing P0 Hardening', () => {
         })
       ).toBe(false);
     });
+
+    it('denies access for canceled active record whose current_period_end has passed', () => {
+      const past = new Date(Date.now() - 60_000).toISOString();
+      expect(
+        hasActiveProAccess({
+          subscription_status: 'active',
+          paystack_subscription_code: null,
+          current_period_end: past,
+        })
+      ).toBe(false);
+    });
   });
 
   describe('C2: findExistingPaystackSubscription strictly matches customer_code', () => {
@@ -291,9 +302,15 @@ describe('Billing P0 Hardening', () => {
   });
 
   describe('H5: trial_history SHA-256 anti-trial-farming', () => {
-    it('normalizes email case/whitespace deterministically', () => {
+    it('normalizes email case/whitespace, +aliases, and Gmail dots deterministically', () => {
       expect(hashTrialIdentifier('  Owner@Example.COM ')).toBe(
         hashTrialIdentifier('owner@example.com')
+      );
+      expect(hashTrialIdentifier('t.a.i.l.o.r+trial2@googlemail.com')).toBe(
+        hashTrialIdentifier('tailor@gmail.com')
+      );
+      expect(hashTrialIdentifier('shop+promo@mydomain.ng')).toBe(
+        hashTrialIdentifier('shop@mydomain.ng')
       );
       expect(hashTrialIdentifier('')).toBeNull();
       expect(hashTrialIdentifier(null)).toBeNull();

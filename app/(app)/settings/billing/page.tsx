@@ -21,6 +21,7 @@ import {
   downgradeBusinessToProAction,
   pauseSubscriptionAction,
   resumeSubscriptionAction,
+  getPaymentCardManageLinkAction,
 } from '@/app/actions/payments';
 import {
   BESPOKE_PLANS,
@@ -75,6 +76,7 @@ export default function BillingSettingsPage() {
 
   const [pausing, setPausing] = useState(false);
   const [resuming, setResuming] = useState(false);
+  const [updatingCard, setUpdatingCard] = useState(false);
   const [pauseMonths, setPauseMonths] = useState<1 | 2 | 3>(2);
   const [pauseReason, setPauseReason] = useState<string>('Seasonal lull after holidays');
 
@@ -258,6 +260,27 @@ export default function BillingSettingsPage() {
         showToast(err instanceof Error ? err.message : 'Could not start trial', 'error');
         setUpgrading(false);
       });
+  };
+
+  const handleUpdatePaymentCard = async () => {
+    if (notifyIfOffline(showToast, 'Updating your payment card')) return;
+    setUpdatingCard(true);
+    try {
+      const res = await getPaymentCardManageLinkAction();
+      if ('success' in res && res.manageUrl) {
+        window.location.href = res.manageUrl;
+        return;
+      }
+      if ('needsCheckout' in res) {
+        handleUpgrade(billingInterval, effectivePlanLevel === 'business' ? 'business' : 'pro');
+        return;
+      }
+      showToast(('error' in res && res.error) || 'Could not open card update right now.', 'error');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update card right now.', 'error');
+    } finally {
+      setUpdatingCard(false);
+    }
   };
 
   const openCancelFlow = () => {
@@ -707,11 +730,21 @@ export default function BillingSettingsPage() {
             Cancel anytime. If a renewal payment fails, you keep Premium features for a 3-day grace period with reminders before reverting to Free — your data is never locked either way.
           </p>
 
-          {billingShop?.subscriptionStatus === 'active' && (
+          {(billingShop?.subscriptionStatus === 'active' || billingShop?.subscriptionStatus === 'past_due') && (
             <div className={styles.subActionsRow}>
-              <button type="button" className={styles.pausePlanBtn} onClick={openPauseFlow}>
-                <Symbol name="pause_circle" size={15} /> Pause subscription (1–3 mo)
+              <button
+                type="button"
+                className={styles.pausePlanBtn}
+                disabled={updatingCard}
+                onClick={handleUpdatePaymentCard}
+              >
+                <Symbol name="credit_card" size={15} /> {updatingCard ? 'Opening card manager...' : 'Update payment card'}
               </button>
+              {billingShop?.subscriptionStatus === 'active' && (
+                <button type="button" className={styles.pausePlanBtn} onClick={openPauseFlow}>
+                  <Symbol name="pause_circle" size={15} /> Pause subscription (1–3 mo)
+                </button>
+              )}
               <button type="button" className={styles.cancelPlanLink} onClick={openCancelFlow}>
                 Cancel subscription
               </button>

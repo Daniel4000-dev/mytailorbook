@@ -313,6 +313,7 @@ export async function chargeSavedAuthorization(params: {
   authorizationCode: string;
   reference: string;
   metadata?: Record<string, unknown>;
+  expectedShopId?: string;
   secretKey: string;
 }): Promise<{
   ok: boolean;
@@ -321,7 +322,8 @@ export async function chargeSavedAuthorization(params: {
   currency: string;
   error?: string;
 }> {
-  const { email, amountKobo, authorizationCode, reference, metadata, secretKey } = params;
+  const { email, amountKobo, authorizationCode, reference, metadata, expectedShopId, secretKey } = params;
+  const targetShopId = expectedShopId || (typeof metadata?.shop_id === 'string' ? metadata.shop_id : undefined);
 
   const verifyByReference = async () => {
     const verifyRes = await fetch(
@@ -329,12 +331,15 @@ export async function chargeSavedAuthorization(params: {
       { headers: { Authorization: `Bearer ${secretKey}` } }
     );
     const verifyData = await verifyRes.json();
+    const verifiedShopId = verifyData?.data?.metadata?.shop_id;
+    const shopMatches = !targetShopId || verifiedShopId === targetShopId;
     if (
       verifyRes.ok &&
       verifyData?.status &&
       verifyData.data?.status === 'success' &&
       Number(verifyData.data.amount) === amountKobo &&
-      String(verifyData.data.currency || '').toUpperCase() === 'NGN'
+      String(verifyData.data.currency || '').toUpperCase() === 'NGN' &&
+      shopMatches
     ) {
       return {
         ok: true,

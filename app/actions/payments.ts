@@ -25,6 +25,7 @@ import {
 import { recordSubscriptionEvent } from '@/lib/subscriptionEvents';
 import { validateBillingEnvironment, getBillingEnv } from '@/lib/billing/environment';
 import {
+  chargeSavedAuthorization,
   computeNextPeriodEnd,
   disablePaystackSubscription,
   findExistingPaystackSubscription,
@@ -294,17 +295,7 @@ export async function confirmSubscriptionPayment(
 
     const admin = createAdminClient();
     const dedupeKey = `paystack_ref:${reference}`;
-    const { error: dedupeError } = await admin
-      .from('payment_webhook_events')
-      .insert({ body_hash: dedupeKey, event_type: 'confirm_subscription_payment' });
-
-    if (dedupeError) {
-      if (dedupeError.code === '23505') {
-        return { success: true };
-      }
-      console.error('confirmSubscriptionPayment dedupe insert failed:', dedupeError);
-      return { success: false, error: 'Could not process payment confirmation right now. Please refresh to check your plan.' };
-    }
+    let claimedDedupe = false;
 
     try {
       const { verifyResponse, verifyData } = await verifyPaystackTransactionWithRetry(reference, PAYSTACK_SECRET);
@@ -312,11 +303,9 @@ export async function confirmSubscriptionPayment(
       if (!billingShop) throw new Error('Shop not found');
 
       if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
-        // Strict security check: NEVER grant access on an unverified payment.
-        // Only return success if our HMAC-verified Paystack webhook already activated this shop.
-        if (billingShop.subscription_status === 'active') {
-          return { success: true };
-        }
+        // Strict security check: NEVER grant access on an unverified payment and
+        // NEVER claim paystack_ref: before verification succeeds (prevents dedupe poisoning
+        // and Pro->Business upgrade self-DoS when Paystack is momentarily pending).
         throw new Error('We could not verify this payment with Paystack. If you were debited, please wait a moment and refresh.');
       }
 
@@ -331,6 +320,19 @@ export async function confirmSubscriptionPayment(
     if (!isShopAllowed) {
       throw new Error('Payment does not belong to this workshop');
     }
+
+    // Claim unified dedupe key ONLY after Paystack confirms success and workshop ownership
+    const { error: dedupeError } = await admin
+      .from('payment_webhook_events')
+      .insert({ body_hash: dedupeKey, event_type: 'confirm_subscription_payment' });
+    if (dedupeError) {
+      if (dedupeError.code === '23505') {
+        return { success: true };
+      }
+      console.error('confirmSubscriptionPayment dedupe insert failed:', dedupeError);
+      return { success: false, error: 'Could not process payment confirmation right now. Please refresh to check your plan.' };
+    }
+    claimedDedupe = true;
 
     const businessMode = normalizePlanTier(billingShop.business_mode);
     const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
@@ -451,6 +453,7 @@ export async function confirmSubscriptionPayment(
         subscription_pause_ends_at: null,
         subscription_pause_months: null,
         subscription_pause_reason: null,
+        catalogue_photos_purge_warning_sent_at: null,
         paystack_environment: getBillingEnv(),
       })
       .eq('id', billingShop.id);
@@ -481,7 +484,9 @@ export async function confirmSubscriptionPayment(
 
     return { success: true };
   } catch (err) {
-    await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+    if (claimedDedupe) {
+      await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+    }
     throw err;
   }
   } catch (err) {
@@ -679,27 +684,7 @@ export async function confirmFreeTrial(reference: string): Promise<{
 
     const admin = createAdminClient();
     const dedupeKey = `paystack_ref:${reference}`;
-    const { error: dedupeError } = await admin
-      .from('payment_webhook_events')
-      .insert({ body_hash: dedupeKey, event_type: 'confirm_free_trial' });
-
-    if (dedupeError) {
-      if (dedupeError.code === '23505') {
-        const { data: existing } = await admin
-          .from('shops')
-          .select('trial_ends_at')
-          .eq('id', profile.shop_id)
-          .maybeSingle();
-        return {
-          success: true,
-          trialEndsAt: existing?.trial_ends_at || new Date().toISOString(),
-          subscriptionScheduled: true,
-          refundStatus: 'already_requested',
-        };
-      }
-      console.error('confirmFreeTrial dedupe insert failed:', dedupeError);
-      return { success: false, error: 'Could not process trial confirmation right now. Please refresh to check your status.' };
-    }
+    let claimedDedupe = false;
 
     try {
       const { verifyResponse, verifyData } = await verifyPaystackTransactionWithRetry(reference, PAYSTACK_SECRET);
@@ -709,7 +694,7 @@ export async function confirmFreeTrial(reference: string): Promise<{
       if (!verifyResponse.ok || !verifyData.status || verifyData.data?.status !== 'success') {
         // Strict security check: NEVER grant trial access on an unverified payment.
         // Only treat as success if our HMAC-verified Paystack webhook ALREADY activated
-        // the trial (e.g. webhook verified + refunded the ₦50 charge before redirect completed).
+        // the trial, and NEVER leave a claimed dedupe key behind on unverified payments.
         const trialEndsMs = billingShop.trial_ends_at ? new Date(billingShop.trial_ends_at).getTime() : 0;
         const alreadyActivatedByWebhook =
           (billingShop.subscription_status === 'trialing' && trialEndsMs > Date.now()) ||
@@ -736,6 +721,28 @@ export async function confirmFreeTrial(reference: string): Promise<{
       if (!isShopAllowed || !verifyData.data.metadata?.trial) {
         throw new Error("Payment does not belong to this workshop's trial signup.");
       }
+
+      const { error: dedupeError } = await admin
+        .from('payment_webhook_events')
+        .insert({ body_hash: dedupeKey, event_type: 'confirm_free_trial' });
+      if (dedupeError) {
+        if (dedupeError.code === '23505') {
+          const { data: existing } = await admin
+            .from('shops')
+            .select('trial_ends_at')
+            .eq('id', profile.shop_id)
+            .maybeSingle();
+          return {
+            success: true,
+            trialEndsAt: existing?.trial_ends_at || new Date().toISOString(),
+            subscriptionScheduled: true,
+            refundStatus: 'already_requested',
+          };
+        }
+        console.error('confirmFreeTrial dedupe insert failed:', dedupeError);
+        return { success: false, error: 'Could not process trial confirmation right now. Please refresh to check your status.' };
+      }
+      claimedDedupe = true;
 
       const shopIdsToUpdate = Array.from(new Set([billingShop.id, profile.shop_id]));
       const businessMode = normalizePlanTier(billingShop.business_mode);
@@ -770,7 +777,9 @@ export async function confirmFreeTrial(reference: string): Promise<{
       }
       return trialResult;
     } catch (err) {
-      await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+      if (claimedDedupe) {
+        await admin.from('payment_webhook_events').delete().eq('body_hash', dedupeKey);
+      }
       throw err;
     }
   } catch (err) {
@@ -874,10 +883,16 @@ export async function cancelSubscriptionAction(): Promise<{ success: true; acces
     ? (billingShop.subscription_plan as string).replace(/:to_pro$/i, '')
     : undefined;
 
+  const periodEndMs = billingShop.current_period_end
+    ? new Date(billingShop.current_period_end).getTime()
+    : 0;
+  const hasFuturePaidPeriod = Number.isFinite(periodEndMs) && periodEndMs > Date.now();
+
   await admin
     .from('shops')
     .update({
       paystack_subscription_code: null,
+      ...(!hasFuturePaidPeriod ? { subscription_status: 'free' } : {}),
       ...(cleanedPlan ? { subscription_plan: cleanedPlan } : {}),
     })
     .eq('org_id', billingShop.org_id);
@@ -1188,6 +1203,197 @@ export async function resumeSubscriptionAction(): Promise<
     return { needsCheckout: true };
   }
   return { error: res.error };
+}
+
+/** Attempts to immediately charge the workshop's saved card on file for a past-due
+ *  subscription (e.g. after the owner funded their card).
+ *  - If no saved card exists, returns `{ needsCheckout: true }` so the UI opens checkout.
+ *  - If the saved card charge succeeds, immediately restores `active` Pro/Business access
+ *    and schedules recurring Paystack billing.
+ *  - If the card is still declined, returns `{ needsCheckout: true, error }` so the user
+ *    can enter a new card immediately. */
+export async function retryPastDuePaymentAction(): Promise<
+  | { success: true; charged: true }
+  | { needsCheckout: true; error?: string }
+  | { error: string }
+> {
+  try {
+    const supabase = await createClient();
+    validateBillingEnvironment();
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'Not authenticated' };
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('shop_id, role')
+      .eq('id', user.id)
+      .single();
+    if (!profile?.shop_id) return { error: 'No workshop profile found' };
+    if (!isOwnerLikeRole(profile.role)) {
+      return { error: 'Only the workshop owner can retry billing.' };
+    }
+
+    const { allowed } = await checkRateLimit(`retry-past-due:${user.id}`, { limit: 6, windowSeconds: 3600 });
+    if (!allowed) {
+      return { error: 'Too many retry attempts — please wait a few minutes or enter a new card.' };
+    }
+
+    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!PAYSTACK_SECRET) return { error: 'Billing is temporarily unavailable.' };
+
+    const admin = createAdminClient();
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) return { error: 'Workshop not found.' };
+
+    // No saved card or customer on file -> go straight to checkout modal
+    if (!billingShop.paystack_authorization_code || !billingShop.paystack_customer_code || !user.email) {
+      return { needsCheckout: true };
+    }
+
+    const businessMode = normalizePlanTier(billingShop.business_mode);
+    const tierLevel: PaidTierLevel = hasBusinessAccess(billingShop) ? 'business' : 'pro';
+    const interval: 'monthly' | 'yearly' = 'monthly';
+    const pricing = getTierPricing(businessMode, interval, tierLevel);
+    const planCode = await resolveValidPlanCode(interval, businessMode, PAYSTACK_SECRET, tierLevel);
+    if (!isValidPaystackPlanCode(planCode)) {
+      return { needsCheckout: true };
+    }
+
+    const now = new Date();
+    const dayStamp = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const chargeRef = `retry_${billingShop.id.replace(/-/g, '')}_${dayStamp}_${Date.now().toString(36)}`;
+
+    const chargeRes = await chargeSavedAuthorization({
+      email: user.email,
+      amountKobo: pricing.amountKobo,
+      authorizationCode: billingShop.paystack_authorization_code,
+      reference: chargeRef,
+      expectedShopId: billingShop.id,
+      metadata: {
+        shop_id: billingShop.id,
+        plan_code: planCode,
+        interval,
+        tier_level: tierLevel,
+        business_mode: businessMode,
+        past_due_retry: true,
+      },
+      secretKey: PAYSTACK_SECRET,
+    });
+
+    if (!chargeRes.ok) {
+      return {
+        needsCheckout: true,
+        error: chargeRes.error || 'We could not charge your saved card. Please enter a new card.',
+      };
+    }
+
+    const nextPeriodEnd = computeNextPeriodEnd(now, interval);
+    const previousSubCode = billingShop.paystack_subscription_code || null;
+    const sched = await schedulePaystackSubscription({
+      customerCode: billingShop.paystack_customer_code,
+      planCode,
+      authorizationCode: billingShop.paystack_authorization_code,
+      startDateIso: nextPeriodEnd,
+      secretKey: PAYSTACK_SECRET,
+    });
+
+    if (previousSubCode && sched.ok && sched.subscriptionCode && previousSubCode !== sched.subscriptionCode) {
+      await disablePaystackSubscription(previousSubCode, PAYSTACK_SECRET).catch(() => undefined);
+    }
+
+    const { error: updateErr } = await admin
+      .from('shops')
+      .update({
+        subscription_status: 'active',
+        subscription_plan: encodeSubscriptionPlan(planCode, tierLevel),
+        ...(sched.ok && sched.subscriptionCode ? { paystack_subscription_code: sched.subscriptionCode } : {}),
+        current_period_end: nextPeriodEnd,
+        grace_expires_at: null,
+        trial_ends_at: null,
+        trial_canceled_at: null,
+        status_transition_started_at: null,
+        catalogue_photos_purge_warning_sent_at: null,
+        paystack_environment: getBillingEnv(),
+      })
+      .eq('id', billingShop.id);
+
+    if (updateErr) {
+      console.error(`retryPastDuePaymentAction DB activation failed for ${billingShop.id}:`, updateErr);
+      return { error: 'Payment succeeded but updating your plan failed. Please refresh in a moment.' };
+    }
+
+    await recordSubscriptionEvent(admin, {
+      shopId: billingShop.id,
+      eventType: 'past_due_retry_succeeded',
+      status: 'active',
+      amountKobo: pricing.amountKobo,
+    });
+
+    return { success: true, charged: true };
+  } catch (err) {
+    console.error('retryPastDuePaymentAction failed:', err);
+    return {
+      needsCheckout: true,
+      error: formatUserFriendlyError(err, 'Could not charge your saved card — please enter a new card.'),
+    };
+  }
+}
+
+/** Returns a Paystack-hosted card management link (`GET /subscription/:code/manage/link`)
+ *  so an active subscriber can swap or update their debit card without double-billing.
+ *  Falls back to `{ needsCheckout: true }` if no Paystack subscription code exists. */
+export async function getPaymentCardManageLinkAction(): Promise<
+  { success: true; manageUrl: string } | { needsCheckout: true } | { error: string }
+> {
+  try {
+    const supabase = await createClient();
+    validateBillingEnvironment();
+
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'Not authenticated' };
+
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('shop_id, role')
+      .eq('id', user.id)
+      .single();
+    if (!profile?.shop_id) return { error: 'No workshop profile found' };
+    if (!isOwnerLikeRole(profile.role)) {
+      return { error: 'Only the workshop owner can update payment methods.' };
+    }
+
+    const { allowed } = await checkRateLimit(`manage-card:${user.id}`, { limit: 10, windowSeconds: 3600 });
+    if (!allowed) return { error: 'Too many attempts — please wait a few minutes.' };
+
+    const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!PAYSTACK_SECRET) return { error: 'Billing is temporarily unavailable.' };
+
+    const admin = createAdminClient();
+    const billingShop = await resolveOrgBillingShop(admin, profile.shop_id);
+    if (!billingShop) return { error: 'Workshop not found.' };
+
+    if (!billingShop.paystack_subscription_code) {
+      return { needsCheckout: true };
+    }
+
+    const res = await fetch(
+      `https://api.paystack.co/subscription/${encodeURIComponent(billingShop.paystack_subscription_code)}/manage/link`,
+      {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${PAYSTACK_SECRET}` },
+      }
+    );
+    const data = await res.json();
+    if (res.ok && data?.status && data?.data?.link) {
+      return { success: true, manageUrl: data.data.link as string };
+    }
+
+    return { needsCheckout: true };
+  } catch (err) {
+    console.error('getPaymentCardManageLinkAction failed:', err);
+    return { needsCheckout: true };
+  }
 }
 
 /** Disabled: developer-only bypass removed so no unauthorized path can toggle Pro status. */
