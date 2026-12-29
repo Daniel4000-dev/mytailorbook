@@ -1728,7 +1728,7 @@ export default function UnifiedNewOrderForm() {
       `CUTTING SLIP`,
       `Shop: ${shopName}`,
       `Order: #${completedBatch.firstOrderId.slice(-6).toUpperCase()}`,
-      `Customer: ${selectedCustomer.fullName} (${formatPhone(selectedCustomer.whatsappNumber)})`,
+      `Customer: ${selectedCustomer.fullName}${selectedCustomer.whatsappNumber ? ` (${formatPhone(selectedCustomer.whatsappNumber)})` : ''}`,
       `Ready By: ${formattedDate} ${completedBatch.priority === 'urgent' ? '[URGENT / RUSH]' : ''}`,
       `==============================`,
     ];
@@ -1947,9 +1947,11 @@ export default function UnifiedNewOrderForm() {
                         <Avatar name={cust.fullName} size="sm" shape="squircle" />
                         <div className={styles.customerDetails}>
                           <span className={styles.customerName}>{cust.fullName}</span>
-                          <span className={styles.customerPhone}>
-                            {formatPhone(cust.whatsappNumber)}
-                          </span>
+                          {cust.whatsappNumber && (
+                            <span className={styles.customerPhone}>
+                              {formatPhone(cust.whatsappNumber)}
+                            </span>
+                          )}
                         </div>
                         <Symbol name="arrow_forward_ios" size={14} className={styles.rowArrow} />
                       </button>
@@ -2076,9 +2078,11 @@ export default function UnifiedNewOrderForm() {
                 <Avatar name={selectedCustomer.fullName} size="lg" shape="squircle" />
                 <div className={styles.selectedClientDetails}>
                   <h3 className={styles.selectedClientName}>{selectedCustomer.fullName}</h3>
-                  <p className={styles.selectedClientPhone}>
-                    {formatPhone(selectedCustomer.whatsappNumber)}
-                  </p>
+                  {selectedCustomer.whatsappNumber && (
+                    <p className={styles.selectedClientPhone}>
+                      {formatPhone(selectedCustomer.whatsappNumber)}
+                    </p>
+                  )}
                   <div className={styles.clientBadges}>
                     {selectedCustomer.gender && (
                       <span className={styles.genderBadge}>
@@ -3468,10 +3472,12 @@ export default function UnifiedNewOrderForm() {
                   <span className={styles.slipInfoLabel}>Customer:</span>
                   <span className={styles.slipInfoValue}>{selectedCustomer.fullName}</span>
                 </div>
-                <div className={styles.slipInfoRow}>
-                  <span className={styles.slipInfoLabel}>WhatsApp:</span>
-                  <span className={styles.slipInfoValue}>{formatPhone(selectedCustomer.whatsappNumber)}</span>
-                </div>
+                {selectedCustomer.whatsappNumber && (
+                  <div className={styles.slipInfoRow}>
+                    <span className={styles.slipInfoLabel}>WhatsApp:</span>
+                    <span className={styles.slipInfoValue}>{formatPhone(selectedCustomer.whatsappNumber)}</span>
+                  </div>
+                )}
                 <div className={styles.slipInfoRow}>
                   <span className={styles.slipInfoLabel}>Ready Date:</span>
                   <span className={styles.slipInfoHighlight}>

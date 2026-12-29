@@ -31,8 +31,8 @@ const STAGE_BADGE_ICON: Record<OrderStatus, string> = {
 import { formatCurrency } from '@/lib/formatters';
 import { validatePhoneNumber } from '@/lib/phoneValidation';
 import { resolveCanonicalStyleName } from '@/lib/constants';
-import type { Order, Customer, OrderStatus, Measurements, User, Shop, OrderComment, StylePhotoSubmission, OutreachLogEntry, PortfolioPhotoOverride, AuditLogEntry, ShopException, InventoryItem, CalendarEvent, CalendarEventType } from '@/lib/types';
-import { isOwnerLikeRole } from '@/lib/types';
+import type { AtelierCraftRole, Order, Customer, OrderStatus, Measurements, User, Shop, Role, OrderComment, StylePhotoSubmission, OutreachLogEntry, PortfolioPhotoOverride, AuditLogEntry, ShopException, InventoryItem, CalendarEvent, CalendarEventType } from '@/lib/types';
+import { canViewCustomerContact, isOwnerLikeRole, redactCustomerContact } from '@/lib/types';
 import {
   computeOrderCashCollectedInRange,
   computeOrderCashSplitInRange,
@@ -411,9 +411,35 @@ function hydrateOrdersWithPayments(
   });
 }
 
+async function resolveCallerContactPermission(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<{ canSeeContact: boolean; shopId: string | null }> {
+  try {
+    const { data: authData } = await supabase.auth.getUser();
+    const uid = authData?.user?.id;
+    if (!uid) return { canSeeContact: false, shopId: null };
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role, craft_role, shop_id')
+      .eq('id', uid)
+      .maybeSingle();
+    if (!profile) return { canSeeContact: false, shopId: null };
+    return {
+      canSeeContact: canViewCustomerContact(
+        profile.role as Role | undefined,
+        profile.craft_role as AtelierCraftRole | null | undefined
+      ),
+      shopId: (profile.shop_id as string | null) ?? null,
+    };
+  } catch {
+    return { canSeeContact: false, shopId: null };
+  }
+}
+
 export async function getShopBundle(shopId: string, orgId: string) {
   const supabase = await createClient();
-  const [shopRes, customersRes, ordersRes, profilesRes, exceptionsRes, inventoryRes, calendarRes, paymentsRes] = await Promise.all([
+  const [authRes, shopRes, customersRes, ordersRes, profilesRes, exceptionsRes, inventoryRes, calendarRes, paymentsRes] = await Promise.all([
+    supabase.auth.getUser(),
     supabase.from('shops').select('*').eq('id', shopId).single(),
     supabase.from('customers').select('*').eq('org_id', orgId).order('created_at', { ascending: false }).limit(SHOP_BUNDLE_ROW_LIMIT),
     supabase.from('orders').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }).limit(SHOP_BUNDLE_ROW_LIMIT),
@@ -457,11 +483,47 @@ export async function getShopBundle(shopId: string, orgId: string) {
     }
   }
 
+  const hydratedOrders = hydrateOrdersWithPayments(ordersRes.data, paymentsRes.data);
+  const mappedStaff = (profilesRes.data || []).map(userFromRow);
+
+  // Protect customer contact details from workshop floor staff:
+  // Only Owners, Branch Managers, and Front Desk staff receive client phone numbers
+  // and the full org directory. Workshop floor staff only receive customers linked to
+  // orders in this workshop, with whatsappNumber stripped on the server.
+  const callerUid = authRes?.data?.user?.id;
+  let callerProfile = callerUid ? mappedStaff.find((m) => m.uid === callerUid) : undefined;
+  if (!callerProfile && callerUid) {
+    const { data: pRow } = await supabase
+      .from('profiles')
+      .select('role, craft_role')
+      .eq('id', callerUid)
+      .maybeSingle();
+    if (pRow) {
+      callerProfile = {
+        role: pRow.role as Role,
+        craftRole: pRow.craft_role as AtelierCraftRole | undefined,
+      } as User;
+    }
+  }
+  const canSeeContact = callerProfile
+    ? canViewCustomerContact(callerProfile.role, callerProfile.craftRole)
+    : false;
+
+  const rawCustomers = (customersRes.data || []).map(customerFromRow);
+  const scopedCustomers = canSeeContact
+    ? rawCustomers
+    : (() => {
+        const activeOrderCustomerIds = new Set(hydratedOrders.map((o) => o.customerId).filter(Boolean));
+        return rawCustomers
+          .filter((c) => activeOrderCustomerIds.has(c.id))
+          .map(redactCustomerContact);
+      })();
+
   return {
     shop: shopRes.data ? shopFromRow(shopRes.data) : null,
-    customers: (customersRes.data || []).map(customerFromRow),
-    orders: hydrateOrdersWithPayments(ordersRes.data, paymentsRes.data),
-    staffMembers: (profilesRes.data || []).map(userFromRow),
+    customers: scopedCustomers,
+    orders: hydratedOrders,
+    staffMembers: mappedStaff,
     exceptions: (exceptionsRes.data || []).map(exceptionFromRow),
     inventory: (inventoryRes.data || []).map(inventoryItemFromRow),
     calendarEvents: (calendarRes.data || []).map(calendarEventFromRow),
@@ -565,6 +627,11 @@ export async function getCustomersPage({
   limit?: number;
 }): Promise<{ customers: Customer[]; nextCursor: { createdAt: string; id: string } | null } | { error: string }> {
   const supabase = await createClient();
+  const { canSeeContact } = await resolveCallerContactPermission(supabase);
+  if (!canSeeContact) {
+    return { customers: [], nextCursor: null };
+  }
+
   let query = supabase
     .from('customers')
     .select('*')
@@ -680,13 +747,20 @@ async function getOrders(shopId: string): Promise<Order[] | { error: string }> {
 // any single branch's shop_id.
 async function getCustomers(orgId: string): Promise<Customer[] | { error: string }> {
   const supabase = await createClient();
+  const { canSeeContact, shopId } = await resolveCallerContactPermission(supabase);
   const { data, error } = await supabase
     .from('customers')
     .select('*')
     .eq('org_id', orgId)
     .order('created_at', { ascending: false });
   if (error) return { error: formatUserFriendlyError(error) };
-  return (data || []).map(customerFromRow);
+  const mapped = (data || []).map(customerFromRow);
+  if (canSeeContact) return mapped;
+
+  if (!shopId) return [];
+  const { data: shopOrders } = await supabase.from('orders').select('customer_id').eq('shop_id', shopId);
+  const activeIds = new Set((shopOrders || []).map((o) => o.customer_id as string).filter(Boolean));
+  return mapped.filter((c) => activeIds.has(c.id)).map(redactCustomerContact);
 }
 
 export async function getStaff(shopId: string): Promise<User[] | { error: string }> {

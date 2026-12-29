@@ -14,6 +14,29 @@ export function isOwnerLikeRole(role: Role | undefined): boolean {
   return role === 'OrgAdmin' || role === 'BranchManager';
 }
 
+/**
+ * Controls whether a workshop user may view customer phone numbers or launch
+ * direct Call / WhatsApp links. Owners, Branch Managers, and Front Desk staff
+ * need client contact details for intake, fittings, and pickups; workshop floor
+ * artisans (Cutter, Tailor, Embroiderer, Finisher, Apprentice, General Assistant)
+ * and Accountants never receive client phone numbers so customer lists cannot leak.
+ */
+export function canViewCustomerContact(
+  role: Role | undefined,
+  craftRole?: AtelierCraftRole | null
+): boolean {
+  if (isOwnerLikeRole(role)) return true;
+  return role === 'Staff' && craftRole === 'front_desk';
+}
+
+/** Strips client contact info before sending customer records to workshop floor staff. */
+export function redactCustomerContact(customer: Customer): Customer {
+  return {
+    ...customer,
+    whatsappNumber: '',
+  };
+}
+
 export interface Organization {
   id: string;
   name: string;

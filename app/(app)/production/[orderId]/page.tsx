@@ -29,7 +29,7 @@ import { APP_CONFIG } from '@/lib/config';
 import { ROUTES } from '@/lib/routes';
 import { findByIdOrSlug } from '@/lib/slugs';
 import { formatCurrency, formatNumber, formatDate, getWhatsAppLink, getTelLink, getOrderProgressMessage } from '@/lib/formatters';
-import { getBalanceOwed, getMargin, hasCostData, isOverdue, hasUnreadComment, isOwnerLikeRole } from '@/lib/types';
+import { canViewCustomerContact, getBalanceOwed, getMargin, hasCostData, isOverdue, hasUnreadComment, isOwnerLikeRole } from '@/lib/types';
 import { getOrderCommentsAction, getBatchOrdersAction } from '@/app/actions';
 import { recordHandoverSinglePayment, recordHandoverSplitPayment } from '@/lib/handoverPayments';
 import type { Order, OrderStatus, OrderPhoto, OrderComment, Priority, PaymentMethod } from '@/lib/types';
@@ -63,6 +63,7 @@ export default function OrderDetailPage() {
   const { user } = useAuth();
   const userRole = user?.role || 'Staff';
   const isOwnerView = isOwnerLikeRole(userRole);
+  const canSeeClientContact = canViewCustomerContact(userRole, user?.craftRole);
   const canRecordOrderPayments =
     isOwnerView || userRole === 'Accountant' || user?.craftRole === 'front_desk';
   const canVoidOrderPayments = isOwnerView || userRole === 'Accountant';
@@ -423,7 +424,7 @@ export default function OrderDetailPage() {
     if (order.status !== 'Ready' && order.status !== 'Delivered') {
       await performAdvance('Ready');
     }
-    if (sendWhatsApp && customer?.whatsappNumber) {
+    if (sendWhatsApp && canSeeClientContact && customer?.whatsappNumber) {
       const trackUrl = ROUTES.publicTrackUrl(order);
       const msg = `Hello ${clientName}, your ${order.orderDetails || order.styleName || 'outfit'} at ${shopName} is ready for fitting!\n\nPlease pick your preferred fitting day (${formatShortFittingDate(startDate)} – ${formatShortFittingDate(endDate)}) and time here:\n${trackUrl}`;
       window.open(getWhatsAppLink(customer.whatsappNumber, msg), '_blank', 'noopener,noreferrer');
@@ -459,7 +460,7 @@ export default function OrderDetailPage() {
     setIsFittingPromptOpen(false);
     await performAdvance('Ready');
 
-    if (sendWhatsApp && customer?.whatsappNumber) {
+    if (sendWhatsApp && canSeeClientContact && customer?.whatsappNumber) {
       const formattedDate = new Date(date).toLocaleDateString('en-GB', {
         weekday: 'long',
         day: 'numeric',
@@ -593,7 +594,7 @@ export default function OrderDetailPage() {
           'Saved on this device only (offline). Stage progress will update for staff and customer tracking once synced.',
           'info'
         );
-      } else if (customer?.whatsappNumber && stage !== 'Delivered') {
+      } else if (canSeeClientContact && customer?.whatsappNumber && stage !== 'Delivered') {
         const msg = getOrderProgressMessage({
           customerName: customer.fullName,
           shopName: currentShop?.name || 'us',
@@ -1108,7 +1109,7 @@ export default function OrderDetailPage() {
                     </>
                   )}
 
-                  {customer && (
+                  {customer && canSeeClientContact && (
                     <div className={styles.quickContactGroup}>
                       {customer.whatsappNumber && (
                         <div className={styles.heroWhatsappGroup}>

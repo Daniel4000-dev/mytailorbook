@@ -17,7 +17,7 @@ import DesktopCalendarWorkspace from './_components/DesktopCalendarWorkspace';
 import Skeleton from '@/components/ui/Skeleton/Skeleton';
 import { getCalendarEvents, updateEventStatus, recordFittingVerdict } from '@/app/actions/calendar';
 import { getWhatsAppLink } from '@/lib/formatters';
-import type { CalendarEvent } from '@/lib/types';
+import { canViewCustomerContact, type CalendarEvent } from '@/lib/types';
 import styles from './page.module.css';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -26,8 +26,8 @@ type CalendarViewMode = 'grid' | 'agenda';
 type CraftFilter = 'all' | 'fitting' | 'dispatch' | 'tasks';
 
 function CalendarContent() {
-  const { user, isOwner, isStaff } = useAuth();
-  const canContactClient = isOwner || !isStaff;
+  const { user } = useAuth();
+  const canContactClient = canViewCustomerContact(user?.role, user?.craftRole);
   const { orders, customers, currentShop, isLoaded, isDemoMode, updateOrder } = useData();
   const { showToast } = useToast();
   const searchParams = useSearchParams();
@@ -272,7 +272,7 @@ function CalendarContent() {
     });
     const message = `Hello ${clientGreeting},\n\nWarm greetings from ${shopName}.\n\nThis is a friendly reminder regarding your fitting appointment scheduled for ${formattedDate}${timeStr}.${addrText}\n\nPlease let us know if you need to adjust this timing. See you soon!`;
 
-    if (customer?.whatsappNumber) {
+    if (customer?.whatsappNumber && canViewCustomerContact(user?.role, user?.craftRole)) {
       window.open(getWhatsAppLink(customer.whatsappNumber, message), '_blank');
     } else {
       window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
