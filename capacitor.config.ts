@@ -6,9 +6,10 @@ const config: CapacitorConfig = {
   webDir: 'public',
   server: {
     // In production, the native shell points securely to our live Next.js web application via strict HTTPS
-    url: process.env.CAPACITOR_SERVER_URL || 'https://www.mystitchbooks.com',
+    url: process.env.CAPACITOR_SERVER_URL || 'https://app.mystitchbooks.com/login',
     cleartext: false, // Strict TLS enforcement (Blocks unencrypted HTTP)
     allowNavigation: [
+      'app.mystitchbooks.com',
       'www.mystitchbooks.com',
       'mystitchbooks.com',
       '*.supabase.co',

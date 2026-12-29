@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 };
 
-const LAST_UPDATED = 'August 1, 2026';
+const LAST_UPDATED = 'December 29, 2026';
 const CONTROLLER_NAME = 'DVCH';
 const CONTACT_EMAIL = APP_CONFIG.supportEmail;
 
@@ -82,7 +82,16 @@ export default function PrivacyPolicyPage() {
           customer — see Section 8 on studio responsibilities.
         </p>
 
-        <h3>2.4 Automatically collected information</h3>
+        <h3>2.4 Optional camera &amp; microphone capture (AI Smart Capture)</h3>
+        <p>
+          If you choose to use camera photo uploads (for garment photos, fabric swatches, or
+          notebook page scans) or microphone voice capture (for spoken measurement transcription),
+          we process those images or short audio clips solely to save your order media or extract
+          structured measurements and order fields into your workshop records. Raw voice audio is
+          not stored permanently or used for advertising.
+        </p>
+
+        <h3>2.5 Automatically collected information</h3>
         <p>
           Like most web applications, our hosting provider (Vercel) automatically logs standard
           technical data for security and reliability — IP address, browser type, and request
@@ -118,6 +127,7 @@ export default function PrivacyPolicyPage() {
           <li><strong>Paystack</strong> — processes Premium subscription payments. We never see or store your card details ourselves.</li>
           <li><strong>Resend</strong> — sends account-related emails (e.g., password resets), where configured.</li>
           <li><strong>Google</strong> — if you choose &quot;Sign in with Google,&quot; Google authenticates your identity for us.</li>
+          <li><strong>AI Processing Provider (Google Gemini)</strong> — when you optionally use AI Notebook Scan or AI Voice Measurements, the submitted notebook image or short audio clip is sent solely to extract structured measurement and order details.</li>
           <li><strong>Google Gemini API (AI Smart Captures)</strong> — when you explicitly use the optional AI Notebook Scanner or AI Voice Measurement Capture, the notebook photo or short voice recording is sent securely over HTTPS to the paid Google Gemini API solely to extract structured client names and body measurements for your review. Under Google&apos;s paid API terms, this data is not used to train third-party AI models.</li>
         </ul>
 

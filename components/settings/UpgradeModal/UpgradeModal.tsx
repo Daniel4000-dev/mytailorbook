@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Modal from '@/components/ui/Modal/Modal';
 import Symbol from '@/components/ui/Symbol/Symbol';
 import { useData } from '@/contexts/DataContext';
 import { useToast } from '@/contexts/ToastContext';
 import { notifyIfOffline } from '@/lib/offline/requireOnline';
+import { isCapacitorNative } from '@/lib/nativeShell';
 import { initializeSubscription, startFreeTrial } from '@/app/actions/payments';
 import {
   TRIAL_VERIFICATION_AMOUNT_NGN,
@@ -43,6 +44,11 @@ export default function UpgradeModal({
 
   const [billingInterval, setBillingInterval] = useState<'monthly' | 'yearly'>('monthly');
   const [upgrading, setUpgrading] = useState(false);
+  const [isNativeApp, setIsNativeApp] = useState(false);
+
+  useEffect(() => {
+    setIsNativeApp(isCapacitorNative());
+  }, []);
 
   const trialEligible = currentShop?.subscriptionStatus === 'free' && !currentShop?.trialUsedAt;
 
@@ -86,6 +92,30 @@ export default function UpgradeModal({
 
   const tierPricing = getTierPricing(currentShop?.businessMode, billingInterval);
   const priceAmount = tierPricing.priceNgn;
+
+  if (isNativeApp) {
+    return (
+      <Modal isOpen={isOpen} onClose={onClose}>
+        <div className={styles.modalContent} data-testid="native-upgrade-notice">
+          <div className={styles.heroHeader}>
+            <div className={styles.iconBadge}>
+              <Symbol name="workspace_premium" size={28} />
+            </div>
+            <h3 className={styles.modalTitle}>{title}</h3>
+            <p className={styles.modalSub}>
+              {reason} To manage or upgrade your workshop subscription, sign in on the web at{' '}
+              <strong>mystitchbooks.com</strong>. Your plan syncs automatically with this app.
+            </p>
+          </div>
+          <div className={styles.actionRow}>
+            <button type="button" className={styles.dismissBtn} onClick={onClose}>
+              {dismissLabel}
+            </button>
+          </div>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
