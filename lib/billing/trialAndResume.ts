@@ -15,6 +15,7 @@ import {
 } from '@/lib/subscription';
 import { getBillingEnv, getPlanCode } from '@/lib/billing/environment';
 import { refundTrialChargeOnce } from '@/lib/paystackRefund';
+import { hasUsedTrialInHistory, recordTrialHistory } from '@/lib/billing/trialHistory';
 import {
   chargeSavedAuthorization,
   computeNextPeriodEnd,
@@ -65,7 +66,8 @@ export async function activateTrialFromVerifiedTransaction(params: {
   amountKobo: number;
   currency: string;
   customerCode: string | null;
-  authorization?: { authorization_code?: string; reusable?: boolean } | null;
+  customerEmail?: string | null;
+  authorization?: { authorization_code?: string; reusable?: boolean; signature?: string } | null;
   trialPlanCode?: string | null;
   interval?: 'monthly' | 'yearly';
   businessMode?: PlanTierType;
@@ -84,6 +86,7 @@ export async function activateTrialFromVerifiedTransaction(params: {
     amountKobo,
     currency,
     customerCode,
+    customerEmail,
     authorization,
     trialPlanCode,
     interval = 'monthly',
@@ -125,7 +128,7 @@ export async function activateTrialFromVerifiedTransaction(params: {
   // migration never causes this lookup to fail silently.
   const { data: existingShop } = await admin
     .from('shops')
-    .select('subscription_status, trial_ends_at, trial_used_at, paystack_subscription_code')
+    .select('org_id, subscription_status, trial_ends_at, trial_used_at, paystack_subscription_code')
     .eq('id', primaryShopId)
     .maybeSingle();
 
@@ -137,6 +140,29 @@ export async function activateTrialFromVerifiedTransaction(params: {
       subscriptionScheduled: Boolean(existingShop.paystack_subscription_code),
       refundStatus: refundResult.status,
     };
+  }
+
+  // Block repeat free trials on the same shop (e.g., parallel trial checkout replay after cancel)
+  // while still allowing idempotent confirmation of an already-running trial.
+  if (
+    existingShop?.trial_used_at &&
+    existingShop.subscription_status !== 'trialing'
+  ) {
+    throw new Error(
+      'This workshop has already used its 30-day free trial. Your ₦50 verification charge will be refunded.'
+    );
+  }
+
+  // Block delete-and-resignup or multi-account trial farming via persistent SHA-256 email/card hashes
+  const alreadyUsedInHistory = await hasUsedTrialInHistory(admin, {
+    email: customerEmail,
+    cardSignature: authorization?.signature,
+    excludeShopId: existingShop?.subscription_status === 'trialing' ? primaryShopId : null,
+  });
+  if (alreadyUsedInHistory) {
+    throw new Error(
+      'A free trial has already been used with this email or card. Please subscribe directly to Pro. Your ₦50 verification charge will be refunded.'
+    );
   }
 
   const nowIso = new Date().toISOString();
@@ -174,15 +200,23 @@ export async function activateTrialFromVerifiedTransaction(params: {
     throw new Error(`Could not activate your free trial in our database: ${coreTrialError.message}`);
   }
 
-  // Best-effort tracking columns added in migration 0073 — never block trial activation
-  // if a staging/dev database has not applied 0073 yet.
+  // Best-effort tracking columns added in migration 0073/0079 — never block trial activation
+  // if a staging/dev database has not applied them yet.
   await admin
     .from('shops')
     .update({
       trial_verification_reference: reference,
       trial_refund_status: refundStatusForColumn,
+      trial_canceled_at: null,
     })
     .eq('id', primaryShopId);
+
+  await recordTrialHistory(admin, {
+    email: customerEmail,
+    cardSignature: authorization?.signature,
+    shopId: primaryShopId,
+    orgId: existingShop?.org_id || null,
+  });
 
   // Schedule the Paystack recurring subscription with start_date = trial_ends_at.
   // Kept in 'trialing' until the first verified paid charge lands.
@@ -243,7 +277,10 @@ export async function resumePausedSubscriptionCore(params: {
   // Atomic lock: only one caller can transition paused -> resuming
   const { data: claimed, error: claimError } = await admin
     .from('shops')
-    .update({ subscription_status: 'resuming' })
+    .update({
+      subscription_status: 'resuming',
+      status_transition_started_at: new Date().toISOString(),
+    })
     .eq('id', billingShopId)
     .eq('subscription_status', 'paused')
     .select(

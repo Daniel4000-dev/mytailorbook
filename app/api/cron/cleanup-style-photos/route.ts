@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import crypto from 'crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { CATALOGUE_PHOTO_PURGE_GRACE_DAYS } from '@/lib/subscription';
+import { validateCronEnvironment } from '@/lib/billing/environment';
+
+export const maxDuration = 60;
 
 const PENDING_EXPIRY_DAYS = 10;
 
@@ -10,8 +14,28 @@ const PENDING_EXPIRY_DAYS = 10;
  *    past the 14-day catalogue grace window (freeing server storage, while preserving album titles/metadata).
  */
 export async function GET(request: NextRequest) {
+  try {
+    validateCronEnvironment();
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Cron environment validation failed';
+    console.error('Cron environment validation failed:', msg);
+    return NextResponse.json({ error: msg }, { status: 403 });
+  }
+
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) {
+    console.error('CRON_SECRET is not configured');
+    return NextResponse.json({ error: 'Cron secret not configured' }, { status: 500 });
+  }
+
   const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const expected = `Bearer ${cronSecret}`;
+  const authBuf = Buffer.from(authHeader ?? '');
+  const expectedBuf = Buffer.from(expected);
+  const isAuthorized =
+    authBuf.length === expectedBuf.length && crypto.timingSafeEqual(authBuf, expectedBuf);
+
+  if (!isAuthorized) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

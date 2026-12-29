@@ -86,6 +86,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
     return fallback;
   };
 
+  let claimedRefKey: string | null = null;
   try {
     switch (event.event) {
       case 'charge.success': {
@@ -123,6 +124,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             amountKobo: Number(amount || 0),
             currency: String(currency || 'NGN'),
             customerCode: customer?.customer_code || null,
+            customerEmail: customer?.email || null,
             authorization,
             trialPlanCode: metadata.trial_plan_code || null,
             interval: metadata.interval === 'yearly' ? 'yearly' : 'monthly',
@@ -140,14 +142,18 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
         }
 
         // 2. Paid subscription charge (checkout, first trial-end debit, renewal, or grace recovery)
-        // Dedupe by reference so duplicate charge.success deliveries never extend paid-through twice
+        // Unified reference dedupe key shared with confirmSubscriptionPayment so neither
+        // duplicate webhooks nor client replay can extend a subscription twice.
         if (reference) {
-          const refKey = `webhook_charge_success:${reference}`;
+          const refKey = `paystack_ref:${reference}`;
           const { error: refDedupeErr } = await supabaseAdmin
             .from('payment_webhook_events')
             .insert({ body_hash: refKey, event_type: 'charge.success.ref' });
           if (refDedupeErr?.code === '23505') {
             break;
+          }
+          if (!refDedupeErr) {
+            claimedRefKey = refKey;
           }
         }
 
@@ -222,7 +228,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             ? (authorization.authorization_code as string)
             : undefined;
 
-        await supabaseAdmin
+        const { error: activateErr } = await supabaseAdmin
           .from('shops')
           .update({
             paystack_customer_code: customer?.customer_code || undefined,
@@ -238,9 +244,14 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             subscription_pause_ends_at: null,
             subscription_pause_months: null,
             subscription_pause_reason: null,
+            status_transition_started_at: null,
             paystack_environment: mode,
           })
           .eq('id', targetShop.id);
+
+        if (activateErr) {
+          throw new Error(`charge.success shop activation failed: ${activateErr.message}`);
+        }
 
         // When a scheduled Business -> Pro downgrade renews on Pro, revert
         // Business-only management roles to standard Workshop Staff access.
@@ -415,6 +426,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
             .update({
               paystack_subscription_code: null,
               trial_subscription_scheduled_at: null,
+              trial_canceled_at: new Date().toISOString(),
             })
             .eq('id', targetShop.id);
 
@@ -502,10 +514,42 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
         break;
       }
 
+      case 'charge.dispute.create': {
+        const customerCode =
+          event.data.customer?.customer_code ||
+          event.data.transaction?.customer?.customer_code;
+        const targetShop = await findShopForCustomer(customerCode);
+        if (targetShop) {
+          if (targetShop.paystack_subscription_code) {
+            await disablePaystackSubscription(targetShop.paystack_subscription_code, secret).catch(() => undefined);
+          }
+          const { error: disputeErr } = await supabaseAdmin
+            .from('shops')
+            .update({
+              subscription_status: 'free',
+              paystack_subscription_code: null,
+              grace_expires_at: null,
+              current_period_end: new Date().toISOString(),
+            })
+            .eq('id', targetShop.id);
+          if (disputeErr) {
+            throw new Error(`charge.dispute.create revocation failed: ${disputeErr.message}`);
+          }
+        }
+        await recordSubscriptionEvent(supabaseAdmin, {
+          shopId: targetShop?.id,
+          customerCode,
+          eventType: event.event,
+          status: 'disputed',
+        });
+        break;
+      }
+
       case 'refund.failed':
       case 'refund.processing':
       case 'refund.processed': {
         const customerCode = event.data.customer?.customer_code;
+        const refundedAmountKobo = Number(event.data.amount || 0);
         const targetShop = await findShopForCustomer(customerCode);
         const eventStatus =
           event.event === 'refund.failed'
@@ -521,10 +565,33 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
               : 'processing';
 
         if (targetShop) {
-          await supabaseAdmin
-            .from('shops')
-            .update({ trial_refund_status: refundColStatus })
-            .eq('id', targetShop.id);
+          // Only treat refunds <= ₦50 (5,000 kobo) as trial verification refunds.
+          // Larger processed refunds are real subscription refunds and must revoke paid access.
+          const isPaidSubscriptionRefund =
+            event.event === 'refund.processed' && refundedAmountKobo > 5000;
+
+          if (isPaidSubscriptionRefund) {
+            if (targetShop.paystack_subscription_code) {
+              await disablePaystackSubscription(targetShop.paystack_subscription_code, secret).catch(() => undefined);
+            }
+            const { error: revokeErr } = await supabaseAdmin
+              .from('shops')
+              .update({
+                subscription_status: 'free',
+                paystack_subscription_code: null,
+                grace_expires_at: null,
+                current_period_end: new Date().toISOString(),
+              })
+              .eq('id', targetShop.id);
+            if (revokeErr) {
+              throw new Error(`refund.processed revocation failed: ${revokeErr.message}`);
+            }
+          } else {
+            await supabaseAdmin
+              .from('shops')
+              .update({ trial_refund_status: refundColStatus })
+              .eq('id', targetShop.id);
+          }
         }
 
         await recordSubscriptionEvent(supabaseAdmin, {
@@ -532,6 +599,7 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
           customerCode,
           eventType: event.event,
           status: eventStatus,
+          amountKobo: refundedAmountKobo || undefined,
         });
         break;
       }
@@ -539,8 +607,11 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
 
     return NextResponse.json({ received: true });
   } catch (err) {
-    // Release raw-body dedupe key so a failed half-processed webhook can be retried cleanly
+    // Release raw-body and reference dedupe keys so a failed half-processed webhook can be retried cleanly
     await supabaseAdmin.from('payment_webhook_events').delete().eq('body_hash', bodyHash);
+    if (claimedRefKey) {
+      await supabaseAdmin.from('payment_webhook_events').delete().eq('body_hash', claimedRefKey);
+    }
     console.error('Paystack webhook processing error:', err);
     return NextResponse.json({ error: 'Webhook processing failed' }, { status: 500 });
   }

@@ -139,14 +139,21 @@ export function validateCronEnvironment() {
 
 export function validateWebhookEnvironment(mode: 'live' | 'test') {
   const dbEnv = resolveDatabaseEnv();
-  
+  const paystackSecret = process.env.PAYSTACK_SECRET_KEY?.trim() || '';
+
   if (mode === 'live') {
     if (dbEnv !== 'production') {
       throw new Error('CRITICAL: Live webhook cannot operate against a non-production database');
     }
+    if (paystackSecret && !paystackSecret.startsWith('sk_live_')) {
+      throw new Error('CRITICAL: Live webhook requires a sk_live_ PAYSTACK_SECRET_KEY');
+    }
   } else {
     if (dbEnv === 'production') {
       throw new Error('CRITICAL: Test webhook cannot operate against the production database');
+    }
+    if (paystackSecret && !paystackSecret.startsWith('sk_test_')) {
+      throw new Error('CRITICAL: Test webhook requires a sk_test_ PAYSTACK_SECRET_KEY');
     }
   }
 }

@@ -21,9 +21,12 @@ import {
   resumePausedSubscriptionCore,
 } from '@/lib/billing/trialAndResume';
 
+export const maxDuration = 60;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_RENEWAL_WINDOW_MS = 3 * DAY_MS;
 const GRACE_PERIOD_MS = 3 * DAY_MS;
+const STUCK_TRANSITION_MS = 15 * 60 * 1000;
 
 export async function GET(request: NextRequest) {
   try {
@@ -34,8 +37,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: msg }, { status: 403 });
   }
 
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) {
+    console.error('CRON_SECRET is not configured');
+    return NextResponse.json({ error: 'Cron secret not configured' }, { status: 500 });
+  }
+
   const authHeader = request.headers.get('authorization');
-  const expected = `Bearer ${process.env.CRON_SECRET}`;
+  const expected = `Bearer ${cronSecret}`;
   const authBuf = Buffer.from(authHeader ?? '');
   const expectedBuf = Buffer.from(expected);
   const isAuthorized =
@@ -61,6 +70,7 @@ export async function GET(request: NextRequest) {
   let trialsFailed = 0;
   let trialsRecovered = 0;
   let refundsRecovered = 0;
+  let stuckTransitionsRecovered = 0;
 
   const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY?.trim() || '';
   const billingEnv = getBillingEnv();
@@ -72,6 +82,68 @@ export async function GET(request: NextRequest) {
       ? 'paystack_environment.eq.live,paystack_environment.is.null'
       : 'paystack_environment.eq.test';
 
+  // 00. Watchdog: recover shops stuck in transitional states ('converting' or 'resuming')
+  // for more than 15 minutes (e.g. serverless timeout or crash mid-transition).
+  const stuckCutoffIso = new Date(now.getTime() - STUCK_TRANSITION_MS).toISOString();
+  const { data: stuckShopsRaw } = await admin
+    .from('shops')
+    .select('id, subscription_status, status_transition_started_at, paystack_environment')
+    .in('subscription_status', ['converting', 'resuming'])
+    .or(`status_transition_started_at.lte.${stuckCutoffIso},status_transition_started_at.is.null`);
+
+  const stuckShops = (stuckShopsRaw || []).filter((s) =>
+    billingEnv === 'live'
+      ? s.paystack_environment === 'live' || s.paystack_environment === null
+      : s.paystack_environment === 'test'
+  );
+
+  for (const shop of stuckShops || []) {
+    try {
+      if (shop.subscription_status === 'converting') {
+        const { data: recovered } = await admin
+          .from('shops')
+          .update({
+            subscription_status: 'past_due',
+            grace_expires_at: new Date(now.getTime() + GRACE_PERIOD_MS).toISOString(),
+            status_transition_started_at: null,
+          })
+          .eq('id', shop.id)
+          .eq('subscription_status', 'converting')
+          .select('id')
+          .maybeSingle();
+        if (recovered) {
+          await recordSubscriptionEvent(admin, {
+            shopId: shop.id,
+            eventType: 'stuck_converting_recovered',
+            status: 'past_due',
+          });
+          stuckTransitionsRecovered++;
+        }
+      } else if (shop.subscription_status === 'resuming') {
+        const { data: recovered } = await admin
+          .from('shops')
+          .update({
+            subscription_status: 'paused',
+            status_transition_started_at: null,
+          })
+          .eq('id', shop.id)
+          .eq('subscription_status', 'resuming')
+          .select('id')
+          .maybeSingle();
+        if (recovered) {
+          await recordSubscriptionEvent(admin, {
+            shopId: shop.id,
+            eventType: 'stuck_resuming_recovered',
+            status: 'paused',
+          });
+          stuckTransitionsRecovered++;
+        }
+      }
+    } catch (err) {
+      console.error(`Watchdog recovery failed for shop ${shop.id}:`, err);
+    }
+  }
+
   // 0a. Recover any active trials whose ₦50 refund failed halfway
   const { data: failedRefundTrials } = await admin
     .from('shops')
@@ -82,17 +154,23 @@ export async function GET(request: NextRequest) {
 
   for (const shop of failedRefundTrials || []) {
     if (!shop.trial_verification_reference) continue;
-    const res = await refundTrialChargeOnce(admin, shop.trial_verification_reference, shop.id);
-    if (res.ok) refundsRecovered++;
+    try {
+      const res = await refundTrialChargeOnce(admin, shop.trial_verification_reference, shop.id);
+      if (res.ok) refundsRecovered++;
+    } catch (err) {
+      console.error(`Refund recovery failed for shop ${shop.id}:`, err);
+    }
   }
 
-  // 0b. Recover any active trials (trial_ends_at > now) whose deferred subscription scheduling failed halfway
+  // 0b. Recover any active trials (trial_ends_at > now) whose deferred subscription scheduling failed halfway.
+  // Exclude trials explicitly canceled on Paystack (trial_canceled_at IS NOT NULL).
   const { data: unscheduledActiveTrials } = await admin
     .from('shops')
     .select('id, paystack_customer_code, paystack_authorization_code, trial_plan_code, trial_ends_at')
     .eq('subscription_status', 'trialing')
     .eq('paystack_environment', billingEnv)
     .is('paystack_subscription_code', null)
+    .is('trial_canceled_at', null)
     .gt('trial_ends_at', now.toISOString());
 
   for (const shop of unscheduledActiveTrials || []) {
@@ -105,22 +183,26 @@ export async function GET(request: NextRequest) {
     ) {
       continue;
     }
-    const sched = await schedulePaystackSubscription({
-      customerCode: shop.paystack_customer_code,
-      planCode: shop.trial_plan_code,
-      authorizationCode: shop.paystack_authorization_code,
-      startDateIso: shop.trial_ends_at,
-      secretKey: PAYSTACK_SECRET,
-    });
-    if (sched.ok && sched.subscriptionCode) {
-      await admin
-        .from('shops')
-        .update({
-          paystack_subscription_code: sched.subscriptionCode,
-          trial_subscription_scheduled_at: now.toISOString(),
-        })
-        .eq('id', shop.id);
-      trialsRecovered++;
+    try {
+      const sched = await schedulePaystackSubscription({
+        customerCode: shop.paystack_customer_code,
+        planCode: shop.trial_plan_code,
+        authorizationCode: shop.paystack_authorization_code,
+        startDateIso: shop.trial_ends_at,
+        secretKey: PAYSTACK_SECRET,
+      });
+      if (sched.ok && sched.subscriptionCode) {
+        await admin
+          .from('shops')
+          .update({
+            paystack_subscription_code: sched.subscriptionCode,
+            trial_subscription_scheduled_at: now.toISOString(),
+          })
+          .eq('id', shop.id);
+        trialsRecovered++;
+      }
+    } catch (err) {
+      console.error(`Trial reschedule failed for shop ${shop.id}:`, err);
     }
   }
 
@@ -131,7 +213,7 @@ export async function GET(request: NextRequest) {
       'id, owner_id, business_mode, paystack_customer_code, paystack_authorization_code, paystack_subscription_code, trial_plan_code, trial_ends_at'
     )
     .eq('subscription_status', 'trialing')
-    .eq('paystack_environment', billingEnv)
+    .or(envFilter)
     .lte('trial_ends_at', now.toISOString());
 
   if (endingTrialsError) {
@@ -140,6 +222,7 @@ export async function GET(request: NextRequest) {
 
   if (endingTrials && endingTrials.length > 0) {
     for (const shop of endingTrials) {
+      try {
       // NEVER create a second subscription if one is already scheduled on Paystack!
       if (shop.paystack_subscription_code) {
         // Give Paystack 24h after trial_ends_at for the scheduled debit webhook to arrive.
@@ -168,13 +251,16 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      // Legacy unscheduled trial: atomically claim 'converting'
+      // Legacy unscheduled trial: atomically claim 'converting' with watchdog timestamp
       const { data: claimed, error: claimError } = await admin
         .from('shops')
-        .update({ subscription_status: 'converting' })
+        .update({
+          subscription_status: 'converting',
+          status_transition_started_at: now.toISOString(),
+        })
         .eq('id', shop.id)
         .eq('subscription_status', 'trialing')
-        .eq('paystack_environment', billingEnv)
+        .or(envFilter)
         .select('id')
         .single();
 
@@ -192,7 +278,11 @@ export async function GET(request: NextRequest) {
         console.error(`Trial ${shop.id} missing valid billing details at conversion — dropping to conversion_failed`);
         await admin
           .from('shops')
-          .update({ subscription_status: 'conversion_failed', trial_ends_at: null })
+          .update({
+            subscription_status: 'conversion_failed',
+            trial_ends_at: null,
+            status_transition_started_at: null,
+          })
           .eq('id', shop.id);
         trialsFailed++;
         continue;
@@ -211,6 +301,7 @@ export async function GET(request: NextRequest) {
             subscription_status: 'trialing',
             paystack_subscription_code: existingSub.subscription_code,
             trial_subscription_scheduled_at: now.toISOString(),
+            status_transition_started_at: null,
           })
           .eq('id', shop.id);
         trialsRecovered++;
@@ -229,7 +320,13 @@ export async function GET(request: NextRequest) {
       }
 
       if (!ownerEmail) {
-        await admin.from('shops').update({ subscription_status: 'conversion_failed' }).eq('id', shop.id);
+        await admin
+          .from('shops')
+          .update({
+            subscription_status: 'conversion_failed',
+            status_transition_started_at: null,
+          })
+          .eq('id', shop.id);
         trialsFailed++;
         continue;
       }
@@ -262,6 +359,7 @@ export async function GET(request: NextRequest) {
           .update({
             subscription_status: 'past_due',
             grace_expires_at: new Date(now.getTime() + GRACE_PERIOD_MS).toISOString(),
+            status_transition_started_at: null,
           })
           .eq('id', shop.id);
         await recordSubscriptionEvent(admin, {
@@ -304,6 +402,7 @@ export async function GET(request: NextRequest) {
           current_period_end: nextPeriodEnd,
           trial_ends_at: null,
           grace_expires_at: null,
+          status_transition_started_at: null,
         })
         .eq('id', shop.id);
 
@@ -327,6 +426,9 @@ export async function GET(request: NextRequest) {
         actionHref: '/settings/billing',
       });
       trialsConverted++;
+      } catch (err) {
+        console.error(`Trial end handling failed for shop ${shop.id}:`, err);
+      }
     }
   }
 
@@ -373,40 +475,44 @@ export async function GET(request: NextRequest) {
     .lte('current_period_end', overdueCutoffIso);
 
   for (const shop of overdueActive || []) {
-    const graceEndIso = new Date(now.getTime() + GRACE_PERIOD_MS).toISOString();
-    const { data: updated } = await admin
-      .from('shops')
-      .update({
-        subscription_status: 'past_due',
-        grace_expires_at: graceEndIso,
-        last_billing_reminder_sent_at: now.toISOString(),
-      })
-      .eq('id', shop.id)
-      .eq('subscription_status', 'active')
-      .select('id')
-      .maybeSingle();
+    try {
+      const graceEndIso = new Date(now.getTime() + GRACE_PERIOD_MS).toISOString();
+      const { data: updated } = await admin
+        .from('shops')
+        .update({
+          subscription_status: 'past_due',
+          grace_expires_at: graceEndIso,
+          last_billing_reminder_sent_at: now.toISOString(),
+        })
+        .eq('id', shop.id)
+        .eq('subscription_status', 'active')
+        .select('id')
+        .maybeSingle();
 
-    if (!updated) continue;
+      if (!updated) continue;
 
-    await recordSubscriptionEvent(admin, {
-      shopId: shop.id,
-      eventType: 'renewal_payment_overdue',
-      status: 'past_due',
-    });
-    await createAtelierNotification({
-      shopId: shop.id,
-      category: 'system',
-      tone: 'alert',
-      badgeIcon: 'credit_card_off',
-      badgeBg: '#FEE2E2',
-      badgeColor: '#DC2626',
-      title: 'Payment failed',
-      subtitle:
-        "We couldn't renew your subscription. You have 3 days left before your plan reverts to Free.",
-      actionLabel: 'Update Payment',
-      actionHref: '/settings/billing',
-    });
-    overdueRenewalsFlagged++;
+      await recordSubscriptionEvent(admin, {
+        shopId: shop.id,
+        eventType: 'renewal_payment_overdue',
+        status: 'past_due',
+      });
+      await createAtelierNotification({
+        shopId: shop.id,
+        category: 'system',
+        tone: 'alert',
+        badgeIcon: 'credit_card_off',
+        badgeBg: '#FEE2E2',
+        badgeColor: '#DC2626',
+        title: 'Payment failed',
+        subtitle:
+          "We couldn't renew your subscription. You have 3 days left before your plan reverts to Free.",
+        actionLabel: 'Update Payment',
+        actionHref: '/settings/billing',
+      });
+      overdueRenewalsFlagged++;
+    } catch (err) {
+      console.error(`Overdue renewal flagging failed for shop ${shop.id}:`, err);
+    }
   }
 
   // 2. Past-due reminder
@@ -420,21 +526,25 @@ export async function GET(request: NextRequest) {
 
   for (const shop of pastDue || []) {
     if (shop.last_billing_reminder_sent_at && shop.last_billing_reminder_sent_at >= todayStart) continue;
-    const daysLeft = Math.max(1, Math.ceil((new Date(shop.grace_expires_at).getTime() - now.getTime()) / DAY_MS));
-    await createAtelierNotification({
-      shopId: shop.id,
-      category: 'system',
-      tone: 'alert',
-      badgeIcon: 'credit_card_off',
-      badgeBg: '#FEE2E2',
-      badgeColor: '#DC2626',
-      title: 'Payment failed',
-      subtitle: `We couldn't renew your subscription. You have ${daysLeft} day${daysLeft === 1 ? '' : 's'} left before your plan reverts to Free.`,
-      actionLabel: 'Update Payment',
-      actionHref: '/settings/billing',
-    });
-    await admin.from('shops').update({ last_billing_reminder_sent_at: now.toISOString() }).eq('id', shop.id);
-    remindedPastDue++;
+    try {
+      const daysLeft = Math.max(1, Math.ceil((new Date(shop.grace_expires_at).getTime() - now.getTime()) / DAY_MS));
+      await createAtelierNotification({
+        shopId: shop.id,
+        category: 'system',
+        tone: 'alert',
+        badgeIcon: 'credit_card_off',
+        badgeBg: '#FEE2E2',
+        badgeColor: '#DC2626',
+        title: 'Payment failed',
+        subtitle: `We couldn't renew your subscription. You have ${daysLeft} day${daysLeft === 1 ? '' : 's'} left before your plan reverts to Free.`,
+        actionLabel: 'Update Payment',
+        actionHref: '/settings/billing',
+      });
+      await admin.from('shops').update({ last_billing_reminder_sent_at: now.toISOString() }).eq('id', shop.id);
+      remindedPastDue++;
+    } catch (err) {
+      console.error(`Past-due reminder failed for shop ${shop.id}:`, err);
+    }
   }
 
   // 3. Grace expired -> free
@@ -508,7 +618,7 @@ export async function GET(request: NextRequest) {
     .from('shops')
     .select('id')
     .eq('subscription_status', 'active')
-    .eq('paystack_environment', billingEnv)
+    .or(envFilter)
     .is('paystack_subscription_code', null)
     .not('current_period_end', 'is', null)
     .lte('current_period_end', now.toISOString());
@@ -579,79 +689,85 @@ export async function GET(request: NextRequest) {
     .from('shops')
     .select('id, owner_id')
     .eq('subscription_status', 'paused')
-    .eq('paystack_environment', billingEnv)
+    .or(envFilter)
     .not('subscription_pause_ends_at', 'is', null)
     .lte('subscription_pause_ends_at', now.toISOString());
 
   for (const shop of pausedEnded || []) {
-    let ownerEmail: string | null = null;
-    if (shop.owner_id) {
-      const { data: ownerProfile } = await admin
-        .from('profiles')
-        .select('email')
-        .eq('id', shop.owner_id)
-        .maybeSingle();
-      ownerEmail = ownerProfile?.email || null;
-    }
+    try {
+      let ownerEmail: string | null = null;
+      if (shop.owner_id) {
+        const { data: ownerProfile } = await admin
+          .from('profiles')
+          .select('email')
+          .eq('id', shop.owner_id)
+          .maybeSingle();
+        ownerEmail = ownerProfile?.email || null;
+      }
 
-    const res = PAYSTACK_SECRET
-      ? await resumePausedSubscriptionCore({
-          admin,
-          billingShopId: shop.id,
-          ownerEmail,
-          secretKey: PAYSTACK_SECRET,
-          mode: billingEnv,
-          source: 'cron',
-        })
-      : { ok: false as const, error: 'Missing PAYSTACK_SECRET_KEY' };
+      const res = PAYSTACK_SECRET
+        ? await resumePausedSubscriptionCore({
+            admin,
+            billingShopId: shop.id,
+            ownerEmail,
+            secretKey: PAYSTACK_SECRET,
+            mode: billingEnv,
+            source: 'cron',
+          })
+        : { ok: false as const, error: 'Missing PAYSTACK_SECRET_KEY' };
 
-    if (res.ok) {
-      await createAtelierNotification({
-        shopId: shop.id,
-        category: 'system',
-        tone: 'info',
-        badgeIcon: 'check_circle',
-        badgeBg: '#D1FAE5',
-        badgeColor: '#059669',
-        title: 'Welcome back! Subscription resumed',
-        subtitle:
-          'Your workshop pause has completed. Your catalogues and premium features are fully active.',
-        actionLabel: 'Open Dashboard',
-        actionHref: '/dashboard',
-      });
-      pausedResumed++;
-    } else if (!res.alreadyResuming) {
-      await admin
-        .from('shops')
-        .update({
-          subscription_status: 'free',
-          subscription_paused_at: null,
-          subscription_pause_ends_at: null,
-          subscription_pause_months: null,
-          subscription_pause_reason: null,
-          catalogue_photos_purge_warning_sent_at: now.toISOString(),
-        })
-        .eq('id', shop.id);
+      if (res.ok) {
+        await createAtelierNotification({
+          shopId: shop.id,
+          category: 'system',
+          tone: 'info',
+          badgeIcon: 'check_circle',
+          badgeBg: '#D1FAE5',
+          badgeColor: '#059669',
+          title: 'Welcome back! Subscription resumed',
+          subtitle:
+            'Your workshop pause has completed. Your catalogues and premium features are fully active.',
+          actionLabel: 'Open Dashboard',
+          actionHref: '/dashboard',
+        });
+        pausedResumed++;
+      } else if (!res.alreadyResuming) {
+        await admin
+          .from('shops')
+          .update({
+            subscription_status: 'free',
+            subscription_paused_at: null,
+            subscription_pause_ends_at: null,
+            subscription_pause_months: null,
+            subscription_pause_reason: null,
+            status_transition_started_at: null,
+            catalogue_photos_purge_warning_sent_at: now.toISOString(),
+          })
+          .eq('id', shop.id);
 
-      await createAtelierNotification({
-        shopId: shop.id,
-        category: 'system',
-        tone: 'alert',
-        badgeIcon: 'warning',
-        badgeBg: '#FEE2E2',
-        badgeColor: '#DC2626',
-        title: 'Pause ended — 14-day catalogue grace',
-        subtitle:
-          "Your pause ended and we couldn't renew your plan. You have 14 days of safe storage before catalogue photos are archived from the server.",
-        actionLabel: 'Renew Plan',
-        actionHref: '/settings/billing',
-      });
-      pausedFailed++;
+        await createAtelierNotification({
+          shopId: shop.id,
+          category: 'system',
+          tone: 'alert',
+          badgeIcon: 'warning',
+          badgeBg: '#FEE2E2',
+          badgeColor: '#DC2626',
+          title: 'Pause ended — 14-day catalogue grace',
+          subtitle:
+            "Your pause ended and we couldn't renew your plan. You have 14 days of safe storage before catalogue photos are archived from the server.",
+          actionLabel: 'Renew Plan',
+          actionHref: '/settings/billing',
+        });
+        pausedFailed++;
+      }
+    } catch (err) {
+      console.error(`Paused auto-resume failed for shop ${shop.id}:`, err);
     }
   }
 
   return NextResponse.json({
     ok: true,
+    stuckTransitionsRecovered,
     trialsConverted,
     trialsFailed,
     trialsRecovered,

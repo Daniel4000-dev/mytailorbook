@@ -160,17 +160,39 @@ describe('checkOrderQuota', () => {
     expect(result.allowed).toBe(false);
   });
 
-  it('treats past_due the same as active — unlimited', async () => {
+  it('treats past_due with an active grace window the same as active — unlimited', async () => {
+    const futureGraceEnd = new Date(Date.now() + 2 * 86400000).toISOString();
     const client = makeFakeClient({
       shops: [
         { data: { org_id: 'org-1' }, error: null },
-        { data: { org_id: 'org-1', subscription_status: 'past_due', is_primary: true }, error: null },
+        {
+          data: {
+            org_id: 'org-1',
+            subscription_status: 'past_due',
+            grace_expires_at: futureGraceEnd,
+            is_primary: true,
+          },
+          error: null,
+        },
         { data: [{ id: 'shop-1' }], error: null },
       ],
       orders: [{ count: 15, error: null }],
     });
     const result = await checkOrderQuota(client, 'shop-1');
     expect(result.allowed).toBe(true);
+  });
+
+  it('fails closed on past_due with missing grace_expires_at', async () => {
+    const client = makeFakeClient({
+      shops: [
+        { data: { org_id: 'org-1' }, error: null },
+        { data: { org_id: 'org-1', subscription_status: 'past_due', grace_expires_at: null, is_primary: true }, error: null },
+        { data: [{ id: 'shop-1' }], error: null },
+      ],
+      orders: [{ count: 15, error: null }],
+    });
+    const result = await checkOrderQuota(client, 'shop-1');
+    expect(result.allowed).toBe(false);
   });
 
   it('treats trialing the same as active — unlimited, matching the DB triggers added in migration 0042', async () => {

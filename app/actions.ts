@@ -2086,8 +2086,11 @@ export async function deleteOwnShopAction(): Promise<{ error?: string }> {
     const subCodesToDisable = new Set<string>();
     if (shopRow.paystack_subscription_code) {
       subCodesToDisable.add(shopRow.paystack_subscription_code);
-    } else if (shopRow.paystack_customer_code && shopRow.subscription_status === 'active') {
-      // Fallback: look up any active Paystack subscription by customer code
+    } else if (
+      shopRow.paystack_customer_code &&
+      ['active', 'trialing', 'past_due'].includes(shopRow.subscription_status || '')
+    ) {
+      // Fallback: look up any active/attention Paystack subscription by exact customer_code match
       try {
         const listRes = await fetch(
           `https://api.paystack.co/subscription?customer=${encodeURIComponent(shopRow.paystack_customer_code)}`,
@@ -2096,7 +2099,11 @@ export async function deleteOwnShopAction(): Promise<{ error?: string }> {
         const listData = await listRes.json();
         if (listRes.ok && listData?.status && Array.isArray(listData.data)) {
           for (const sub of listData.data) {
-            if (sub?.subscription_code && (sub.status === 'active' || sub.status === 'attention')) {
+            if (
+              sub?.customer?.customer_code === shopRow.paystack_customer_code &&
+              sub?.subscription_code &&
+              (sub.status === 'active' || sub.status === 'attention')
+            ) {
               subCodesToDisable.add(sub.subscription_code);
             }
           }

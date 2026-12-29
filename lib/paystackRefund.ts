@@ -21,10 +21,17 @@ async function checkExistingPaystackRefund(
     );
     const data = await res.json();
     if (res.ok && data?.status && Array.isArray(data.data) && data.data.length > 0) {
-      const latest = data.data[0];
-      const st = String(latest?.status || '').toLowerCase();
-      if (st === 'processed') return 'processed';
-      if (st === 'pending' || st === 'processing' || st === 'needs-attention') return 'processing';
+      // Paystack's GET /refund may ignore unknown query params and return recent merchant
+      // refunds; strictly match the exact transaction reference before treating as refunded.
+      const matched = data.data.find(
+        (item: { transaction_reference?: string; transaction?: { reference?: string } }) =>
+          item?.transaction_reference === reference || item?.transaction?.reference === reference
+      );
+      if (matched) {
+        const st = String(matched?.status || '').toLowerCase();
+        if (st === 'processed') return 'processed';
+        if (st === 'pending' || st === 'processing' || st === 'needs-attention') return 'processing';
+      }
     }
   } catch (err) {
     console.warn(`checkExistingPaystackRefund failed for ${reference}:`, err);

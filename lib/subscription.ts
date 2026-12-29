@@ -94,7 +94,7 @@ export function hasActiveProAccess(
     return new Date(trialEndsAt).getTime() > nowMs;
   }
   if (status === 'past_due') {
-    if (!graceExpiresAt) return true;
+    if (!graceExpiresAt) return false;
     return new Date(graceExpiresAt).getTime() > nowMs;
   }
   if (status === 'paused') {

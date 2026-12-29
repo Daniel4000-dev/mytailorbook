@@ -37,6 +37,7 @@ import {
   resolveValidPlanCode,
   resumePausedSubscriptionCore,
 } from '@/lib/billing/trialAndResume';
+import { hasUsedTrialInHistory } from '@/lib/billing/trialHistory';
 
 async function resolveOrgBillingShop(admin: ReturnType<typeof createAdminClient>, shopId: string) {
   const { data: callerShop } = await admin
@@ -292,7 +293,7 @@ export async function confirmSubscriptionPayment(
     }
 
     const admin = createAdminClient();
-    const dedupeKey = `confirm_subscription_payment:${reference}`;
+    const dedupeKey = `paystack_ref:${reference}`;
     const { error: dedupeError } = await admin
       .from('payment_webhook_events')
       .insert({ body_hash: dedupeKey, event_type: 'confirm_subscription_payment' });
@@ -344,6 +345,7 @@ export async function confirmSubscriptionPayment(
         amountKobo: Number(verifyData.data.amount || 0),
         currency: String(verifyData.data.currency || 'NGN'),
         customerCode: verifyData.data.customer?.customer_code || null,
+        customerEmail: verifyData.data.customer?.email || user.email || null,
         authorization: verifyData.data.authorization,
         trialPlanCode: verifyData.data.metadata?.trial_plan_code || null,
         interval: verifyData.data.metadata?.interval === 'yearly' ? 'yearly' : 'monthly',
@@ -419,7 +421,14 @@ export async function confirmSubscriptionPayment(
       }
     }
 
-    const computedNextEnd = computeNextPeriodEnd(new Date(), matchedInterval);
+    const paidAtRaw = verifyData.data.paid_at || verifyData.data.paidAt || null;
+    const paidAtDate = paidAtRaw && !Number.isNaN(new Date(paidAtRaw).getTime())
+      ? new Date(paidAtRaw)
+      : new Date();
+    const computedNextEnd = computeNextPeriodEnd(paidAtDate, matchedInterval);
+    if (new Date(computedNextEnd).getTime() <= Date.now()) {
+      throw new Error('This payment reference has already expired and cannot be reused.');
+    }
     const finalPeriodEnd =
       nextPaymentDate && new Date(nextPaymentDate).getTime() > Date.now()
         ? nextPaymentDate
@@ -435,7 +444,9 @@ export async function confirmSubscriptionPayment(
         subscription_plan: encodeSubscriptionPlan(planCode, metaTierLevel),
         current_period_end: finalPeriodEnd,
         trial_ends_at: null,
+        trial_canceled_at: null,
         grace_expires_at: null,
+        status_transition_started_at: null,
         subscription_paused_at: null,
         subscription_pause_ends_at: null,
         subscription_pause_months: null,
@@ -526,6 +537,15 @@ export async function startFreeTrial(
     }
     if (billingShop.subscription_status !== 'free') {
       return { authorizationUrl: '', accessCode: '', reference: '', error: 'This shop is not eligible for a free trial' };
+    }
+    const priorTrial = await hasUsedTrialInHistory(admin, { email: user.email });
+    if (priorTrial) {
+      return {
+        authorizationUrl: '',
+        accessCode: '',
+        reference: '',
+        error: 'This account has already used its 30-day free trial. Please subscribe directly to continue.',
+      };
     }
 
     const { allowed } = await checkRateLimit(`trial-init:${user.id}`, { limit: 60, windowSeconds: 3600 });
@@ -658,7 +678,7 @@ export async function confirmFreeTrial(reference: string): Promise<{
     }
 
     const admin = createAdminClient();
-    const dedupeKey = `confirm_free_trial:${reference}`;
+    const dedupeKey = `paystack_ref:${reference}`;
     const { error: dedupeError } = await admin
       .from('payment_webhook_events')
       .insert({ body_hash: dedupeKey, event_type: 'confirm_free_trial' });
@@ -733,6 +753,7 @@ export async function confirmFreeTrial(reference: string): Promise<{
         amountKobo: Number(verifyData.data.amount || 0),
         currency: String(verifyData.data.currency || 'NGN'),
         customerCode: verifyData.data.customer?.customer_code || null,
+        customerEmail: verifyData.data.customer?.email || user.email || null,
         authorization: verifyData.data.authorization,
         trialPlanCode: verifyData.data.metadata?.trial_plan_code || null,
         interval: verifyData.data.metadata?.interval === 'yearly' ? 'yearly' : 'monthly',
@@ -823,6 +844,7 @@ export async function cancelSubscriptionAction(): Promise<{ success: true; acces
       .update({
         subscription_status: 'free',
         trial_ends_at: null,
+        trial_canceled_at: new Date().toISOString(),
         paystack_subscription_code: null,
       })
       .eq('org_id', billingShop.org_id);
@@ -1067,7 +1089,7 @@ export async function pauseSubscriptionAction(
   if (billingShop.subscription_status === 'trialing') {
     return { error: 'Free trials cannot be paused. Subscription pause is only available on an active paid subscription.' };
   }
-  if (billingShop.subscription_status !== 'active' && billingShop.subscription_status !== 'past_due') {
+  if (billingShop.subscription_status !== 'active') {
     return { error: 'Subscription pause is only available on an active paid subscription.' };
   }
 

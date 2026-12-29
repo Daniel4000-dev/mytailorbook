@@ -123,6 +123,12 @@ export async function findExistingPaystackSubscription(
     }
 
     const match = (data.data as PaystackSubscriptionRecord[]).find((sub) => {
+      // Paystack's GET /subscription?customer= expects numeric customer ID and may ignore
+      // a string CUS_xxx code — ALWAYS verify exact customer_code match to prevent
+      // cross-customer subscription hijacking or accidental cancellation.
+      if (!sub.customer?.customer_code || sub.customer.customer_code !== customerCode) {
+        return false;
+      }
       const statusOk = sub.status === 'active' || sub.status === 'attention';
       if (!statusOk || !sub.subscription_code) return false;
       if (planCode && sub.plan?.plan_code && sub.plan.plan_code !== planCode) return false;
