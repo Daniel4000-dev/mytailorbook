@@ -6,6 +6,7 @@ import { useData } from '@/contexts/DataContext';
 import {
   getPendingCount,
   replayOfflineQueue,
+  replaceOfflineCustomerIdInOutbox,
   type OutboxMutation,
 } from '@/lib/offline/outbox';
 import {
@@ -33,16 +34,25 @@ export default function OfflineSyncManager() {
   const [isSyncing, setIsSyncing] = useState(false);
   const syncingRef = useRef(false);
 
-  // Sync outbox queue
+  // Sync outbox queue & pending offline photos
   const triggerSync = useCallback(async () => {
     if (syncingRef.current || !navigator.onLine) return;
     const count = getPendingCount();
-    if (count === 0) return;
+    let pendingPhotosCount = 0;
+    try {
+      const photos = await getPendingPhotos();
+      pendingPhotosCount = photos.length;
+    } catch {
+      pendingPhotosCount = 0;
+    }
+    if (count === 0 && pendingPhotosCount === 0) return;
 
     syncingRef.current = true;
     setIsSyncing(true);
 
-    showToast(`Back online! Syncing ${count} update${count > 1 ? 's' : ''} with your workshop...`, 'info');
+    if (count > 0) {
+      showToast(`Back online! Syncing ${count} update${count > 1 ? 's' : ''} with your workshop...`, 'info');
+    }
 
     const result = await replayOfflineQueue(async (mutation: OutboxMutation) => {
       try {
@@ -90,7 +100,14 @@ export default function OfflineSyncManager() {
           case 'ADD_CUSTOMER': {
             const orgId = payload.orgId || currentShop?.orgId || shopId;
             const res = await addCustomerAction(shopId, orgId, payload.customer);
-            return { success: !res || !('error' in res), error: res && 'error' in res ? String((res as any).error) : undefined };
+            const hasError = Boolean(res && 'error' in res);
+            if (!hasError && payload.offlineCustomerId && res && 'newCustomer' in res && (res as { newCustomer?: { id?: string } }).newCustomer?.id) {
+              replaceOfflineCustomerIdInOutbox(
+                String(payload.offlineCustomerId),
+                String((res as { newCustomer: { id: string } }).newCustomer.id)
+              );
+            }
+            return { success: !hasError, error: hasError ? String((res as any).error) : undefined };
           }
 
           case 'UPDATE_CUSTOMER_MEASUREMENTS': {
@@ -187,12 +204,19 @@ export default function OfflineSyncManager() {
       }
     };
 
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine && !syncingRef.current) {
+        triggerSync();
+      }
+    };
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     window.addEventListener('mtb:outbox_updated', handleOutboxUpdate);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // If online on mount with lingering pending items, trigger drain
-    if (navigator.onLine && getPendingCount() > 0) {
+    if (navigator.onLine) {
       triggerSync();
     }
 
@@ -200,6 +224,7 @@ export default function OfflineSyncManager() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       window.removeEventListener('mtb:outbox_updated', handleOutboxUpdate);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [triggerSync, showToast]);
 

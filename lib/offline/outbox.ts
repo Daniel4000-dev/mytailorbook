@@ -87,6 +87,7 @@ export function isOfflineOrNetworkError(err: unknown): boolean {
   const lower = msg.toLowerCase();
   return (
     msg === 'Offline' ||
+    msg === 'OfflineTimeout' ||
     lower.includes('fetch failed') ||
     lower.includes('failed to fetch') ||
     lower.includes('networkerror') ||
@@ -153,19 +154,67 @@ export function clearOfflineOutbox(): void {
 }
 
 /**
+ * Rewrites temporary `offline_cust_*` IDs across all queued mutations once
+ * `ADD_CUSTOMER` succeeds on the server and returns the permanent UUID.
+ */
+export function replaceOfflineCustomerIdInOutbox(tempId: string, realId: string): void {
+  if (typeof window === 'undefined' || !tempId || !realId || tempId === realId) return;
+  try {
+    const current = getPendingMutations();
+    let changed = false;
+    const updated = current.map((m) => {
+      const payload = { ...(m.payload as Record<string, unknown>) };
+      if (m.type === 'ADD_ORDER' && payload.order && typeof payload.order === 'object') {
+        const order = { ...(payload.order as Record<string, unknown>) };
+        if (order.customerId === tempId) {
+          order.customerId = realId;
+          payload.order = order;
+          changed = true;
+        }
+      } else if (m.type === 'ADD_ORDER_BATCH' && Array.isArray(payload.garments)) {
+        const garments = (payload.garments as Array<Record<string, unknown>>).map((g) => {
+          if (g && g.customerId === tempId) {
+            changed = true;
+            return { ...g, customerId: realId };
+          }
+          return g;
+        });
+        payload.garments = garments;
+      } else if (
+        (m.type === 'UPDATE_CUSTOMER_MEASUREMENTS' || m.type === 'UPDATE_CUSTOMER_PROFILE') &&
+        payload.customerId === tempId
+      ) {
+        payload.customerId = realId;
+        changed = true;
+      }
+      return { ...m, payload };
+    });
+    if (changed) {
+      localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(updated));
+    }
+  } catch {
+    // Storage fallback
+  }
+}
+
+/**
  * Replays all pending mutations in strict chronological order.
  * Accepts an executor function that calls the appropriate Supabase action.
  */
 export async function replayOfflineQueue(
   executor: (mutation: OutboxMutation) => Promise<{ success: boolean; error?: string }>
 ): Promise<{ syncedCount: number; failedCount: number }> {
-  const pending = getPendingMutations();
-  if (pending.length === 0) return { syncedCount: 0, failedCount: 0 };
+  const initialPending = getPendingMutations();
+  if (initialPending.length === 0) return { syncedCount: 0, failedCount: 0 };
 
   let syncedCount = 0;
   let failedCount = 0;
 
-  for (const mutation of pending) {
+  for (const snapshot of initialPending) {
+    // Re-read the latest payload from storage in case an earlier ADD_CUSTOMER
+    // in this same replay pass rewrote a temporary offline_cust_* ID to a real UUID.
+    const mutation =
+      getPendingMutations().find((m) => m.id === snapshot.id) ?? snapshot;
     try {
       const res = await executor(mutation);
       if (res.success) {

@@ -613,7 +613,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         mutate((current) => (current ? { ...current, customers: updated } : current), { revalidate: false });
         return newCustomer;
       } catch (err: any) {
-        if (typeof navigator !== 'undefined' && (!navigator.onLine || err?.message === 'Offline' || err?.message?.includes('fetch failed'))) {
+        if (isOfflineOrNetworkError(err)) {
           const offlineCustomer: Customer = {
             ...customerData,
             id: `offline_cust_${Date.now()}`,
@@ -622,6 +622,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             createdAt: new Date().toISOString(),
           };
           enqueueOfflineMutation('ADD_CUSTOMER', {
+            offlineCustomerId: offlineCustomer.id,
             customer: { ...customerData, whatsappNumber: normalizedPhone },
             orgId,
             shopId: activeBranchId,
