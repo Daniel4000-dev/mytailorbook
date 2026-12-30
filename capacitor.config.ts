@@ -3,7 +3,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.mystitchbooks.app',
   appName: 'MyStitchBook',
-  webDir: 'public',
+  webDir: 'capacitor-www',
   server: {
     // In production, the native shell points securely to our live Next.js web application via strict HTTPS
     url: process.env.CAPACITOR_SERVER_URL || 'https://app.mystitchbooks.com/login',
