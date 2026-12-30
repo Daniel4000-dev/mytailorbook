@@ -3,6 +3,7 @@
 import { cookies, headers } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
+import { checkRateLimit } from '@/lib/rateLimit';
 import { logAudit } from '@/lib/audit';
 import {
   PRO_ALLOWED_CRAFT_ROLES,
@@ -355,14 +356,14 @@ export async function createStaffAccount(
     };
   }
 
-  const trimmedName = name.trim();
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!trimmedName) {
-    return { error: 'Please enter the team member\'s full name.' };
+  const { allowed: inviteAllowed } = await checkRateLimit(`staff-invite:${caller.id}`, {
+    limit: 20,
+    windowSeconds: 3600,
+  });
+  if (!inviteAllowed) {
+    return { error: 'Too many staff invitations sent recently. Please wait a bit before trying again.' };
   }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-    return { error: 'Please enter a valid email address.' };
-  }
+
   const origin = await resolveAppOrigin();
   const inviteRedirectTo = `${origin}${ROUTES.authConfirm(`${ROUTES.resetPassword}?welcome=1`)}`;
 
@@ -373,11 +374,11 @@ export async function createStaffAccount(
   // `raw_user_meta_data ? 'shop_name'` and tries to insert role='Owner',
   // which violates `profiles_role_check` (0022_rbac_expansion.sql) with HTTP 500.
   const { data: authData, error: authError } = await admin.auth.admin.inviteUserByEmail(
-    normalizedEmail,
+    normalizedStaffEmail,
     {
       redirectTo: inviteRedirectTo,
       data: {
-        name: name.trim(),
+        name: trimmedStaffName,
         invited_shop_name: targetShop.name || APP_CONFIG.name,
         role,
       },
@@ -396,7 +397,7 @@ export async function createStaffAccount(
       const { data: existingProfile } = await admin
         .from('profiles')
         .select('id, shop_id')
-        .ilike('email', normalizedEmail)
+        .ilike('email', normalizedStaffEmail)
         .maybeSingle();
 
       if (existingProfile) {
@@ -412,7 +413,7 @@ export async function createStaffAccount(
       for (let page = 1; page <= 20; page++) {
         const { data: listed } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
         const users = listed?.users || [];
-        detachedUser = users.find((u) => u.email?.toLowerCase() === normalizedEmail);
+        detachedUser = users.find((u) => u.email?.toLowerCase() === normalizedStaffEmail);
         if (detachedUser || users.length < 1000) break;
       }
       if (!detachedUser) {
@@ -439,9 +440,10 @@ export async function createStaffAccount(
     .insert({
       id: targetUserId,
       shop_id: shopId,
-      name: name.trim(),
+      org_id: callerProfile.org_id,
+      name: trimmedStaffName,
       role,
-      email: normalizedEmail,
+      email: normalizedStaffEmail,
       craft_role: craftRole,
     });
   if (profileError) {
@@ -457,7 +459,7 @@ export async function createStaffAccount(
     // Notify the returning user via a password/welcome link so they can jump straight in
     // (or sign in with their existing password). Best-effort so it never fails the invite.
     await admin.auth
-      .resetPasswordForEmail(normalizedEmail, { redirectTo: inviteRedirectTo })
+      .resetPasswordForEmail(normalizedStaffEmail, { redirectTo: inviteRedirectTo })
       .catch(() => { });
   }
 
@@ -469,7 +471,7 @@ export async function createStaffAccount(
     action: 'staff.invited',
     entityType: 'profile',
     entityId: targetUserId,
-    diff: { staffName: name.trim(), email: normalizedEmail, role, reusedDetachedAuthUser },
+    diff: { staffName: trimmedStaffName, email: normalizedStaffEmail, role, reusedDetachedAuthUser },
   });
 
   return { userId: targetUserId, invited: true };
@@ -498,12 +500,31 @@ export async function resendStaffInviteAction(
   const admin = createAdminClient();
   const { data: targetProfile } = await admin
     .from('profiles')
-    .select('id, email, name, role, shop_id, org_id')
+    .select('id, email, name, role, shop_id, org_id, active')
     .eq('id', staffUid)
     .single();
 
   if (!targetProfile || targetProfile.org_id !== callerProfile.org_id) {
     return { error: 'Team member not found' };
+  }
+
+  if (targetProfile.active === false) {
+    return { error: 'Reactivate this team member before resending their invitation.' };
+  }
+
+  const subRecord = await getOrgSubscriptionRecord(admin, targetProfile.shop_id);
+  if (getStaffSeatLimit(subRecord) === 0) {
+    return {
+      error: 'Resending staff invitations requires an active Pro or Business subscription.',
+    };
+  }
+
+  const { allowed: resendAllowed } = await checkRateLimit(`staff-resend:${caller.id}:${staffUid}`, {
+    limit: 5,
+    windowSeconds: 3600,
+  });
+  if (!resendAllowed) {
+    return { error: 'Too many resend attempts for this team member. Please wait a few minutes.' };
   }
 
   const { data: authUserRes } = await admin.auth.admin.getUserById(staffUid);

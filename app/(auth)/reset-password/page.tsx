@@ -41,13 +41,30 @@ export default function ResetPasswordPage() {
       }
     }
 
+    // Subscribe to auth state changes first so implicit-hash invite/recovery tokens
+    // that hydrate asynchronously clear any premature "expired link" error.
+    let authSubscription: { unsubscribe: () => void } | null = null;
+    if (typeof supabase.auth.onAuthStateChange === 'function') {
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) {
+          setSessionMissing(false);
+          setApiError('');
+        }
+      });
+      authSubscription = listener?.subscription ?? null;
+    }
+
     // Check if the recovery/invite link established a valid session so users
     // with an expired link see immediate guidance instead of filling out the form first.
+    const hasHashToken =
+      typeof window !== 'undefined' &&
+      (window.location.hash.includes('access_token=') || window.location.hash.includes('type=invite'));
+
     if (typeof supabase.auth.getSession === 'function') {
       supabase.auth
         .getSession()
         .then(({ data }) => {
-          if (!data?.session) {
+          if (!data?.session && !hasHashToken) {
             setSessionMissing(true);
             setApiError(
               welcome
@@ -58,6 +75,10 @@ export default function ResetPasswordPage() {
         })
         .catch(() => { });
     }
+
+    return () => {
+      authSubscription?.unsubscribe();
+    };
   }, [supabase]);
 
   const {
