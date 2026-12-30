@@ -122,7 +122,41 @@
     transform-origin: left center;
   }
 
-  .rightCluster {
+  .assistantBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--sf-border-light);
+  background: var(--sf-bg-surface-elevated);
+  color: var(--sf-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.assistantBtn:hover {
+  background: var(--sf-bg-surface-hover);
+  border-color: var(--sf-accent-indigo, #4F46E5);
+}
+
+.kbdHint {
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--sf-bg-surface);
+  border: 1px solid var(--sf-border-light);
+  color: var(--sf-text-tertiary);
+}
+
+.rightCluster {
     display: flex;
     align-items: center;
     gap: 10px;

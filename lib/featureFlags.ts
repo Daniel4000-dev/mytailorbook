@@ -35,4 +35,8 @@ export const FEATURE_FLAGS = {
   /** Master plug-and-play switch for Tailor Circle (peer pods, co-op sync, pod badges,
    *  and /circle route). Suspended until explicitly enabled. */
   tailorCircle: false,
+  /** Master plug-and-play switch for the AI Workshop Assistant (Split Pill FAB,
+   *  DesktopTopNav trigger, Cmd/Ctrl+K command drawer, and server planner).
+   *  Kept false everywhere until explicitly enabled for rollout. */
+  aiWorkshopAssistant: false,
 } as const;

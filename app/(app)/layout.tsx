@@ -8,6 +8,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ROUTES } from '@/lib/routes';
 import { DataProvider, useData } from '@/contexts/DataContext';
 import { SidebarProvider, useSidebar } from '@/contexts/SidebarContext';
+import { AssistantProvider, useAssistant } from '@/contexts/AssistantContext';
+import { FEATURE_FLAGS } from '@/lib/featureFlags';
+import WorkshopAssistantDrawer from '@/components/ai/WorkshopAssistantDrawer';
 import { useTheme, syncThemeColor } from '@/contexts/ThemeContext';
 import BottomNav from '@/components/layout/BottomNav/BottomNav';
 import FAB from '@/components/ui/FAB/FAB';
@@ -63,6 +66,7 @@ function PageEnter({ children }: { children: ReactNode }) {
 
 function AppLayoutContent({ children }: { children: ReactNode }) {
   const { isMenuOpen, setMenuOpen, isCollapsed } = useSidebar();
+  const { openAssistant } = useAssistant();
   const pathname = usePathname();
   const router = useRouter();
   const { user, needsOnboarding, loading: authLoading, isLoggingOut } = useAuth();
@@ -246,6 +250,9 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
               router.push(ROUTES.orderNew);
             }
           }}
+          onAssistantClick={
+            FEATURE_FLAGS.aiWorkshopAssistant ? () => openAssistant() : undefined
+          }
           icon={<Symbol name="add" />}
           label={isRtw ? 'Add Garment' : 'New Order'}
           tourId="fab"
@@ -254,6 +261,7 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
       {!isMenuOpen && !isTransactional && <BottomNav />}
       {!isMenuOpen && <InstallPrompt />}
       {!isMenuOpen && !isTransactional && <NotificationPrompt />}
+      <WorkshopAssistantDrawer />
       <CraftSpark />
       {/* Badge celebration feature suspended until public rollout */}
       {/* <BadgeCelebrationModal /> */}
@@ -267,13 +275,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <DataProvider>
       <SidebarProvider>
-        {/* Scoped here (not the root layout) — this mobile-only gate must
-           never block the public marketing site, auth pages, or customer-
-           facing public pages, only the actual in-app screens this
-           mobile-first UI was built for. */}
-        {/* TEMP: DesktopGate disabled locally to build/audit desktop views — restore before ship */}
-        {/* <DesktopGate /> */}
-        <AppLayoutContent>{children}</AppLayoutContent>
+        <AssistantProvider>
+          {/* Scoped here (not the root layout) — this mobile-only gate must
+             never block the public marketing site, auth pages, or customer-
+             facing public pages, only the actual in-app screens this
+             mobile-first UI was built for. */}
+          {/* TEMP: DesktopGate disabled locally to build/audit desktop views — restore before ship */}
+          {/* <DesktopGate /> */}
+          <AppLayoutContent>{children}</AppLayoutContent>
+        </AssistantProvider>
       </SidebarProvider>
     </DataProvider>
   );

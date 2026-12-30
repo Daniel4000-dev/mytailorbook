@@ -34,11 +34,79 @@
   transform: scale(0.92);
 }
 
+/* ── Split Pill Variant ([ Ask | + ]) when AI Workshop Assistant is enabled ── */
+.splitPill {
+  position: fixed;
+  bottom: calc(var(--sf-bottom-nav-height) + var(--sf-space-md) + var(--sf-safe-area-bottom));
+  right: var(--sf-space-md);
+  display: inline-flex;
+  align-items: center;
+  height: var(--sf-fab-size);
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: var(--sf-bg-surface-elevated);
+  border: 1px solid var(--sf-border-light);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
+  z-index: calc(var(--sf-z-sheet) - 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.splitAskBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--sf-text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.splitAskBtn:hover,
+.splitAskBtn:active {
+  background: var(--sf-bg-surface-hover);
+}
+
+.splitAskIcon {
+  color: var(--sf-accent-indigo, #4F46E5);
+}
+
+:global([data-theme='dark']) .splitAskIcon {
+  color: #A5B4FC;
+}
+
+.splitCreateBtn {
+  width: calc(var(--sf-fab-size) - 8px);
+  height: calc(var(--sf-fab-size) - 8px);
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #4F46E5 0%, #4338CA 100%);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.32);
+  transition: transform 0.12s ease;
+}
+
+.splitCreateBtn:active {
+  transform: scale(0.92);
+}
+
 /* A floating "+" is a bottom-nav mobile pattern — on desktop the persistent
    sidebar has its own "New" action (see SidebarMenu), so the FAB would just
    be a second, redundant affordance floating over content. */
 @media (min-width: 1024px) {
-  .fab {
+  .fab,
+  .splitPill {
     display: none;
   }
 }

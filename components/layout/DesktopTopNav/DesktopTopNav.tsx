@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useData } from '@/contexts/DataContext';
+import { useAssistant } from '@/contexts/AssistantContext';
 import { ROUTES } from '@/lib/routes';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import { hasEnoughShopHealthData } from '@/lib/shopHealth';
@@ -34,6 +35,7 @@ export default function DesktopTopNav() {
   const router = useRouter();
   const { user, isOwner, logout, loading: authLoading } = useAuth();
   const { currentShop, shops, activeBranchId, setActiveBranchId, isLoaded, orders, customers } = useData();
+  const { openAssistant } = useAssistant();
   const healthUnlocked = isOwner && hasEnoughShopHealthData(orders, customers);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -184,6 +186,18 @@ export default function DesktopTopNav() {
           </div>
 
           <div className={styles.rightCluster}>
+            {FEATURE_FLAGS.aiWorkshopAssistant && !isAccountant && (
+              <button
+                type="button"
+                className={styles.assistantBtn}
+                onClick={() => openAssistant()}
+                aria-label="Open Workshop Assistant"
+              >
+                <Symbol name="mic" size={15} />
+                <span>Assistant</span>
+                <kbd className={styles.kbdHint}>⌘K</kbd>
+              </button>
+            )}
             {!isAccountant && (
               <Link
                 href={primaryCtaHref}
