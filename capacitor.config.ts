@@ -5,8 +5,9 @@ const config: CapacitorConfig = {
   appName: 'MyStitchBook',
   webDir: 'capacitor-www',
   server: {
-    // In production, the native shell points securely to our live Next.js web application via strict HTTPS
-    url: process.env.CAPACITOR_SERVER_URL || 'https://app.mystitchbooks.com/login',
+    // In production, the native shell opens /dashboard directly so logged-in users
+    // cold-launch straight into the cached app offline (logged-out users redirect to /login).
+    url: process.env.CAPACITOR_SERVER_URL || 'https://app.mystitchbooks.com/dashboard',
     cleartext: false, // Strict TLS enforcement (Blocks unencrypted HTTP)
     allowNavigation: [
       'app.mystitchbooks.com',
