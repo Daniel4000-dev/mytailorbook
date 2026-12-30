@@ -18,7 +18,7 @@ import { logStreakAction } from '@/lib/streakClient';
 import { isXpSystemEnabled } from '@/lib/xp';
 import { createStaffAccount } from '@/app/auth-actions';
 import { createClient } from '@/lib/supabase/client';
-import { enqueueOfflineMutation, isOfflineOrNetworkError } from '@/lib/offline/outbox';
+import { enqueueOfflineMutation, isOfflineOrNetworkError, withNetworkTimeout } from '@/lib/offline/outbox';
 import { getClientCookie, setClientCookie } from '@/lib/client-cookies';
 import { resolveCanonicalStyleName } from '@/lib/constants';
 import { triggerHaptic } from '@/lib/haptics';
@@ -379,7 +379,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const orderWithId = { ...orderData, id: crypto.randomUUID() };
       try {
         if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
-        const updated = await addOrderAction(activeBranchId, orderWithId);
+        const updated = await withNetworkTimeout(addOrderAction(activeBranchId, orderWithId), 7000);
         if (updated && 'error' in updated) throw new Error(updated.error);
         mutate((current) => (current ? { ...current, orders: updated as Order[] } : current), { revalidate: false });
       } catch (err: any) {
@@ -393,7 +393,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
             priority: orderData.priority || 'normal',
             statusHistory: [{ from: 'Documented' as OrderStatus, to: orderData.status, changedBy: 'self', changedByName: 'You', timestamp: new Date().toISOString() }],
           };
-          mutate((current) => (current ? { ...current, orders: [offlineOrder, ...current.orders] } : current), { revalidate: false });
+          mutate(
+            (current) => {
+              if (!current) return current;
+              if (current.orders.some((o) => o.id === offlineOrder.id)) return current;
+              return { ...current, orders: [offlineOrder, ...current.orders] };
+            },
+            { revalidate: false }
+          );
         } else {
           throw err;
         }
@@ -434,7 +441,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       try {
         if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
 
-        const res = await addOrderBatchAction(activeBranchId, garmentsWithIds);
+        const res = await withNetworkTimeout(addOrderBatchAction(activeBranchId, garmentsWithIds), 7000);
         if (res && 'error' in res) throw new Error(res.error);
         mutate((current) => (current ? { ...current, orders: res.orders as Order[] } : current), { revalidate: false });
 
@@ -467,8 +474,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
           enqueueOfflineMutation('ADD_ORDER_BATCH', { shopId: activeBranchId, garments: garmentsWithIds });
           mutate(
-            (current) =>
-              current ? { ...current, orders: [...offlineOrders, ...current.orders] } : current,
+            (current) => {
+              if (!current) return current;
+              const existingIds = new Set(current.orders.map((o) => o.id));
+              const fresh = offlineOrders.filter((o) => !existingIds.has(o.id));
+              return { ...current, orders: [...fresh, ...current.orders] };
+            },
             { revalidate: false }
           );
 
@@ -495,7 +506,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (!current) return current;
           try {
             if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
-            const updated = await updateOrderStatusAction(orderId, newStatus, changedBy, changedByName, activeBranchId);
+            const updated = await withNetworkTimeout(
+              updateOrderStatusAction(orderId, newStatus, changedBy, changedByName, activeBranchId),
+              7000
+            );
             if (updated && 'error' in updated) throw new Error(updated.error);
             return { ...current, orders: updated as Order[] };
           } catch (err: any) {
@@ -553,11 +567,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (!current) return current;
           try {
             if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
-            const updated = await updateOrderAction(orderId, updates, activeBranchId);
+            const updated = await withNetworkTimeout(
+              updateOrderAction(orderId, updates, activeBranchId),
+              7000
+            );
             if (updated && 'error' in updated) throw new Error(updated.error);
             return { ...current, orders: updated as Order[] };
           } catch (err: any) {
-            if (typeof navigator !== 'undefined' && (!navigator.onLine || err?.message === 'Offline' || err?.message?.includes('fetch failed'))) {
+            if (typeof navigator !== 'undefined' && isOfflineOrNetworkError(err)) {
               enqueueOfflineMutation('UPDATE_ORDER', {
                 orderId,
                 updates,
@@ -648,11 +665,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (!current) return current;
           try {
             if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Offline');
-            const updated = await updateCustomerMeasurementsAction(customerId, measurements, orgId);
+            const updated = await withNetworkTimeout(
+              updateCustomerMeasurementsAction(customerId, measurements, orgId),
+              7000
+            );
             if (updated && 'error' in updated) throw new Error(updated.error);
             return { ...current, customers: updated as Customer[] };
           } catch (err: any) {
-            if (typeof navigator !== 'undefined' && (!navigator.onLine || err?.message === 'Offline' || err?.message?.includes('fetch failed'))) {
+            if (typeof navigator !== 'undefined' && isOfflineOrNetworkError(err)) {
               enqueueOfflineMutation('UPDATE_CUSTOMER_MEASUREMENTS', {
                 customerId,
                 measurements,

@@ -9,6 +9,7 @@ import {
   isOfflineOrNetworkError,
   replaceOfflineCustomerIdInOutbox,
   replayOfflineQueue,
+  withNetworkTimeout,
 } from '@/lib/offline/outbox';
 
 const mockShowToast = vi.fn();
@@ -88,11 +89,15 @@ describe('Offline Sync Queue Hardening', () => {
     clearOfflineOutbox();
   });
 
-  it('recognizes OfflineTimeout as a network/offline error for automatic queueing', () => {
+  it('recognizes OfflineTimeout as a network/offline error for automatic queueing', async () => {
     expect(isOfflineOrNetworkError(new Error('OfflineTimeout'))).toBe(true);
     expect(isOfflineOrNetworkError(new Error('Offline'))).toBe(true);
     expect(isOfflineOrNetworkError(new Error('Failed to fetch'))).toBe(true);
     expect(isOfflineOrNetworkError(new Error('Validation failed: invalid phone'))).toBe(false);
+
+    // Stalled "Lie-Fi" request rejects with OfflineTimeout cleanly
+    const stalled = new Promise<string>(() => {});
+    await expect(withNetworkTimeout(stalled, 20)).rejects.toThrow('OfflineTimeout');
   });
 
   it('Rich State: rewrites offline_cust_* ID to real UUID across queued ADD_ORDER and ADD_ORDER_BATCH during replay', async () => {
