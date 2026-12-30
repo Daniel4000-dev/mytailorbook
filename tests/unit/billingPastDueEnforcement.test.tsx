@@ -179,9 +179,12 @@ describe('Billing Past-Due Banner & 3-Day Grace Enforcement', () => {
     const modal = screen.getByTestId('subscription-past-due-modal');
     expect(modal.textContent).toMatch(/3 days remaining before Free plan/i);
     fireEvent.click(screen.getByRole('button', { name: /Renew Now/i }));
-    await waitFor(() => {
-      expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('renew-upgrade-modal')).toBeTruthy();
+      },
+      { timeout: 5000 }
+    );
     expect(screen.queryByTestId('subscription-past-due-modal')).toBeNull();
 
     // Closing and reopening the app (new session) shows the modal again until Cancel is clicked

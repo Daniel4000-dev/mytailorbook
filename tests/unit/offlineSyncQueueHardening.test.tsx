@@ -190,5 +190,26 @@ describe('Offline Sync Queue Hardening', () => {
     });
     expect(getPendingMutations()).toHaveLength(0);
   });
+
+  it('drains LOG_STREAK_ACTION cleanly even when XP is disabled (returns null) and discards permanently throwing non-network mutations after 5 retries', async () => {
+    const { logStreakAction } = await import('@/lib/streakClient');
+    vi.mocked(logStreakAction).mockResolvedValueOnce(null as unknown as never);
+
+    enqueueOfflineMutation('LOG_STREAK_ACTION', { action: 'created_order', xpAmount: 20 });
+    render(<OfflineSyncManager />);
+
+    await waitFor(() => {
+      expect(getPendingMutations()).toHaveLength(0);
+    });
+
+    // Non-network thrown error self-heals after 5 retries instead of jamming forever
+    enqueueOfflineMutation('UPDATE_ORDER', { orderId: 'bad-id', updates: {} });
+    for (let i = 0; i < 5; i++) {
+      await replayOfflineQueue(async () => {
+        throw new Error('Unexpected server schema mismatch');
+      });
+    }
+    expect(getPendingMutations()).toHaveLength(0);
+  });
 });
 

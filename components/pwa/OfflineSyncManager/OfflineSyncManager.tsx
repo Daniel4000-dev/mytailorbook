@@ -134,8 +134,10 @@ export default function OfflineSyncManager() {
           }
 
           case 'LOG_STREAK_ACTION': {
-            const res = await logStreakAction(payload.action, payload.xpAmount, payload.details);
-            return { success: !!res };
+            await logStreakAction(payload.action, payload.xpAmount, payload.details);
+            // Non-critical gamification: when XP is disabled (returns null), treat as synced
+            // so it never jams the offline sync queue on good networks.
+            return { success: true };
           }
 
           default:

@@ -249,9 +249,25 @@ export async function replayOfflineQueue(
           }
         }
       }
-    } catch {
+    } catch (err) {
       failedCount++;
-      break; // Network still disconnected or thrown, abort remaining replay
+      if (!isOfflineOrNetworkError(err)) {
+        // Non-network thrown error while online: count retry and discard after 5 attempts
+        // so a single bad/stale mutation can never jam the queue forever.
+        mutation.retryCount = (mutation.retryCount || 0) + 1;
+        if (mutation.retryCount >= 5) {
+          dequeueOfflineMutation(mutation.id);
+        } else {
+          try {
+            const current = getPendingMutations();
+            const updated = current.map((m) => (m.id === mutation.id ? mutation : m));
+            localStorage.setItem(OUTBOX_STORAGE_KEY, JSON.stringify(updated));
+          } catch {
+            // ignore
+          }
+        }
+      }
+      break; // Preserve strict FIFO ordering — halt remaining replay on thrown error
     }
   }
 
