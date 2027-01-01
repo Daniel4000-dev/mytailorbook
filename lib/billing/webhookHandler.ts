@@ -590,14 +590,22 @@ export async function handlePaystackWebhook(req: Request, mode: 'live' | 'test')
           event.data.transaction?.reference ||
           null;
         const refundedAmountKobo = Number(event.data.amount || 0);
-        let targetShop = await findShopForCustomer(customerCode);
+        let targetShop:
+          | {
+              id: string;
+              org_id?: string | null;
+              subscription_status?: string | null;
+              paystack_subscription_code?: string | null;
+              trial_verification_reference?: string | null;
+            }
+          | null = await findShopForCustomer(customerCode);
         if (!targetShop && transactionRef) {
           const { data: refShop } = await supabaseAdmin
             .from('shops')
             .select('id, org_id, subscription_status, paystack_subscription_code, trial_verification_reference')
             .eq('trial_verification_reference', transactionRef)
             .maybeSingle();
-          if (refShop) targetShop = refShop as typeof targetShop;
+          if (refShop) targetShop = refShop;
         }
         const eventStatus =
           event.event === 'refund.failed'
