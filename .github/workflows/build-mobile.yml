@@ -3,10 +3,19 @@ name: Build Mobile (iOS & Android)
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: 'Platform to build (android/ios/both)'
+        required: true
+        default: 'android'
+        type: choice
+        options:
+          - android
+          - ios
+          - both
       build_type:
         description: 'Build Type (debug/release)'
         required: true
-        default: 'debug'
+        default: 'release'
         type: choice
         options:
           - debug
@@ -14,11 +23,15 @@ on:
 
 jobs:
   build-android:
-    name: Build Android (${{ inputs.build_type || 'debug' }})
+    if: ${{ (inputs.platform || 'android') == 'android' || inputs.platform == 'both' }}
+    name: Build Android (${{ inputs.build_type || 'release' }})
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Run static security & integrity guard
+        run: sh scripts/security-integrity-check.sh
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -91,11 +104,15 @@ jobs:
           retention-days: 14
 
   build-ios:
-    name: Build iOS Archive (${{ inputs.build_type || 'debug' }})
+    if: ${{ inputs.platform == 'ios' || inputs.platform == 'both' }}
+    name: Build iOS Archive (${{ inputs.build_type || 'release' }})
     runs-on: macos-14
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Run static security & integrity guard
+        run: sh scripts/security-integrity-check.sh
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
