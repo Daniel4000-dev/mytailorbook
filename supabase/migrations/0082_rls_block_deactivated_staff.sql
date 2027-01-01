@@ -1,5 +1,5 @@
 -- ============================================================
--- 0079_rls_block_deactivated_staff.sql
+-- 0082_rls_block_deactivated_staff.sql
 -- Hardens `current_org_id()` and `current_branch_ids()` so that
 -- deactivating a staff member (`profiles.active = false`) cuts off
 -- all Postgres RLS read/write access to customers, orders, payments,
