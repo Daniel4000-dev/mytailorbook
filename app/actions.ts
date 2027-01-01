@@ -2653,11 +2653,11 @@ export async function getFinancialReport(
       shopId: shop.id,
       shopName: shop.name,
       isPrimary: shop.is_primary,
-      ...rollup(shopOrders, shopPayments, shopExpenses, fromMs, toMs),
+      ...rollup(shopOrders, shopPayments, shopExpenses, fromMs, toMs, isPro),
     };
   });
 
-  const totals = rollup(allOrders, allPayments, allExpenses, fromMs, toMs);
+  const totals = rollup(allOrders, allPayments, allExpenses, fromMs, toMs, isPro);
 
   return { data: { branches, totals } };
 }
@@ -2697,7 +2697,8 @@ function rollup(
   allPayments: any[],
   allExpenses: any[],
   fromMs?: number,
-  toMs?: number
+  toMs?: number,
+  isPro = true
 ): Omit<FinancialReportBranch, 'shopId' | 'shopName' | 'isPrimary'> {
   let collected = 0;
   let collectedFromPeriodOrders = 0;

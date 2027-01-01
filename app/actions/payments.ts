@@ -1254,7 +1254,10 @@ export async function retryPastDuePaymentAction(): Promise<
     const businessMode = normalizePlanTier(billingShop.business_mode);
     const tierLevel: PaidTierLevel = hasBusinessAccess(billingShop) ? 'business' : 'pro';
     const interval: 'monthly' | 'yearly' = 'monthly';
-    const pricing = getTierPricing(businessMode, interval, tierLevel);
+    const pricing =
+      tierLevel === 'business'
+        ? getBespokeTierPricing('business', interval)
+        : getTierPricing(businessMode, interval);
     const planCode = await resolveValidPlanCode(interval, businessMode, PAYSTACK_SECRET, tierLevel);
     if (!isValidPaystackPlanCode(planCode)) {
       return { needsCheckout: true };
