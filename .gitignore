@@ -32,6 +32,8 @@
 /android/service
 
 *.pem
+*.jks
+*.keystore
 
 # debug
 npm-debug.log*
